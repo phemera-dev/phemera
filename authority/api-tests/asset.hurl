@@ -139,6 +139,19 @@ HTTP 400
 jsonpath "$.code" == "invalid_argument"
 jsonpath "$.message" == "the SSH private key isn't a private key that phemera can read"
 
+# A throwaway key that nothing else uses, made with
+# ssh-keygen -t ed25519 -N 'a passphrase only for this test' -C ''.
+# A key that phemera can't read fails with invalid_argument too, so only the
+# message shows that the passphrase is the reason.
+POST {{authority}}/phemera.authority.v1.AssetService/CreateAsset
+Content-Type: application/json
+Authorization: Bearer {{token}}
+{"projectName": "api-tests-assets", "name": "database", "ssh": {"target": {"host": "database.example", "port": 22, "hostKey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0"}, "login": {"userName": "deploy", "privateKey": "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAACmFlczI1Ni1jdHIAAAAGYmNyeXB0AAAAGAAAABAwWw5+59\n5M1rAZSDXeFVJMAAAAGAAAAAEAAAAzAAAAC3NzaC1lZDI1NTE5AAAAIA2nhYrxYcs/yOPC\nVW347rV5DmGoJ1N1x8ZbVm7H4fo1AAAAkKbwBPlti7/uMYO8VvFUiMkzJ4CRMGfjFeNXpJ\nyYQ0vv4vsnS5NizNHhIxraUcKg4AskpXySrWaInnx3Nb4QWCwd26GknwKUsXjhciGOAZFr\nYWAro6lud4NcmiCC9IJoTmKDDKgqcLKIEeObK7z2KZ8y3uTjttYLwbyJF8nbZhlo2gPMg+\nPgiBOyzq33GOUDJw==\n-----END OPENSSH PRIVATE KEY-----\n"}}}
+HTTP 400
+[Asserts]
+jsonpath "$.code" == "invalid_argument"
+jsonpath "$.message" == "the SSH private key has a passphrase, which phemera can't use"
+
 POST {{authority}}/phemera.authority.v1.AssetService/CreateAsset
 Content-Type: application/json
 Authorization: Bearer {{token}}

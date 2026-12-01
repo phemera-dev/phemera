@@ -1,9 +1,13 @@
 package sshkey
 
 import (
+	"crypto"
 	"crypto/ecdh"
+	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/rsa"
 	"crypto/x509"
 	"encoding/pem"
 	"testing"
@@ -90,6 +94,42 @@ func TestCheckPrivateKeyRefusesAnEncryptedPEMBlock(t *testing.T) {
 
 	// assert
 	assert.ErrorIs(t, err, ErrPrivateKeyEncrypted)
+}
+
+func TestCheckPrivateKeyRefusesAnOpenSSHKeyWithAPassphrase(t *testing.T) {
+	t.Parallel()
+
+	_, ed25519Key, err := ed25519.GenerateKey(nil)
+	require.NoError(t, err)
+
+	ecdsaKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+
+	rsaKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	require.NoError(t, err)
+
+	for description, key := range map[string]crypto.PrivateKey{
+		"ed25519": ed25519Key,
+		"ecdsa":   ecdsaKey,
+		"rsa":     rsaKey,
+	} {
+		t.Run(description, func(t *testing.T) {
+			t.Parallel()
+
+			// arrange
+			block, err := ssh.MarshalPrivateKeyWithPassphrase(key, "", []byte("a passphrase"))
+			require.NoError(t, err)
+			// ssh-keygen writes keys in this format. An encrypted PEM block
+			// of the older format is a different case.
+			require.Equal(t, "OPENSSH PRIVATE KEY", block.Type)
+
+			// act
+			err = CheckPrivateKey(secret.NewBytes(pem.EncodeToMemory(block)))
+
+			// assert
+			assert.ErrorIs(t, err, ErrPrivateKeyEncrypted)
+		})
+	}
 }
 
 func TestCheckHostKeyAcceptsAPublicKey(t *testing.T) {
