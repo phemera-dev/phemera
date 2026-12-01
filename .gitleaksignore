@@ -1,0 +1,11 @@
+# Connection strings with the password tidegate in commits from before the
+# rename. Each line names one commit, file and line, so a new commit that
+# uses tidegate is still reported.
+30dcc646259e56e944f6c695936a6a6aed4a2829:authority/test-database.just:connection-string-password:1
+8648ee01eddd3cd19e8bec515fe563cff82508b6:dev/kind/tidegate.yaml:connection-string-password:29
+8648ee01eddd3cd19e8bec515fe563cff82508b6:dev/tidegate.yaml:connection-string-password:10
+8648ee01eddd3cd19e8bec515fe563cff82508b6:docs/content/authority/config.md:connection-string-password:39
+9036fd9b9c5f1be960776475d71da8eb82b8aaf4:docs/content/authority/database.md:connection-string-password:6
+941f68a2f5a4b182f8c9502b72a337f133b5a573:.github/workflows/ci.yaml:connection-string-password:30
+941f68a2f5a4b182f8c9502b72a337f133b5a573:authority/justfile:connection-string-password:1
+a6d7a7a78391466af4841fb845964430cc6a81ed:docs/content/development.md:connection-string-password:60

@@ -18,11 +18,11 @@ func TestHashMatchesTheReferenceImplementation(t *testing.T) {
 
 	// arrange
 	// From the argon2 command of the reference implementation, libargon2:
-	// echo -n 'correct horse battery staple' | argon2 tidegate-salt-16 -id -t 3 -m 16 -p 4 -l 32 -e
-	const expected = "$argon2id$v=19$m=65536,t=3,p=4$dGlkZWdhdGUtc2FsdC0xNg$mrgC3ZmyavYNNovAISOuUH1wM5aiU+4CgC7QVRPqpCY"
+	// echo -n 'correct horse battery staple' | argon2 phemera-salt-016 -id -t 3 -m 16 -p 4 -l 32 -e
+	const expected = "$argon2id$v=19$m=65536,t=3,p=4$cGhlbWVyYS1zYWx0LTAxNg$LF/4Y+s3c43SS0czvjNMa9dnO/B7zIGXmHMbTHclqf8"
 
 	// act
-	actual, err := hashWithSalt("correct horse battery staple", []byte("tidegate-salt-16"))
+	actual, err := hashWithSalt("correct horse battery staple", []byte("phemera-salt-016"))
 
 	// assert
 	require.NoError(t, err)
@@ -34,14 +34,14 @@ func TestHashTakesItsSaltFromTheRandomService(t *testing.T) {
 
 	// arrange
 	mock := randomtest.NewMock()
-	mock.QueueBytes([]byte("tidegate-salt-16"))
+	mock.QueueBytes([]byte("phemera-salt-016"))
 
 	// act
 	actual, err := Hash(mock, secret.New("correct horse battery staple"))
 
 	// assert
 	require.NoError(t, err)
-	assert.Equal(t, "dGlkZWdhdGUtc2FsdC0xNg", strings.Split(actual, "$")[4])
+	assert.Equal(t, "cGhlbWVyYS1zYWx0LTAxNg", strings.Split(actual, "$")[4])
 }
 
 func TestHashUsesANewSaltEachTime(t *testing.T) {
@@ -106,7 +106,7 @@ func TestHashTreatsEquivalentUnicodeFormsAsTheSamePassword(t *testing.T) {
 	t.Parallel()
 
 	// arrange
-	salt := []byte("tidegate-salt-16")
+	salt := []byte("phemera-salt-016")
 
 	// act
 	composed, err := hashWithSalt("caf\u00e9 au lait, bitte", salt)
@@ -204,8 +204,8 @@ func TestVerifyReadsTheParametersFromTheHash(t *testing.T) {
 
 	// arrange
 	// From the argon2 command of the reference implementation, libargon2:
-	// echo -n 'correct horse battery staple' | argon2 tidegate-salt-16 -id -t 1 -m 3 -p 1 -l 16 -e
-	const hash = "$argon2id$v=19$m=8,t=1,p=1$dGlkZWdhdGUtc2FsdC0xNg$OtzZSdevu1lF+xEZ6HckGA"
+	// echo -n 'correct horse battery staple' | argon2 phemera-salt-016 -id -t 1 -m 3 -p 1 -l 16 -e
+	const hash = "$argon2id$v=19$m=8,t=1,p=1$cGhlbWVyYS1zYWx0LTAxNg$jHjCS2U95WFbsEPAjkg9Mg"
 
 	// act
 	ok, err := Verify(secret.New("correct horse battery staple"), hash)
@@ -265,12 +265,12 @@ func TestVerifyFailsOnAMalformedHash(t *testing.T) {
 	// The library rejects unreadable hashes. These cases cover phemera's rules.
 	for name, hash := range map[string]string{
 		"unreadable":                 "",
-		"not argon2id":               "$argon2i$v=19$m=65536,t=3,p=4$dGlkZWdhdGUtc2FsdC0xNg$mrgC3ZmyavYNNovAISOuUH1wM5aiU+4CgC7QVRPqpCY",
-		"another version":            "$argon2id$v=16$m=65536,t=3,p=4$dGlkZWdhdGUtc2FsdC0xNg$mrgC3ZmyavYNNovAISOuUH1wM5aiU+4CgC7QVRPqpCY",
-		"more memory than Hash uses": "$argon2id$v=19$m=131072,t=3,p=4$dGlkZWdhdGUtc2FsdC0xNg$mrgC3ZmyavYNNovAISOuUH1wM5aiU+4CgC7QVRPqpCY",
-		"more iterations than Hash":  "$argon2id$v=19$m=65536,t=4,p=4$dGlkZWdhdGUtc2FsdC0xNg$mrgC3ZmyavYNNovAISOuUH1wM5aiU+4CgC7QVRPqpCY",
-		"more threads than Hash":     "$argon2id$v=19$m=65536,t=3,p=8$dGlkZWdhdGUtc2FsdC0xNg$mrgC3ZmyavYNNovAISOuUH1wM5aiU+4CgC7QVRPqpCY",
-		"longer key than Hash": "$argon2id$v=19$m=65536,t=3,p=4$dGlkZWdhdGUtc2FsdC0xNg$" +
+		"not argon2id":               "$argon2i$v=19$m=65536,t=3,p=4$cGhlbWVyYS1zYWx0LTAxNg$LF/4Y+s3c43SS0czvjNMa9dnO/B7zIGXmHMbTHclqf8",
+		"another version":            "$argon2id$v=16$m=65536,t=3,p=4$cGhlbWVyYS1zYWx0LTAxNg$LF/4Y+s3c43SS0czvjNMa9dnO/B7zIGXmHMbTHclqf8",
+		"more memory than Hash uses": "$argon2id$v=19$m=131072,t=3,p=4$cGhlbWVyYS1zYWx0LTAxNg$LF/4Y+s3c43SS0czvjNMa9dnO/B7zIGXmHMbTHclqf8",
+		"more iterations than Hash":  "$argon2id$v=19$m=65536,t=4,p=4$cGhlbWVyYS1zYWx0LTAxNg$LF/4Y+s3c43SS0czvjNMa9dnO/B7zIGXmHMbTHclqf8",
+		"more threads than Hash":     "$argon2id$v=19$m=65536,t=3,p=8$cGhlbWVyYS1zYWx0LTAxNg$LF/4Y+s3c43SS0czvjNMa9dnO/B7zIGXmHMbTHclqf8",
+		"longer key than Hash": "$argon2id$v=19$m=65536,t=3,p=4$cGhlbWVyYS1zYWx0LTAxNg$" +
 			base64.RawStdEncoding.EncodeToString(make([]byte, 33)),
 	} {
 		t.Run(name, func(t *testing.T) {

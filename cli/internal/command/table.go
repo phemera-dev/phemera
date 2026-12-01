@@ -8,7 +8,7 @@ import (
 // tableStyle prints a table without borders or separators. Two spaces
 // separate the columns and the header keeps the case it is given in.
 var tableStyle = table.Style{
-	Name: "tidegate",
+	Name: "phemera",
 	Box: table.BoxStyle{
 		PaddingRight: "  ",
 	},
