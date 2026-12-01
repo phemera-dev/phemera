@@ -10,6 +10,7 @@ nav = [
     { "Database" = "authority/database.md" },
     { "First admin" = "authority/initial-admin.md" },
     { "TLS" = "authority/tls.md" },
+    { "Clocks" = "authority/clocks.md" },
     { "Metrics" = "authority/metrics.md" },
     { "Health checks" = "authority/health.md" },
     { "Logs" = "authority/logs.md" },
