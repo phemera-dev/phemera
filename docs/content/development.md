@@ -100,6 +100,12 @@ Keep passwords, tokens and other secrets in a `secret.String` from `internal/sec
 
 Outside tests, don't call `crypto/rand`, `time.Now`, `time.Since` or `time.Until` directly. Take a `random.Service` from [go-random](https://github.com/The127/go-random) or a `clock.Service` from [go-clock](https://github.com/The127/go-clock) as a dependency instead, so a test can pass a mock like `randomtest.NewMock()`. In production code, use `random.NewCryptoRandom()`. phemera uses no pseudo-random source outside tests. `just lint` fails on a call that breaks these rules.
 
+### IDs
+
+An ID is a version 4 UUID, which is random. Create one with `uuid.NewRandom()`, like `NewProjectID` in `authority/internal/model/project.go` does. `uuid.NewRandom()` reads `crypto/rand` itself, so you don't need a `random.Service` for an ID.
+
+Don't use a UUID version that contains a time, like version 7. A version 7 UUID starts with its creation time. IDs appear in the API and in the CLI's output, so they would show when a user, a project or an asset was created.
+
 ### API
 
 The API is defined in `.proto` files in `proto/`. Every service, method, message, field and enum needs a comment, and `just proto::lint` fails without one.
