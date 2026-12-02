@@ -63,6 +63,14 @@ func assetRules(messages []*authorityv1.CreateRoleRequest_AssetRule) ([]model.As
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("an asset rule needs a label selector"))
 		}
 
+		// Binary protobuf keeps a field that this version doesn't know as unknown bytes, so the selector looks empty.
+		if len(message.ProtoReflect().GetUnknown()) > 0 || len(labelSelector.ProtoReflect().GetUnknown()) > 0 {
+			return nil, connect.NewError(
+				connect.CodeInvalidArgument,
+				errors.New("an asset rule has a field that the authority doesn't know"),
+			)
+		}
+
 		rules[i] = model.AssetRule{LabelSelector: &model.LabelSelector{MatchLabels: labelSelector.GetMatchLabels()}}
 	}
 

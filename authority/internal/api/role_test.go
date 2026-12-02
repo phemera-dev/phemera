@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/encoding/protowire"
 
 	"github.com/phemera-dev/phemera/authority/internal/model"
 	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
@@ -268,6 +269,37 @@ func TestAssetRulesRefusesARuleWithoutALabelSelector(t *testing.T) {
 
 			// act
 			rules, err := assetRules(messages)
+
+			// assert
+			assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+			assert.Nil(t, rules)
+		})
+	}
+}
+
+func TestAssetRulesRefusesAFieldThatTheAuthorityDoesNotKnow(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	unknownField := protowire.AppendVarint(protowire.AppendTag(nil, 99, protowire.VarintType), 1)
+
+	ruleWithUnknownField := &authorityv1.CreateRoleRequest_AssetRule{
+		LabelSelector: &authorityv1.CreateRoleRequest_LabelSelector{},
+	}
+	ruleWithUnknownField.ProtoReflect().SetUnknown(unknownField)
+
+	labelSelectorWithUnknownField := &authorityv1.CreateRoleRequest_LabelSelector{}
+	labelSelectorWithUnknownField.ProtoReflect().SetUnknown(unknownField)
+
+	for description, message := range map[string]*authorityv1.CreateRoleRequest_AssetRule{
+		"in the rule":           ruleWithUnknownField,
+		"in the label selector": {LabelSelector: labelSelectorWithUnknownField},
+	} {
+		t.Run(description, func(t *testing.T) {
+			t.Parallel()
+
+			// act
+			rules, err := assetRules([]*authorityv1.CreateRoleRequest_AssetRule{message})
 
 			// assert
 			assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
