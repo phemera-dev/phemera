@@ -34,7 +34,7 @@ ssh -p 2222 phemera@127.0.0.1
 
 Its host key is committed in `dev/ssh-host/`, so the host has the same fingerprint for everyone.
 
-`just dev` also starts the ssh-proxy on `127.0.0.1:2022`. The page on the [ssh-proxy](ssh-proxy/index.md) shows how to open a session on the SSH host through it.
+`just dev` also starts the ssh-proxy on `127.0.0.1:2022`. It asks the authority's internal API on `127.0.0.1:8081` for each session's host. The page on the [ssh-proxy](ssh-proxy/index.md) shows how to add the SSH host as an asset and open a session on it.
 
 ## Run phemera in Kubernetes
 
@@ -46,7 +46,7 @@ just kind
 
 This builds the components' container images, creates the cluster if it doesn't exist yet, installs cert-manager with Helm and deploys everything in `dev/kind/`. After a change, run it again. Note that kind also switches your kubectl context to the new cluster. To delete the cluster, run `just kind-down`.
 
-Like `just dev`, the cluster serves the ssh-proxy on `127.0.0.1:2022`. The test SSH host runs in the ssh-proxy's pod, so you reach it only through the ssh-proxy.
+Like `just dev`, the cluster serves the ssh-proxy on `127.0.0.1:2022`. The test SSH host runs in the ssh-proxy's pod, so you reach it only through the ssh-proxy, and its asset has the address `127.0.0.1:2222` there too.
 
 ## Trust the local CA
 

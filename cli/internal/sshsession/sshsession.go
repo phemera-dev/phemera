@@ -15,6 +15,7 @@ import (
 	"github.com/The127/go-random"
 	"golang.org/x/crypto/ssh"
 
+	"github.com/phemera-dev/phemera/internal/secret"
 	"github.com/phemera-dev/phemera/internal/terminal"
 )
 
@@ -51,10 +52,11 @@ func (err *ExitError) Error() string {
 // than 0, it returns an *ExitError. If the input is a terminal, the shell gets
 // a terminal of the same size.
 //
-// Run logs in with a key that it generates, and names the key's fingerprint
-// as the ticket. It accepts every host key that the ssh-proxy presents.
-func Run(ctx context.Context, rnd random.Service, address string, streams Streams) error {
-	err := run(ctx, rnd, address, streams)
+// Run logs in with a key that it generates. It sends the ticket ID, a dot and
+// the key's fingerprint as the ticket, until the authority signs tickets. It
+// accepts every host key that the ssh-proxy presents.
+func Run(ctx context.Context, rnd random.Service, address string, ticketID secret.String, streams Streams) error {
+	err := run(ctx, rnd, address, ticketID, streams)
 	if err != nil && ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -62,7 +64,7 @@ func Run(ctx context.Context, rnd random.Service, address string, streams Stream
 	return err
 }
 
-func run(ctx context.Context, rnd random.Service, address string, streams Streams) error {
+func run(ctx context.Context, rnd random.Service, address string, ticketID secret.String, streams Streams) error {
 	key, err := generateKey(rnd)
 	if err != nil {
 		return err
@@ -85,7 +87,7 @@ func run(ctx context.Context, rnd random.Service, address string, streams Stream
 	})
 	defer stop()
 
-	_, err = fmt.Fprintf(connection, "%s %s\n", preambleVersion, ssh.FingerprintSHA256(key.PublicKey()))
+	_, err = fmt.Fprintf(connection, "%s %s.%s\n", preambleVersion, ticketID.Reveal(), ssh.FingerprintSHA256(key.PublicKey()))
 	if err != nil {
 		return fmt.Errorf("sending the ticket to the ssh-proxy: %w", err)
 	}

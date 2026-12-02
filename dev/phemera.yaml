@@ -19,3 +19,5 @@ processes:
     command: go build -o bin/ssh-proxy ./ssh-proxy/cmd/ssh-proxy && exec bin/ssh-proxy
     environment:
       - PHEMERA_SSH_PROXY__LOG__FORMAT=text
+      - PHEMERA_SSH_PROXY__AUTHORITY__ADDRESS=https://127.0.0.1:8081
+      - PHEMERA_SSH_PROXY__AUTHORITY__TLS__CA_FILE=dev/tls/ca.pem

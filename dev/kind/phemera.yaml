@@ -28,6 +28,10 @@ spec:
               value: postgres://phemera:phemera@postgres:5432/phemera?sslmode=disable
             - name: PHEMERA_AUTHORITY__DATABASE__MIGRATE_ON_START
               value: "true"
+            # The ssh-proxy reaches the internal API through the Service
+            # authority-internal.
+            - name: PHEMERA_AUTHORITY__INTERNAL_API__LISTEN_ADDRESS
+              value: ":8081"
           volumeMounts:
             - name: external-api-tls
               mountPath: /etc/phemera/authority/external-api-tls
@@ -38,6 +42,8 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+            - name: internal
+              containerPort: 8081
             - name: metrics
               containerPort: 9464
           livenessProbe:
@@ -71,6 +77,18 @@ spec:
       targetPort: http
       nodePort: 30080
 ---
+# The internal API stays inside the cluster.
+apiVersion: v1
+kind: Service
+metadata:
+  name: authority-internal
+spec:
+  selector:
+    app: authority
+  ports:
+    - port: 8081
+      targetPort: internal
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -93,10 +111,17 @@ spec:
           env:
             - name: PHEMERA_SSH_PROXY__LOG__FORMAT
               value: text
+            - name: PHEMERA_SSH_PROXY__AUTHORITY__ADDRESS
+              value: https://authority-internal:8081
+          volumeMounts:
+            - name: authority-ca
+              mountPath: /etc/phemera/ssh-proxy/authority-ca
+              readOnly: true
           ports:
             - name: ssh
               containerPort: 2022
-        # The ssh-proxy prototype connects every session to 127.0.0.1:2222.
+        # The SSH host of the development environment. It shares the Pod with
+        # the ssh-proxy, so its asset has the address 127.0.0.1:2222.
         - name: ssh-host
           image: lscr.io/linuxserver/openssh-server:latest@sha256:c8431b8982e7eb3935ebf9c46607d19c6417e39c12ce884cc66945df2e9334e8
           env:
@@ -121,6 +146,16 @@ spec:
         - name: ssh-host-keys
           secret:
             secretName: ssh-host-keys
+        # cert-manager writes the CA that signed the internal API's
+        # certificate into its Secret as ca.crt.
+        - name: authority-ca
+          secret:
+            secretName: authority-internal-api-tls
+            items:
+              - key: ca.crt
+                path: ca.crt
+            # A CA certificate is public, and the ssh-proxy runs as 65532.
+            defaultMode: 0444
 ---
 apiVersion: v1
 kind: Service

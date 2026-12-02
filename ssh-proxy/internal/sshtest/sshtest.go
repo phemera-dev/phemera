@@ -119,6 +119,14 @@ func (h *Host) Requests() []string {
 	return append([]string(nil), h.requests...)
 }
 
+// Connections returns how many connections the server accepted.
+func (h *Host) Connections() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	return len(h.connections)
+}
+
 // NewSigner returns a new Ed25519 key.
 func NewSigner(t testing.TB) ssh.Signer {
 	t.Helper()
