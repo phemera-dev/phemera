@@ -47,6 +47,91 @@ var _ = Describe("RoleReadWriter", func() {
 		Entry("that may bind", model.ProjectPermissions{Bind: true}),
 	)
 
+	It("writes the asset rules as a JSON array into the asset_rules column", func(ctx SpecContext) {
+		addProject(ctx, data, model.ProjectID{1}, "payments")
+
+		unit := data.NewUnit()
+		unit.Roles().Add(&model.Role{
+			ID:        model.RoleID{2},
+			ProjectID: model.ProjectID{1},
+			Name:      "operator",
+			AssetRules: []model.AssetRule{
+				{LabelSelector: &model.LabelSelector{MatchLabels: map[string]string{"env": "prod", "team": "payments"}}},
+				{LabelSelector: &model.LabelSelector{MatchLabels: map[string]string{"canary": ""}}},
+			},
+		})
+
+		Expect(unit.Commit(ctx)).To(Succeed())
+		Expect(storedAssetRules(ctx, pool, model.RoleID{2})).To(MatchJSON(`[
+			{"label_selector": {"match_labels": {"env": "prod", "team": "payments"}}},
+			{"label_selector": {"match_labels": {"canary": ""}}}
+		]`))
+	})
+
+	DescribeTable("writes an asset rule with an empty label selector as a rule with no labels to match",
+		func(ctx SpecContext, emptyLabelSelector *model.LabelSelector) {
+			addProject(ctx, data, model.ProjectID{1}, "payments")
+
+			unit := data.NewUnit()
+			unit.Roles().Add(&model.Role{
+				ID:         model.RoleID{2},
+				ProjectID:  model.ProjectID{1},
+				Name:       "operator",
+				AssetRules: []model.AssetRule{{LabelSelector: emptyLabelSelector}},
+			})
+
+			Expect(unit.Commit(ctx)).To(Succeed())
+			Expect(storedAssetRules(ctx, pool, model.RoleID{2})).To(MatchJSON(`[{"label_selector": {"match_labels": {}}}]`))
+		},
+		Entry("whose labels are nil", &model.LabelSelector{}),
+		Entry("whose labels are an empty map", &model.LabelSelector{MatchLabels: map[string]string{}}),
+	)
+
+	It("writes a role without asset rules as an empty JSON array", func(ctx SpecContext) {
+		addProject(ctx, data, model.ProjectID{1}, "payments")
+
+		unit := data.NewUnit()
+		unit.Roles().Add(&model.Role{ID: model.RoleID{2}, ProjectID: model.ProjectID{1}, Name: "operator"})
+
+		Expect(unit.Commit(ctx)).To(Succeed())
+		Expect(storedAssetRules(ctx, pool, model.RoleID{2})).To(MatchJSON(`[]`))
+	})
+
+	DescribeTable("stores nothing at Commit for a role with an asset rule that has no label selector",
+		func(ctx SpecContext, assetRules []model.AssetRule) {
+			addProject(ctx, data, model.ProjectID{1}, "payments")
+
+			unit := data.NewUnit()
+			unit.Roles().Add(&model.Role{ID: model.RoleID{2}, ProjectID: model.ProjectID{1}, Name: "operator", AssetRules: assetRules})
+
+			Expect(unit.Commit(ctx)).To(MatchError(ContainSubstring("an asset rule needs a label selector")))
+			Expect(count(ctx, pool, "roles")).To(Equal(0))
+		},
+		Entry("as its only rule", []model.AssetRule{{}}),
+		Entry("after a rule that has one", []model.AssetRule{
+			{LabelSelector: &model.LabelSelector{MatchLabels: map[string]string{"env": "prod"}}},
+			{},
+		}),
+	)
+
+	DescribeTable("the asset_rules column refuses a value that is no JSON array",
+		func(ctx SpecContext, assetRules *string) {
+			addProject(ctx, data, model.ProjectID{1}, "payments")
+
+			_, err := pool.Exec(ctx,
+				`INSERT INTO roles (id, project_id, name, create_roles, escalate, create_bindings, bind, asset_rules)
+				 VALUES ($1, $2, 'operator', false, false, false, false, $3)`,
+				databaseID(model.RoleID{2}), databaseID(model.ProjectID{1}), assetRules,
+			)
+
+			Expect(err).To(HaveOccurred())
+			Expect(count(ctx, pool, "roles")).To(Equal(0))
+		},
+		Entry("no value", nil),
+		Entry("a JSON null", new("null")),
+		Entry("a JSON object", new(`{"label_selector": {"match_labels": {}}}`)),
+	)
+
 	It("returns ErrRoleNameTaken at Commit for a name that differs only in letter case in the same project", func(ctx SpecContext) {
 		addProject(ctx, data, model.ProjectID{1}, "payments")
 		addRole(ctx, data, model.RoleID{2}, model.ProjectID{1}, "operator")
@@ -90,10 +175,13 @@ var _ = Describe("RoleReadWriter", func() {
 })
 
 var _ = Describe("RoleReader", func() {
-	var data *Store
+	var (
+		pool *pgxpool.Pool
+		data *Store
+	)
 
 	BeforeEach(func(ctx SpecContext) {
-		_, data = newStore(ctx)
+		pool, data = newStore(ctx)
 		addProject(ctx, data, model.ProjectID{1}, "payments")
 	})
 
@@ -104,6 +192,10 @@ var _ = Describe("RoleReader", func() {
 				ProjectID:   model.ProjectID{1},
 				Name:        "operator",
 				Permissions: model.ProjectPermissions{CreateRoles: true, Escalate: true, CreateBindings: true, Bind: true},
+				AssetRules: []model.AssetRule{
+					{LabelSelector: &model.LabelSelector{MatchLabels: map[string]string{"env": "prod"}}},
+					{LabelSelector: &model.LabelSelector{MatchLabels: map[string]string{}}},
+				},
 			}
 
 			unit := data.NewUnit()
@@ -112,6 +204,36 @@ var _ = Describe("RoleReader", func() {
 
 			Expect(data.Roles().FindByProjectIDAndName(ctx, model.ProjectID{1}, "Operator")).To(Equal(role))
 		})
+
+		It("returns a role that was stored without asset rules with no asset rules", func(ctx SpecContext) {
+			addRole(ctx, data, model.RoleID{2}, model.ProjectID{1}, "operator")
+
+			role, err := data.Roles().FindByProjectIDAndName(ctx, model.ProjectID{1}, "operator")
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(role.AssetRules).To(BeEmpty())
+		})
+
+		DescribeTable("fails to read a role whose stored asset rules hold",
+			func(ctx SpecContext, assetRules string, message string) {
+				_, err := pool.Exec(ctx,
+					`INSERT INTO roles (id, project_id, name, create_roles, escalate, create_bindings, bind, asset_rules)
+					 VALUES ($1, $2, 'operator', false, false, false, false, $3)`,
+					databaseID(model.RoleID{2}), databaseID(model.ProjectID{1}), assetRules,
+				)
+				Expect(err).NotTo(HaveOccurred())
+
+				_, err = data.Roles().FindByProjectIDAndName(ctx, model.ProjectID{1}, "operator")
+
+				Expect(err).To(MatchError(ContainSubstring(message)))
+			},
+			Entry("a rule without a label selector", `[{}]`, "an asset rule needs a label selector"),
+			Entry("a rule without a label selector after one that has it",
+				`[{"label_selector": {"match_labels": {}}}, {}]`, "an asset rule needs a label selector"),
+			Entry("a label selector without labels to match", `[{"label_selector": {}}]`, "a stored label selector needs the key match_labels"),
+			Entry("a label selector with a key that this version doesn't know",
+				`[{"label_selector": {"match_labels": {}, "match_expressions": []}}]`, `unknown field "match_expressions"`),
+		)
 
 		It("returns ErrRoleNotFound for a name that no role of the project has", func(ctx SpecContext) {
 			addRole(ctx, data, model.RoleID{2}, model.ProjectID{1}, "operator")
@@ -138,6 +260,16 @@ func addRole(ctx SpecContext, data *Store, id model.RoleID, projectID model.Proj
 	unit := data.NewUnit()
 	unit.Roles().Add(&model.Role{ID: id, ProjectID: projectID, Name: name})
 	Expect(unit.Commit(ctx)).To(Succeed())
+}
+
+func storedAssetRules(ctx context.Context, pool *pgxpool.Pool, id model.RoleID) string {
+	GinkgoHelper()
+
+	var assetRules string
+
+	Expect(pool.QueryRow(ctx, "SELECT asset_rules FROM roles WHERE id = $1", databaseID(id)).Scan(&assetRules)).To(Succeed())
+
+	return assetRules
 }
 
 // storedRole reads the row with SQL, because the store reads roles only by name.

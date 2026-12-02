@@ -325,6 +325,33 @@ CreateRoleRequest is the input of RoleService.CreateRole.
 | `project_name` | `string` | ProjectName is the name of the project that gets the role. | Starts with a lowercase letter, goes on with lowercase letters, digits and dashes, and ends with a letter or digit. At most 63 characters. |
 | `name` | `string` | Name is the name of the new role. | Starts with a lowercase letter, goes on with lowercase letters, digits and dashes, and ends with a letter or digit. At most 63 characters. |
 | `permissions` | `phemera.authority.v1.ProjectPermissions` | Permissions are the permissions of the new role. A role without them gives its holders nothing. |  |
+| `asset_rules` | `repeated phemera.authority.v1.CreateRoleRequest.AssetRule` | AssetRules say which assets of the project the holders of the new role may reach. An asset that one of the rules selects is enough. phemera stores the rules and doesn't check them yet when a user connects. | At most 64 rules. |
+
+### phemera.authority.v1.CreateRoleRequest.AssetRule { #phemera.authority.v1.CreateRoleRequest.AssetRule }
+
+AssetRule lets the holders of the role reach the assets that it
+selects.
+
+| Field | Type | Description | Rules |
+| ----- | ---- | ----------- | ----- |
+| `label_selector` | `phemera.authority.v1.CreateRoleRequest.LabelSelector` | LabelSelector selects the assets that the rule is about. An empty selector selects every asset of the project. A rule without a selector fails with invalid_argument, so that leaving the selector out never selects every asset. | Required. |
+
+### phemera.authority.v1.CreateRoleRequest.LabelSelector { #phemera.authority.v1.CreateRoleRequest.LabelSelector }
+
+LabelSelector selects assets of the role's project by their labels.
+
+| Field | Type | Description | Rules |
+| ----- | ---- | ----------- | ----- |
+| `match_labels` | `repeated phemera.authority.v1.CreateRoleRequest.LabelSelector.MatchLabelsEntry` | MatchLabels are the labels that an asset must have, each with the same value, for the selector to select it. A selector without them selects every asset of the project. | At most 64 labels. Keys and values follow the rules for the labels of an asset. A key is an optional DNS name and a slash, followed by a name. The DNS name has at most 253 characters, in lowercase parts of at most 63. A name has at most 63 letters, digits, dashes, underscores and dots, and starts and ends with a letter or digit. A value is empty or follows the rule for a name. |
+
+### phemera.authority.v1.CreateRoleRequest.LabelSelector.MatchLabelsEntry { #phemera.authority.v1.CreateRoleRequest.LabelSelector.MatchLabelsEntry }
+
+
+
+| Field | Type | Description | Rules |
+| ----- | ---- | ----------- | ----- |
+| `key` | `string` |  |  |
+| `value` | `string` |  |  |
 
 ### phemera.authority.v1.CreateRoleResponse { #phemera.authority.v1.CreateRoleResponse }
 
@@ -336,6 +363,33 @@ CreateRoleResponse is the result of RoleService.CreateRole.
 | `project_id` | `string` | ProjectID identifies the project that the new role belongs to. It is a UUID. |  |
 | `name` | `string` | Name is the new role's name. |  |
 | `permissions` | `phemera.authority.v1.ProjectPermissions` | Permissions say what the users who have the new role may do. |  |
+| `asset_rules` | `repeated phemera.authority.v1.CreateRoleResponse.AssetRule` | AssetRules say which assets of the project the users who have the new role may reach. |  |
+
+### phemera.authority.v1.CreateRoleResponse.AssetRule { #phemera.authority.v1.CreateRoleResponse.AssetRule }
+
+AssetRule lets the holders of the role reach the assets that it
+selects.
+
+| Field | Type | Description | Rules |
+| ----- | ---- | ----------- | ----- |
+| `label_selector` | `phemera.authority.v1.CreateRoleResponse.LabelSelector` | LabelSelector selects the assets that the rule is about. It is always set. An empty selector selects every asset of the project. |  |
+
+### phemera.authority.v1.CreateRoleResponse.LabelSelector { #phemera.authority.v1.CreateRoleResponse.LabelSelector }
+
+LabelSelector selects assets of the role's project by their labels.
+
+| Field | Type | Description | Rules |
+| ----- | ---- | ----------- | ----- |
+| `match_labels` | `repeated phemera.authority.v1.CreateRoleResponse.LabelSelector.MatchLabelsEntry` | MatchLabels are the labels that an asset must have, each with the same value, for the selector to select it. A selector without them selects every asset of the project. |  |
+
+### phemera.authority.v1.CreateRoleResponse.LabelSelector.MatchLabelsEntry { #phemera.authority.v1.CreateRoleResponse.LabelSelector.MatchLabelsEntry }
+
+
+
+| Field | Type | Description | Rules |
+| ----- | ---- | ----------- | ----- |
+| `key` | `string` |  |  |
+| `value` | `string` |  |  |
 
 ### phemera.authority.v1.ProjectPermissions { #phemera.authority.v1.ProjectPermissions }
 

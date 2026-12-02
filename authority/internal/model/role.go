@@ -40,6 +40,26 @@ type Role struct {
 	ProjectID   ProjectID
 	Name        string
 	Permissions ProjectPermissions
+	// AssetRules say which assets of the project the holders may reach. An
+	// asset that one of the rules selects is enough. Nothing checks them yet
+	// when a user connects.
+	AssetRules []AssetRule
+}
+
+// AssetRule lets the holders of a role reach the assets that it selects.
+type AssetRule struct {
+	// LabelSelector selects the assets that the rule is about. Nil is not a
+	// selector that selects every asset. A rule with a nil selector is
+	// incomplete, and the store refuses to write or read it.
+	LabelSelector *LabelSelector
+}
+
+// LabelSelector selects assets of one project by their labels.
+type LabelSelector struct {
+	// MatchLabels are the labels that an asset must have, each with the same
+	// value, for the selector to select it. A selector without them selects
+	// every asset of the project.
+	MatchLabels map[string]string
 }
 
 // ProjectPermissions says what the holders of a role may do with the roles
@@ -62,6 +82,7 @@ type ProjectPermissions struct {
 type RoleReadWriter interface {
 	// Add records the insert of role. Commit returns ErrRoleNameTaken if
 	// another role of the project has the name, ignoring letter case, and
-	// ErrProjectNotFound if the project doesn't exist.
+	// ErrProjectNotFound if the project doesn't exist. It fails for a role
+	// with an asset rule that has no label selector.
 	Add(role *Role)
 }

@@ -30,7 +30,7 @@ var _ = Describe("Bindings", func() {
 		It("returns the new binding with the stored names of its role and user", func(ctx SpecContext) {
 			project, err := projects.Create(ctx, "payments")
 			Expect(err).NotTo(HaveOccurred())
-			_, err = roles.Create(ctx, "payments", "operator", model.ProjectPermissions{})
+			_, err = roles.Create(ctx, "payments", "operator", model.ProjectPermissions{}, nil)
 			Expect(err).NotTo(HaveOccurred())
 			storetest.AddUser(ctx, units, "alice")
 
@@ -64,7 +64,7 @@ var _ = Describe("Bindings", func() {
 		It("returns ErrUserNotFound for a user that doesn't exist", func(ctx SpecContext) {
 			_, err := projects.Create(ctx, "payments")
 			Expect(err).NotTo(HaveOccurred())
-			_, err = roles.Create(ctx, "payments", "operator", model.ProjectPermissions{})
+			_, err = roles.Create(ctx, "payments", "operator", model.ProjectPermissions{}, nil)
 			Expect(err).NotTo(HaveOccurred())
 			storetest.AddUser(ctx, units, "alice")
 
@@ -78,7 +78,7 @@ var _ = Describe("Bindings", func() {
 		It("returns the bindings of the project", func(ctx SpecContext) {
 			_, err := projects.Create(ctx, "payments")
 			Expect(err).NotTo(HaveOccurred())
-			_, err = roles.Create(ctx, "payments", "operator", model.ProjectPermissions{})
+			_, err = roles.Create(ctx, "payments", "operator", model.ProjectPermissions{}, nil)
 			Expect(err).NotTo(HaveOccurred())
 			storetest.AddUser(ctx, units, "alice")
 			binding, err := bindings.Create(ctx, "payments", "operator", "alice")
@@ -98,7 +98,7 @@ var _ = Describe("Bindings", func() {
 		It("removes the binding from the project", func(ctx SpecContext) {
 			_, err := projects.Create(ctx, "payments")
 			Expect(err).NotTo(HaveOccurred())
-			_, err = roles.Create(ctx, "payments", "operator", model.ProjectPermissions{})
+			_, err = roles.Create(ctx, "payments", "operator", model.ProjectPermissions{}, nil)
 			Expect(err).NotTo(HaveOccurred())
 			storetest.AddUser(ctx, units, "alice")
 			binding, err := bindings.Create(ctx, "payments", "operator", "alice")
@@ -130,7 +130,7 @@ var _ = Describe("Bindings", func() {
 			Expect(err).NotTo(HaveOccurred())
 			_, err = projects.Create(ctx, "billing")
 			Expect(err).NotTo(HaveOccurred())
-			_, err = roles.Create(ctx, "billing", "operator", model.ProjectPermissions{})
+			_, err = roles.Create(ctx, "billing", "operator", model.ProjectPermissions{}, nil)
 			Expect(err).NotTo(HaveOccurred())
 			storetest.AddUser(ctx, units, "alice")
 			binding, err := bindings.Create(ctx, "billing", "operator", "alice")
@@ -146,7 +146,7 @@ var _ = Describe("Bindings", func() {
 			Expect(err).NotTo(HaveOccurred())
 			_, err = projects.Create(ctx, "billing")
 			Expect(err).NotTo(HaveOccurred())
-			_, err = roles.Create(ctx, "billing", "operator", model.ProjectPermissions{})
+			_, err = roles.Create(ctx, "billing", "operator", model.ProjectPermissions{}, nil)
 			Expect(err).NotTo(HaveOccurred())
 			storetest.AddUser(ctx, units, "alice")
 			binding, err := bindings.Create(ctx, "billing", "operator", "alice")

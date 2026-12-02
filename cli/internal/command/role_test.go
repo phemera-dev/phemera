@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
 )
@@ -43,6 +44,137 @@ func TestNewRoleResultTakesEachPermissionFromItsOwnField(t *testing.T) {
 
 			// assert
 			assert.Equal(t, test.want, result.Permissions)
+		})
+	}
+}
+
+func TestNewRoleResultHoldsTheLabelsToMatchOfEachAssetRule(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	response := &authorityv1.CreateRoleResponse{AssetRules: []*authorityv1.CreateRoleResponse_AssetRule{
+		{LabelSelector: &authorityv1.CreateRoleResponse_LabelSelector{MatchLabels: map[string]string{"env": "prod"}}},
+		{LabelSelector: &authorityv1.CreateRoleResponse_LabelSelector{MatchLabels: map[string]string{"team": "payments", "canary": ""}}},
+	}}
+
+	// act
+	result := newRoleResult(response)
+
+	// assert
+	assert.Equal(t, []assetRuleResult{
+		{LabelSelector: &labelSelectorResult{MatchLabels: map[string]string{"env": "prod"}}},
+		{LabelSelector: &labelSelectorResult{MatchLabels: map[string]string{"team": "payments", "canary": ""}}},
+	}, result.AssetRules)
+}
+
+func TestNewRoleResultGivesAnEmptyLabelSelectorAnEmptyMapOfLabelsToMatch(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	response := &authorityv1.CreateRoleResponse{AssetRules: []*authorityv1.CreateRoleResponse_AssetRule{
+		{LabelSelector: &authorityv1.CreateRoleResponse_LabelSelector{}},
+	}}
+
+	// act
+	result := newRoleResult(response)
+
+	// assert
+	assert.Equal(t, []assetRuleResult{{LabelSelector: &labelSelectorResult{MatchLabels: map[string]string{}}}}, result.AssetRules)
+}
+
+func TestNewRoleResultGivesAnAssetRuleWithoutALabelSelectorNoLabelSelector(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	response := &authorityv1.CreateRoleResponse{AssetRules: []*authorityv1.CreateRoleResponse_AssetRule{{}}}
+
+	// act
+	result := newRoleResult(response)
+
+	// assert
+	assert.Equal(t, []assetRuleResult{{LabelSelector: nil}}, result.AssetRules)
+}
+
+func TestNewRoleResultGivesARoleWithoutAssetRulesAnEmptyList(t *testing.T) {
+	t.Parallel()
+
+	// act
+	result := newRoleResult(&authorityv1.CreateRoleResponse{})
+
+	// assert
+	assert.Equal(t, []assetRuleResult{}, result.AssetRules)
+}
+
+func TestNewAssetRulesMakesOneRuleOfEachListOfLabels(t *testing.T) {
+	t.Parallel()
+
+	// act
+	rules, err := newAssetRules([]string{"env=prod,example.com/team=payments", "canary="}, false)
+
+	// assert
+	require.NoError(t, err)
+	require.Len(t, rules, 2)
+	assert.Equal(t, map[string]string{"env": "prod", "example.com/team": "payments"}, rules[0].GetLabelSelector().GetMatchLabels())
+	assert.Equal(t, map[string]string{"canary": ""}, rules[1].GetLabelSelector().GetMatchLabels())
+}
+
+func TestNewAssetRulesMakesARuleWithAnEmptyLabelSelectorForAllAssets(t *testing.T) {
+	t.Parallel()
+
+	// act
+	rules, err := newAssetRules(nil, true)
+
+	// assert
+	require.NoError(t, err)
+	require.Len(t, rules, 1)
+	require.NotNil(t, rules[0].GetLabelSelector())
+	assert.Empty(t, rules[0].GetLabelSelector().GetMatchLabels())
+}
+
+func TestNewAssetRulesPutsTheRuleForAllAssetsAfterTheRulesWithLabels(t *testing.T) {
+	t.Parallel()
+
+	// act
+	rules, err := newAssetRules([]string{"env=prod"}, true)
+
+	// assert
+	require.NoError(t, err)
+	require.Len(t, rules, 2)
+	assert.Equal(t, map[string]string{"env": "prod"}, rules[0].GetLabelSelector().GetMatchLabels())
+	assert.Empty(t, rules[1].GetLabelSelector().GetMatchLabels())
+}
+
+func TestNewAssetRulesMakesNoRuleWithoutLabelsAndWithoutAllAssets(t *testing.T) {
+	t.Parallel()
+
+	// act
+	rules, err := newAssetRules(nil, false)
+
+	// assert
+	require.NoError(t, err)
+	assert.Empty(t, rules)
+}
+
+func TestNewAssetRulesRefusesAListOfLabelsThatWouldSelectEveryAssetOrIsNoListOfLabels(t *testing.T) {
+	t.Parallel()
+
+	for description, test := range map[string]struct {
+		labels  string
+		message string
+	}{
+		"empty":        {"", "want at least one label like key=value, or --all-assets for every asset"},
+		"only a comma": {",", `label "" must look like key=value`},
+		"no value":     {"env", `label "env" must look like key=value`},
+	} {
+		t.Run(description, func(t *testing.T) {
+			t.Parallel()
+
+			// act
+			rules, err := newAssetRules([]string{"team=payments", test.labels}, false)
+
+			// assert
+			require.ErrorContains(t, err, test.message)
+			assert.Nil(t, rules)
 		})
 	}
 }
