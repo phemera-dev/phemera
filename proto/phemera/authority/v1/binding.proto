@@ -6,8 +6,8 @@ import "buf/validate/validate.proto";
 
 option go_package = "github.com/phemera-dev/phemera/gen/phemera/authority/v1;authorityv1";
 
-// BindingService creates and lists bindings. A binding gives a role of one
-// project to a user.
+// BindingService creates, lists and deletes bindings. A binding gives a role
+// of one project to a user.
 service BindingService {
   // CreateBinding gives a role of a project to a user. It fails with not_found
   // if the project, the role or the user doesn't exist, and with
@@ -16,6 +16,10 @@ service BindingService {
   // ListBindings returns every binding of a project. It fails with not_found
   // if the project doesn't exist.
   rpc ListBindings(ListBindingsRequest) returns (ListBindingsResponse);
+  // DeleteBinding deletes a binding of a project, so the user no longer has
+  // the role. It fails with not_found if the project doesn't exist or has no
+  // binding with the ID.
+  rpc DeleteBinding(DeleteBindingRequest) returns (DeleteBindingResponse);
 }
 
 // CreateBindingRequest is the input of BindingService.CreateBinding.
@@ -92,3 +96,21 @@ message ListBindingsResponse {
   // then the user name.
   repeated Binding bindings = 1;
 }
+
+// DeleteBindingRequest is the input of BindingService.DeleteBinding.
+message DeleteBindingRequest {
+  // ProjectName is the name of the project that the binding belongs to.
+  //
+  // Rules: Starts with a lowercase letter, goes on with lowercase letters,
+  // digits and dashes, and ends with a letter or digit. At most 63 characters.
+  string project_name = 1 [(buf.validate.field).cel = {
+    id: "binding.project_name"
+    message: "must start with a lowercase letter, go on with lowercase letters, digits and dashes, end with a letter or digit, and have at most 63 characters"
+    expression: "this.matches('^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$')"
+  }];
+  // BindingID identifies the binding to delete. It is a UUID.
+  string binding_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+// DeleteBindingResponse is the result of BindingService.DeleteBinding.
+message DeleteBindingResponse {}

@@ -39,6 +39,9 @@ const (
 	// BindingServiceListBindingsProcedure is the fully-qualified name of the BindingService's
 	// ListBindings RPC.
 	BindingServiceListBindingsProcedure = "/phemera.authority.v1.BindingService/ListBindings"
+	// BindingServiceDeleteBindingProcedure is the fully-qualified name of the BindingService's
+	// DeleteBinding RPC.
+	BindingServiceDeleteBindingProcedure = "/phemera.authority.v1.BindingService/DeleteBinding"
 )
 
 // BindingServiceClient is a client for the phemera.authority.v1.BindingService service.
@@ -50,6 +53,10 @@ type BindingServiceClient interface {
 	// ListBindings returns every binding of a project. It fails with not_found
 	// if the project doesn't exist.
 	ListBindings(context.Context, *connect.Request[v1.ListBindingsRequest]) (*connect.Response[v1.ListBindingsResponse], error)
+	// DeleteBinding deletes a binding of a project, so the user no longer has
+	// the role. It fails with not_found if the project doesn't exist or has no
+	// binding with the ID.
+	DeleteBinding(context.Context, *connect.Request[v1.DeleteBindingRequest]) (*connect.Response[v1.DeleteBindingResponse], error)
 }
 
 // NewBindingServiceClient constructs a client for the phemera.authority.v1.BindingService service.
@@ -75,6 +82,12 @@ func NewBindingServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(bindingServiceMethods.ByName("ListBindings")),
 			connect.WithClientOptions(opts...),
 		),
+		deleteBinding: connect.NewClient[v1.DeleteBindingRequest, v1.DeleteBindingResponse](
+			httpClient,
+			baseURL+BindingServiceDeleteBindingProcedure,
+			connect.WithSchema(bindingServiceMethods.ByName("DeleteBinding")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -82,6 +95,7 @@ func NewBindingServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 type bindingServiceClient struct {
 	createBinding *connect.Client[v1.CreateBindingRequest, v1.CreateBindingResponse]
 	listBindings  *connect.Client[v1.ListBindingsRequest, v1.ListBindingsResponse]
+	deleteBinding *connect.Client[v1.DeleteBindingRequest, v1.DeleteBindingResponse]
 }
 
 // CreateBinding calls phemera.authority.v1.BindingService.CreateBinding.
@@ -94,6 +108,11 @@ func (c *bindingServiceClient) ListBindings(ctx context.Context, req *connect.Re
 	return c.listBindings.CallUnary(ctx, req)
 }
 
+// DeleteBinding calls phemera.authority.v1.BindingService.DeleteBinding.
+func (c *bindingServiceClient) DeleteBinding(ctx context.Context, req *connect.Request[v1.DeleteBindingRequest]) (*connect.Response[v1.DeleteBindingResponse], error) {
+	return c.deleteBinding.CallUnary(ctx, req)
+}
+
 // BindingServiceHandler is an implementation of the phemera.authority.v1.BindingService service.
 type BindingServiceHandler interface {
 	// CreateBinding gives a role of a project to a user. It fails with not_found
@@ -103,6 +122,10 @@ type BindingServiceHandler interface {
 	// ListBindings returns every binding of a project. It fails with not_found
 	// if the project doesn't exist.
 	ListBindings(context.Context, *connect.Request[v1.ListBindingsRequest]) (*connect.Response[v1.ListBindingsResponse], error)
+	// DeleteBinding deletes a binding of a project, so the user no longer has
+	// the role. It fails with not_found if the project doesn't exist or has no
+	// binding with the ID.
+	DeleteBinding(context.Context, *connect.Request[v1.DeleteBindingRequest]) (*connect.Response[v1.DeleteBindingResponse], error)
 }
 
 // NewBindingServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -124,12 +147,20 @@ func NewBindingServiceHandler(svc BindingServiceHandler, opts ...connect.Handler
 		connect.WithSchema(bindingServiceMethods.ByName("ListBindings")),
 		connect.WithHandlerOptions(opts...),
 	)
+	bindingServiceDeleteBindingHandler := connect.NewUnaryHandler(
+		BindingServiceDeleteBindingProcedure,
+		svc.DeleteBinding,
+		connect.WithSchema(bindingServiceMethods.ByName("DeleteBinding")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/phemera.authority.v1.BindingService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case BindingServiceCreateBindingProcedure:
 			bindingServiceCreateBindingHandler.ServeHTTP(w, r)
 		case BindingServiceListBindingsProcedure:
 			bindingServiceListBindingsHandler.ServeHTTP(w, r)
+		case BindingServiceDeleteBindingProcedure:
+			bindingServiceDeleteBindingHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -145,4 +176,8 @@ func (UnimplementedBindingServiceHandler) CreateBinding(context.Context, *connec
 
 func (UnimplementedBindingServiceHandler) ListBindings(context.Context, *connect.Request[v1.ListBindingsRequest]) (*connect.Response[v1.ListBindingsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("phemera.authority.v1.BindingService.ListBindings is not implemented"))
+}
+
+func (UnimplementedBindingServiceHandler) DeleteBinding(context.Context, *connect.Request[v1.DeleteBindingRequest]) (*connect.Response[v1.DeleteBindingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("phemera.authority.v1.BindingService.DeleteBinding is not implemented"))
 }

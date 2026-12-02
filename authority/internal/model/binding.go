@@ -8,7 +8,7 @@ import (
 )
 
 var (
-	// ErrBindingNotFound means no binding has the given ID.
+	// ErrBindingNotFound means no binding has the given ID, or the binding belongs to another project than the given one.
 	ErrBindingNotFound = errors.New("binding not found")
 	// ErrBindingExists means the user already has the role in the project.
 	// Nothing was written.

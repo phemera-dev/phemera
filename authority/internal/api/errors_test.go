@@ -42,6 +42,7 @@ func TestClientErrorGivesEachErrorItsCode(t *testing.T) {
 		"role not found":            {fmt.Errorf("reading: %w", model.ErrRoleNotFound), connect.CodeNotFound},
 		"asset name taken":          {model.ErrAssetNameTaken, connect.CodeAlreadyExists},
 		"binding exists":            {model.ErrBindingExists, connect.CodeAlreadyExists},
+		"binding not found":         {fmt.Errorf("reading: %w", model.ErrBindingNotFound), connect.CodeNotFound},
 		"empty SSH password":        {service.ErrSSHPasswordEmpty, connect.CodeInvalidArgument},
 		"invalid SSH private key":   {sshkey.ErrPrivateKeyInvalid, connect.CodeInvalidArgument},
 		"encrypted SSH private key": {sshkey.ErrPrivateKeyEncrypted, connect.CodeInvalidArgument},

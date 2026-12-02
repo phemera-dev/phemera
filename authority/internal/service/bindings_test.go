@@ -93,4 +93,68 @@ var _ = Describe("Bindings", func() {
 			Expect(err).To(MatchError(model.ErrProjectNotFound))
 		})
 	})
+
+	Describe("Delete", func() {
+		It("removes the binding from the project", func(ctx SpecContext) {
+			_, err := projects.Create(ctx, "payments")
+			Expect(err).NotTo(HaveOccurred())
+			_, err = roles.Create(ctx, "payments", "operator", model.ProjectPermissions{})
+			Expect(err).NotTo(HaveOccurred())
+			storetest.AddUser(ctx, units, "alice")
+			binding, err := bindings.Create(ctx, "payments", "operator", "alice")
+			Expect(err).NotTo(HaveOccurred())
+
+			err = bindings.Delete(ctx, "payments", binding.ID)
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(bindings.List(ctx, "payments")).To(BeEmpty())
+		})
+
+		It("returns ErrProjectNotFound for a project that doesn't exist", func(ctx SpecContext) {
+			err := bindings.Delete(ctx, "payments", model.BindingID{1})
+
+			Expect(err).To(MatchError(model.ErrProjectNotFound))
+		})
+
+		It("returns ErrBindingNotFound for an ID that no binding has", func(ctx SpecContext) {
+			_, err := projects.Create(ctx, "payments")
+			Expect(err).NotTo(HaveOccurred())
+
+			err = bindings.Delete(ctx, "payments", model.BindingID{1})
+
+			Expect(err).To(MatchError(model.ErrBindingNotFound))
+		})
+
+		It("returns ErrBindingNotFound for a binding of another project", func(ctx SpecContext) {
+			_, err := projects.Create(ctx, "payments")
+			Expect(err).NotTo(HaveOccurred())
+			_, err = projects.Create(ctx, "billing")
+			Expect(err).NotTo(HaveOccurred())
+			_, err = roles.Create(ctx, "billing", "operator", model.ProjectPermissions{})
+			Expect(err).NotTo(HaveOccurred())
+			storetest.AddUser(ctx, units, "alice")
+			binding, err := bindings.Create(ctx, "billing", "operator", "alice")
+			Expect(err).NotTo(HaveOccurred())
+
+			err = bindings.Delete(ctx, "payments", binding.ID)
+
+			Expect(err).To(MatchError(model.ErrBindingNotFound))
+		})
+
+		It("keeps a binding that is asked for under another project", func(ctx SpecContext) {
+			_, err := projects.Create(ctx, "payments")
+			Expect(err).NotTo(HaveOccurred())
+			_, err = projects.Create(ctx, "billing")
+			Expect(err).NotTo(HaveOccurred())
+			_, err = roles.Create(ctx, "billing", "operator", model.ProjectPermissions{})
+			Expect(err).NotTo(HaveOccurred())
+			storetest.AddUser(ctx, units, "alice")
+			binding, err := bindings.Create(ctx, "billing", "operator", "alice")
+			Expect(err).NotTo(HaveOccurred())
+
+			_ = bindings.Delete(ctx, "payments", binding.ID)
+
+			Expect(bindings.List(ctx, "billing")).To(ConsistOf(binding))
+		})
+	})
 })

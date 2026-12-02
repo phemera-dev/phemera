@@ -13,18 +13,20 @@ type RoleFinder interface {
 	FindByProjectIDAndName(ctx context.Context, projectID model.ProjectID, name string) (*model.Role, error)
 }
 
-// BindingLister lists the bindings of a project.
-type BindingLister interface {
+// BindingReader finds a binding by its ID and lists the bindings of a project.
+type BindingReader interface {
+	// FindByID returns the binding with the ID, or model.ErrBindingNotFound.
+	FindByID(ctx context.Context, id model.BindingID) (*model.Binding, error)
 	// ListForProjectID orders the bindings by role name and then by user name.
 	ListForProjectID(ctx context.Context, projectID model.ProjectID) ([]*model.BindingWithNames, error)
 }
 
-// Bindings creates and lists bindings.
+// Bindings creates, lists and deletes bindings.
 type Bindings struct {
 	projects ProjectFinder
 	roles    RoleFinder
 	users    UserFinder
-	bindings BindingLister
+	bindings BindingReader
 	units    model.UnitFactory
 }
 
@@ -33,7 +35,7 @@ func NewBindings(
 	projects ProjectFinder,
 	roles RoleFinder,
 	users UserFinder,
-	bindings BindingLister,
+	bindings BindingReader,
 	units model.UnitFactory,
 ) *Bindings {
 	return &Bindings{projects: projects, roles: roles, users: users, bindings: bindings, units: units}
@@ -87,4 +89,28 @@ func (b *Bindings) List(ctx context.Context, projectName string) ([]*model.Bindi
 	}
 
 	return b.bindings.ListForProjectID(ctx, project.ID)
+}
+
+// Delete removes a binding from a project. It returns
+// model.ErrBindingNotFound if the project has no binding with the ID.
+func (b *Bindings) Delete(ctx context.Context, projectName string, bindingID model.BindingID) error {
+	project, err := b.projects.FindByName(ctx, projectName)
+	if err != nil {
+		return err
+	}
+
+	binding, err := b.bindings.FindByID(ctx, bindingID)
+	if err != nil {
+		return err
+	}
+
+	// A caller who names one project must not learn which binding IDs exist in another.
+	if binding.ProjectID != project.ID {
+		return model.ErrBindingNotFound
+	}
+
+	unit := b.units.NewUnit()
+	unit.Bindings().Remove(binding)
+
+	return unit.Commit(ctx)
 }

@@ -117,3 +117,25 @@ func TestNewListedBindingHoldsTheBindingWithTheNamesOfItsRoleAndUser(t *testing.
 	assert.Equal(t, "operator", message.GetRoleName())
 	assert.Equal(t, "alice", message.GetUserName())
 }
+
+func TestDeleteBindingRequestRefusesAProjectNameOfAnotherForm(t *testing.T) {
+	t.Parallel()
+
+	// act
+	err := validationError(t, &authorityv1.DeleteBindingRequest{ProjectName: "Payments", BindingId: "5b0e7c1a-3f52-4d0c-9a41-6f2d8c7e9b13"})
+
+	// assert
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	assert.ErrorContains(t, err, "project_name: must start with a lowercase letter")
+}
+
+func TestDeleteBindingRequestRefusesABindingIDThatIsNoUUID(t *testing.T) {
+	t.Parallel()
+
+	// act
+	err := validationError(t, &authorityv1.DeleteBindingRequest{ProjectName: "payments", BindingId: "not a UUID"})
+
+	// assert
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	assert.ErrorContains(t, err, "binding_id")
+}

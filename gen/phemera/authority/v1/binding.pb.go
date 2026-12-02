@@ -267,6 +267,101 @@ func (x *ListBindingsResponse) GetBindings() []*ListBindingsResponse_Binding {
 	return nil
 }
 
+// DeleteBindingRequest is the input of BindingService.DeleteBinding.
+type DeleteBindingRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// ProjectName is the name of the project that the binding belongs to.
+	//
+	// Rules: Starts with a lowercase letter, goes on with lowercase letters,
+	// digits and dashes, and ends with a letter or digit. At most 63 characters.
+	ProjectName string `protobuf:"bytes,1,opt,name=project_name,json=projectName,proto3" json:"project_name,omitempty"`
+	// BindingID identifies the binding to delete. It is a UUID.
+	BindingId     string `protobuf:"bytes,2,opt,name=binding_id,json=bindingId,proto3" json:"binding_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteBindingRequest) Reset() {
+	*x = DeleteBindingRequest{}
+	mi := &file_phemera_authority_v1_binding_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteBindingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteBindingRequest) ProtoMessage() {}
+
+func (x *DeleteBindingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_phemera_authority_v1_binding_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteBindingRequest.ProtoReflect.Descriptor instead.
+func (*DeleteBindingRequest) Descriptor() ([]byte, []int) {
+	return file_phemera_authority_v1_binding_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *DeleteBindingRequest) GetProjectName() string {
+	if x != nil {
+		return x.ProjectName
+	}
+	return ""
+}
+
+func (x *DeleteBindingRequest) GetBindingId() string {
+	if x != nil {
+		return x.BindingId
+	}
+	return ""
+}
+
+// DeleteBindingResponse is the result of BindingService.DeleteBinding.
+type DeleteBindingResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteBindingResponse) Reset() {
+	*x = DeleteBindingResponse{}
+	mi := &file_phemera_authority_v1_binding_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteBindingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteBindingResponse) ProtoMessage() {}
+
+func (x *DeleteBindingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_phemera_authority_v1_binding_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteBindingResponse.ProtoReflect.Descriptor instead.
+func (*DeleteBindingResponse) Descriptor() ([]byte, []int) {
+	return file_phemera_authority_v1_binding_proto_rawDescGZIP(), []int{5}
+}
+
 // Binding is one binding in the list.
 type ListBindingsResponse_Binding struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -285,7 +380,7 @@ type ListBindingsResponse_Binding struct {
 
 func (x *ListBindingsResponse_Binding) Reset() {
 	*x = ListBindingsResponse_Binding{}
-	mi := &file_phemera_authority_v1_binding_proto_msgTypes[4]
+	mi := &file_phemera_authority_v1_binding_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -297,7 +392,7 @@ func (x *ListBindingsResponse_Binding) String() string {
 func (*ListBindingsResponse_Binding) ProtoMessage() {}
 
 func (x *ListBindingsResponse_Binding) ProtoReflect() protoreflect.Message {
-	mi := &file_phemera_authority_v1_binding_proto_msgTypes[4]
+	mi := &file_phemera_authority_v1_binding_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -368,10 +463,17 @@ const file_phemera_authority_v1_binding_proto_rawDesc = "" +
 	"\n" +
 	"project_id\x18\x02 \x01(\tR\tprojectId\x12\x1b\n" +
 	"\trole_name\x18\x03 \x01(\tR\broleName\x12\x1b\n" +
-	"\tuser_name\x18\x04 \x01(\tR\buserName2\xe1\x01\n" +
+	"\tuser_name\x18\x04 \x01(\tR\buserName\"\xc9\x02\n" +
+	"\x14DeleteBindingRequest\x12\x87\x02\n" +
+	"\fproject_name\x18\x01 \x01(\tB\xe3\x01\xbaH\xdf\x01\xba\x01\xdb\x01\n" +
+	"\x14binding.project_name\x12\x8f\x01must start with a lowercase letter, go on with lowercase letters, digits and dashes, end with a letter or digit, and have at most 63 characters\x1a1this.matches('^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$')R\vprojectName\x12'\n" +
+	"\n" +
+	"binding_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\tbindingId\"\x17\n" +
+	"\x15DeleteBindingResponse2\xcb\x02\n" +
 	"\x0eBindingService\x12h\n" +
 	"\rCreateBinding\x12*.phemera.authority.v1.CreateBindingRequest\x1a+.phemera.authority.v1.CreateBindingResponse\x12e\n" +
-	"\fListBindings\x12).phemera.authority.v1.ListBindingsRequest\x1a*.phemera.authority.v1.ListBindingsResponseBEZCgithub.com/phemera-dev/phemera/gen/phemera/authority/v1;authorityv1b\x06proto3"
+	"\fListBindings\x12).phemera.authority.v1.ListBindingsRequest\x1a*.phemera.authority.v1.ListBindingsResponse\x12h\n" +
+	"\rDeleteBinding\x12*.phemera.authority.v1.DeleteBindingRequest\x1a+.phemera.authority.v1.DeleteBindingResponseBEZCgithub.com/phemera-dev/phemera/gen/phemera/authority/v1;authorityv1b\x06proto3"
 
 var (
 	file_phemera_authority_v1_binding_proto_rawDescOnce sync.Once
@@ -385,22 +487,26 @@ func file_phemera_authority_v1_binding_proto_rawDescGZIP() []byte {
 	return file_phemera_authority_v1_binding_proto_rawDescData
 }
 
-var file_phemera_authority_v1_binding_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_phemera_authority_v1_binding_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_phemera_authority_v1_binding_proto_goTypes = []any{
 	(*CreateBindingRequest)(nil),         // 0: phemera.authority.v1.CreateBindingRequest
 	(*CreateBindingResponse)(nil),        // 1: phemera.authority.v1.CreateBindingResponse
 	(*ListBindingsRequest)(nil),          // 2: phemera.authority.v1.ListBindingsRequest
 	(*ListBindingsResponse)(nil),         // 3: phemera.authority.v1.ListBindingsResponse
-	(*ListBindingsResponse_Binding)(nil), // 4: phemera.authority.v1.ListBindingsResponse.Binding
+	(*DeleteBindingRequest)(nil),         // 4: phemera.authority.v1.DeleteBindingRequest
+	(*DeleteBindingResponse)(nil),        // 5: phemera.authority.v1.DeleteBindingResponse
+	(*ListBindingsResponse_Binding)(nil), // 6: phemera.authority.v1.ListBindingsResponse.Binding
 }
 var file_phemera_authority_v1_binding_proto_depIdxs = []int32{
-	4, // 0: phemera.authority.v1.ListBindingsResponse.bindings:type_name -> phemera.authority.v1.ListBindingsResponse.Binding
+	6, // 0: phemera.authority.v1.ListBindingsResponse.bindings:type_name -> phemera.authority.v1.ListBindingsResponse.Binding
 	0, // 1: phemera.authority.v1.BindingService.CreateBinding:input_type -> phemera.authority.v1.CreateBindingRequest
 	2, // 2: phemera.authority.v1.BindingService.ListBindings:input_type -> phemera.authority.v1.ListBindingsRequest
-	1, // 3: phemera.authority.v1.BindingService.CreateBinding:output_type -> phemera.authority.v1.CreateBindingResponse
-	3, // 4: phemera.authority.v1.BindingService.ListBindings:output_type -> phemera.authority.v1.ListBindingsResponse
-	3, // [3:5] is the sub-list for method output_type
-	1, // [1:3] is the sub-list for method input_type
+	4, // 3: phemera.authority.v1.BindingService.DeleteBinding:input_type -> phemera.authority.v1.DeleteBindingRequest
+	1, // 4: phemera.authority.v1.BindingService.CreateBinding:output_type -> phemera.authority.v1.CreateBindingResponse
+	3, // 5: phemera.authority.v1.BindingService.ListBindings:output_type -> phemera.authority.v1.ListBindingsResponse
+	5, // 6: phemera.authority.v1.BindingService.DeleteBinding:output_type -> phemera.authority.v1.DeleteBindingResponse
+	4, // [4:7] is the sub-list for method output_type
+	1, // [1:4] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
 	1, // [1:1] is the sub-list for extension extendee
 	0, // [0:1] is the sub-list for field type_name
@@ -417,7 +523,7 @@ func file_phemera_authority_v1_binding_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_phemera_authority_v1_binding_proto_rawDesc), len(file_phemera_authority_v1_binding_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

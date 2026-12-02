@@ -14,13 +14,14 @@ that phemera gives access to, like an SSH host.
 
 ## phemera.authority.v1.BindingService { #phemera.authority.v1.BindingService }
 
-BindingService creates and lists bindings. A binding gives a role of one
-project to a user.
+BindingService creates, lists and deletes bindings. A binding gives a role
+of one project to a user.
 
 | Method | Request | Response | Description |
 | ------ | ------- | -------- | ----------- |
 | `CreateBinding` | [phemera.authority.v1.CreateBindingRequest](#phemera.authority.v1.CreateBindingRequest) | [phemera.authority.v1.CreateBindingResponse](#phemera.authority.v1.CreateBindingResponse) | CreateBinding gives a role of a project to a user. It fails with not_found if the project, the role or the user doesn't exist, and with already_exists if the user already has the role. |
 | `ListBindings` | [phemera.authority.v1.ListBindingsRequest](#phemera.authority.v1.ListBindingsRequest) | [phemera.authority.v1.ListBindingsResponse](#phemera.authority.v1.ListBindingsResponse) | ListBindings returns every binding of a project. It fails with not_found if the project doesn't exist. |
+| `DeleteBinding` | [phemera.authority.v1.DeleteBindingRequest](#phemera.authority.v1.DeleteBindingRequest) | [phemera.authority.v1.DeleteBindingResponse](#phemera.authority.v1.DeleteBindingResponse) | DeleteBinding deletes a binding of a project, so the user no longer has the role. It fails with not_found if the project doesn't exist or has no binding with the ID. |
 
 ## phemera.authority.v1.LoginService { #phemera.authority.v1.LoginService }
 
@@ -207,6 +208,19 @@ CreateBindingResponse is the result of BindingService.CreateBinding.
 | `project_id` | `string` | ProjectID identifies the project that the new binding belongs to. It is a UUID. |  |
 | `role_name` | `string` | RoleName is the name of the role that the new binding gives. |  |
 | `user_name` | `string` | UserName is the name of the user who gets the role, as the authority stores it. |  |
+
+### phemera.authority.v1.DeleteBindingRequest { #phemera.authority.v1.DeleteBindingRequest }
+
+DeleteBindingRequest is the input of BindingService.DeleteBinding.
+
+| Field | Type | Description | Rules |
+| ----- | ---- | ----------- | ----- |
+| `project_name` | `string` | ProjectName is the name of the project that the binding belongs to. | Starts with a lowercase letter, goes on with lowercase letters, digits and dashes, and ends with a letter or digit. At most 63 characters. |
+| `binding_id` | `string` | BindingID identifies the binding to delete. It is a UUID. |  |
+
+### phemera.authority.v1.DeleteBindingResponse { #phemera.authority.v1.DeleteBindingResponse }
+
+DeleteBindingResponse is the result of BindingService.DeleteBinding.
 
 ### phemera.authority.v1.ListBindingsRequest { #phemera.authority.v1.ListBindingsRequest }
 

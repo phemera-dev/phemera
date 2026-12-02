@@ -24,6 +24,7 @@ Global flags work before or after the command.
 | `phemera connect <asset-id>` | Requests a ticket for the asset and opens a shell through the ssh-proxy on `127.0.0.1:2022`. Issuance currently assumes the user has a binding whose role permits access. The ssh-proxy is a prototype that connects every session to the test SSH host of the development environment, whatever the asset is. |
 | `phemera binding create --project-name <project> --role-name <role> --user-name <user>` | Gives the role of the project to the user and prints the binding's ID, the role and the user |
 | `phemera binding list --project-name <project>` | Prints the ID, the role and the user of every binding of the project |
+| `phemera binding delete --project-name <project> <binding-id>` | Deletes the binding of the project, so the user no longer has the role. `binding list` prints the binding's ID. |
 
 ## Flags
 
@@ -32,7 +33,7 @@ Global flags work before or after the command.
 | `--connection <name>`, `-c <name>` | All | The name of a saved connection. With `phemera login <url>`, the name to save the connection under. |
 | `--output <format>`, `-o <format>` | All | `text`, `json` or `yaml`. The default is `text`. The `text` format escapes some characters for terminal display. To recover the original text you can use the `json` format and decode the text from there. |
 | `--print-token` | `login <url>` | Writes the session token to stdout and saves no connection. Can't be combined with `--connection`. |
-| `--project-name <project>` | `role create`, `asset create ssh`, `asset list`, `binding create`, `binding list` | The name of the project that gets the role, the asset or the binding, or whose assets or bindings are listed. Required. |
+| `--project-name <project>` | `role create`, `asset create ssh`, `asset list`, `binding create`, `binding list`, `binding delete` | The name of the project that gets the role, the asset or the binding, whose assets or bindings are listed, or that the deleted binding belongs to. Required. |
 | `--create-roles` | `role create` | The holders of the role may create roles in the project. |
 | `--escalate` | `role create` | The holders of the role may create roles with permissions that they don't have themselves. |
 | `--create-bindings` | `role create` | The holders of the role may create bindings in the project. |

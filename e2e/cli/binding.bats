@@ -136,3 +136,52 @@ setup() {
     [ "$status" -eq 1 ]
     [[ $stderr == *"want no arguments"* ]]
 }
+
+@test "binding delete removes the binding, and binding list no longer shows it" {
+    sign_in login "$PHEMERA_TEST_AUTHORITY"
+    phemera project create "$project"
+    phemera role create --project-name "$project" operator
+    id=$(phemera -o json binding create --project-name "$project" --role-name operator --user-name "$PHEMERA_TEST_USER" | jq -r .id)
+
+    run phemera binding delete --project-name "$project" "$id"
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+
+    run phemera -o json binding list --project-name "$project"
+    [ "$status" -eq 0 ]
+    [ "$(jq -r '.bindings | length' <<<"$output")" = 0 ]
+}
+
+@test "binding delete fails for a project or a binding that doesn't exist" {
+    sign_in login "$PHEMERA_TEST_AUTHORITY"
+
+    run --separate-stderr phemera binding delete --project-name "$project" 5b0e7c1a-3f52-4d0c-9a41-6f2d8c7e9b13
+    [ "$status" -eq 1 ]
+    [ -z "$output" ]
+    [[ $stderr == *"project not found"* ]]
+
+    phemera project create "$project"
+
+    run --separate-stderr phemera binding delete --project-name "$project" 5b0e7c1a-3f52-4d0c-9a41-6f2d8c7e9b13
+    [ "$status" -eq 1 ]
+    [ -z "$output" ]
+    [[ $stderr == *"binding not found"* ]]
+}
+
+@test "binding delete wants a project and exactly one binding ID in UUID format" {
+    run --separate-stderr phemera binding delete 5b0e7c1a-3f52-4d0c-9a41-6f2d8c7e9b13
+    [ "$status" -eq 1 ]
+    [[ $stderr == *'Required flag "project-name" not set'* ]]
+
+    run --separate-stderr phemera binding delete --project-name "$project"
+    [ "$status" -eq 1 ]
+    [[ $stderr == *"want exactly one binding ID"* ]]
+
+    run --separate-stderr phemera binding delete --project-name "$project" 5b0e7c1a-3f52-4d0c-9a41-6f2d8c7e9b13 extra
+    [ "$status" -eq 1 ]
+    [[ $stderr == *"want exactly one binding ID"* ]]
+
+    run --separate-stderr phemera binding delete --project-name "$project" not-a-uuid
+    [ "$status" -eq 1 ]
+    [[ $stderr == *"want a binding ID in UUID format"* ]]
+}

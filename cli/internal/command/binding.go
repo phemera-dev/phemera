@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
+	"github.com/google/uuid"
 	"github.com/urfave/cli/v3"
 
 	"github.com/phemera-dev/phemera/cli/internal/connections"
@@ -114,6 +115,21 @@ func bindingCommand(store connections.Store) *cli.Command {
 					return bindingList(ctx, cmd, store)
 				},
 			},
+			{
+				Name:      "delete",
+				Usage:     "delete a binding of the project, so the user no longer has the role",
+				ArgsUsage: "<binding-id>",
+				Flags: []cli.Flag{
+					&cli.StringFlag{
+						Name:     "project-name",
+						Usage:    "name of the project the binding belongs to",
+						Required: true,
+					},
+				},
+				Action: func(ctx context.Context, cmd *cli.Command) error {
+					return bindingDelete(ctx, cmd, store)
+				},
+			},
 		},
 	}
 }
@@ -158,4 +174,30 @@ func bindingList(ctx context.Context, cmd *cli.Command, store connections.Store)
 	}
 
 	return printResult(cmd, newBindingsResult(response.Msg.GetBindings()))
+}
+
+func bindingDelete(ctx context.Context, cmd *cli.Command, store connections.Store) error {
+	if cmd.Args().Len() != 1 {
+		return errors.New("want exactly one binding ID")
+	}
+
+	bindingID, err := uuid.Parse(cmd.Args().First())
+	if err != nil {
+		return errors.New("want a binding ID in UUID format")
+	}
+
+	clients, connection, err := connectToCurrent(cmd, store)
+	if err != nil {
+		return err
+	}
+
+	_, err = clients.Binding().DeleteBinding(ctx, connect.NewRequest(&authorityv1.DeleteBindingRequest{
+		ProjectName: cmd.String("project-name"),
+		BindingId:   bindingID.String(),
+	}))
+	if err != nil {
+		return callFailed("deleting the binding", connection, err)
+	}
+
+	return nil
 }
