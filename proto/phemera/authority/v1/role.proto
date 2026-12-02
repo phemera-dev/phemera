@@ -32,6 +32,46 @@ message ProjectPermissions {
 
 // CreateRoleRequest is the input of RoleService.CreateRole.
 message CreateRoleRequest {
+  // LabelSelector selects assets of the role's project by their labels.
+  message LabelSelector {
+    // MatchLabels are the labels that an asset must have, each with the
+    // same value, for the selector to select it. A selector without them
+    // selects every asset of the project.
+    //
+    // Rules: At most 64 labels. Keys and values follow the rules for the
+    // labels of an asset. A key is an optional DNS name and a slash, followed
+    // by a name. The DNS name has at most 253 characters, in lowercase parts
+    // of at most 63. A name has at most 63 letters, digits, dashes,
+    // underscores and dots, and starts and ends with a letter or digit. A
+    // value is empty or follows the rule for a name.
+    map<string, string> match_labels = 1 [(buf.validate.field).map = {
+      max_pairs: 64
+      keys: {
+        string: {pattern: "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*/)?[A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$"}
+        cel: {
+          id: "role.match_labels.key_dns_name"
+          message: "the DNS name before the slash must have at most 253 characters"
+          expression: "!this.matches('^[^/]{254,}/')"
+        }
+      }
+      values: {
+        string: {pattern: "^([A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?)?$"}
+      }
+    }];
+  }
+
+  // AssetRule lets the holders of the role reach the assets that it
+  // selects.
+  message AssetRule {
+    // LabelSelector selects the assets that the rule is about. An empty
+    // selector selects every asset of the project. A rule without a selector
+    // fails with invalid_argument, so that leaving the selector out never
+    // selects every asset.
+    //
+    // Rules: Required.
+    LabelSelector label_selector = 1 [(buf.validate.field).required = true];
+  }
+
   // ProjectName is the name of the project that gets the role.
   //
   // Rules: Starts with a lowercase letter, goes on with lowercase letters,
@@ -53,10 +93,32 @@ message CreateRoleRequest {
   // Permissions are the permissions of the new role. A role without them
   // gives its holders nothing.
   ProjectPermissions permissions = 3;
+  // AssetRules say which assets of the project the holders of the new role
+  // may reach. An asset that one of the rules selects is enough. phemera
+  // stores the rules and doesn't check them yet when a user connects.
+  //
+  // Rules: At most 64 rules.
+  repeated AssetRule asset_rules = 4 [(buf.validate.field).repeated.max_items = 64];
 }
 
 // CreateRoleResponse is the result of RoleService.CreateRole.
 message CreateRoleResponse {
+  // LabelSelector selects assets of the role's project by their labels.
+  message LabelSelector {
+    // MatchLabels are the labels that an asset must have, each with the
+    // same value, for the selector to select it. A selector without them
+    // selects every asset of the project.
+    map<string, string> match_labels = 1;
+  }
+
+  // AssetRule lets the holders of the role reach the assets that it
+  // selects.
+  message AssetRule {
+    // LabelSelector selects the assets that the rule is about. It is always
+    // set. An empty selector selects every asset of the project.
+    LabelSelector label_selector = 1;
+  }
+
   // ID identifies the new role. It is a UUID.
   string id = 1;
   // ProjectID identifies the project that the new role belongs to. It is a
@@ -66,4 +128,7 @@ message CreateRoleResponse {
   string name = 3;
   // Permissions say what the users who have the new role may do.
   ProjectPermissions permissions = 4;
+  // AssetRules say which assets of the project the users who have the new
+  // role may reach.
+  repeated AssetRule asset_rules = 5;
 }

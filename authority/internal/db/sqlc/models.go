@@ -37,6 +37,7 @@ type Role struct {
 	Escalate       bool
 	CreateBindings bool
 	Bind           bool
+	AssetRules     []byte
 }
 
 type Session struct {
