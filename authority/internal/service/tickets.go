@@ -3,6 +3,9 @@ package service
 import (
 	"context"
 	"errors"
+	"time"
+
+	"github.com/The127/go-clock"
 
 	"github.com/phemera-dev/phemera/authority/internal/model"
 )
@@ -10,14 +13,20 @@ import (
 // ErrAssetAccessDenied means the user may not access the requested asset.
 var ErrAssetAccessDenied = errors.New("access to the asset is denied")
 
+// TicketLifetime is how long a gateway can redeem a ticket after it was
+// issued, and how long it can then fetch the session's credential.
+const TicketLifetime = time.Minute
+
 // Tickets issues tickets for asset access requests.
 type Tickets struct {
 	units model.UnitFactory
+	clk   clock.Service
 }
 
-// NewTickets returns Tickets that write in a unit of work.
-func NewTickets(units model.UnitFactory) *Tickets {
-	return &Tickets{units: units}
+// NewTickets returns Tickets that write in a unit of work and take the time
+// from clk.
+func NewTickets(units model.UnitFactory, clk clock.Service) *Tickets {
+	return &Tickets{units: units, clk: clk}
 }
 
 // Create records the authenticated user's request and returns the committed ticket.
@@ -31,7 +40,14 @@ func (t *Tickets) Create(ctx context.Context, userID model.UserID, assetID model
 		return nil, err
 	}
 
-	ticket := &model.Ticket{ID: id, AssetID: assetID, UserID: userID}
+	now := t.clk.Now()
+	ticket := &model.Ticket{
+		ID:        id,
+		AssetID:   assetID,
+		UserID:    userID,
+		CreatedAt: now,
+		ExpiresAt: now.Add(TicketLifetime),
+	}
 	unit := t.units.NewUnit()
 	unit.Tickets().Add(ticket)
 

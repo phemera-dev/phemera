@@ -12,19 +12,101 @@ import (
 )
 
 const insertTicket = `-- name: InsertTicket :one
-INSERT INTO tickets (id, asset_id, user_id) VALUES ($1, $2, $3)
+INSERT INTO tickets (id, asset_id, user_id, created_at, expires_at)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING xmin
 `
 
 type InsertTicketParams struct {
-	ID      pgtype.UUID
-	AssetID pgtype.UUID
-	UserID  pgtype.UUID
+	ID        pgtype.UUID
+	AssetID   pgtype.UUID
+	UserID    pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+	ExpiresAt pgtype.Timestamptz
 }
 
 func (q *Queries) InsertTicket(ctx context.Context, arg InsertTicketParams) (pgtype.Uint32, error) {
-	row := q.db.QueryRow(ctx, insertTicket, arg.ID, arg.AssetID, arg.UserID)
+	row := q.db.QueryRow(ctx, insertTicket,
+		arg.ID,
+		arg.AssetID,
+		arg.UserID,
+		arg.CreatedAt,
+		arg.ExpiresAt,
+	)
 	var xmin pgtype.Uint32
 	err := row.Scan(&xmin)
 	return xmin, err
+}
+
+const issueSessionCredential = `-- name: IssueSessionCredential :one
+UPDATE tickets SET credential_issued_at = $1
+WHERE session_id = $2 AND credential_issued_at IS NULL AND expires_at > $1
+RETURNING id, asset_id, user_id, created_at, expires_at, xmin
+`
+
+type IssueSessionCredentialParams struct {
+	Now       pgtype.Timestamptz
+	SessionID pgtype.UUID
+}
+
+type IssueSessionCredentialRow struct {
+	ID        pgtype.UUID
+	AssetID   pgtype.UUID
+	UserID    pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+	ExpiresAt pgtype.Timestamptz
+	Xmin      pgtype.Uint32
+}
+
+// IssueSessionCredential marks the credential as issued in one statement, so
+// a session gets it once.
+func (q *Queries) IssueSessionCredential(ctx context.Context, arg IssueSessionCredentialParams) (IssueSessionCredentialRow, error) {
+	row := q.db.QueryRow(ctx, issueSessionCredential, arg.Now, arg.SessionID)
+	var i IssueSessionCredentialRow
+	err := row.Scan(
+		&i.ID,
+		&i.AssetID,
+		&i.UserID,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.Xmin,
+	)
+	return i, err
+}
+
+const redeemTicket = `-- name: RedeemTicket :one
+UPDATE tickets SET redeemed_at = $1, session_id = $2
+WHERE id = $3 AND redeemed_at IS NULL AND expires_at > $1
+RETURNING id, asset_id, user_id, created_at, expires_at, xmin
+`
+
+type RedeemTicketParams struct {
+	Now       pgtype.Timestamptz
+	SessionID pgtype.UUID
+	ID        pgtype.UUID
+}
+
+type RedeemTicketRow struct {
+	ID        pgtype.UUID
+	AssetID   pgtype.UUID
+	UserID    pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+	ExpiresAt pgtype.Timestamptz
+	Xmin      pgtype.Uint32
+}
+
+// RedeemTicket redeems the ticket in one statement, so two gateways can't
+// both redeem it.
+func (q *Queries) RedeemTicket(ctx context.Context, arg RedeemTicketParams) (RedeemTicketRow, error) {
+	row := q.db.QueryRow(ctx, redeemTicket, arg.Now, arg.SessionID, arg.ID)
+	var i RedeemTicketRow
+	err := row.Scan(
+		&i.ID,
+		&i.AssetID,
+		&i.UserID,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.Xmin,
+	)
+	return i, err
 }

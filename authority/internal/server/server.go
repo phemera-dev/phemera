@@ -139,11 +139,12 @@ func newAuthorityServers(
 	assets := service.NewAssets(data.Projects(), data.Assets(), data, engines, builtInEngineName)
 	bindings := service.NewBindings(data.Projects(), data.Roles(), data.Users(), data.Bindings(), data)
 
-	tickets := service.NewTickets(data)
+	tickets := service.NewTickets(data, clk)
+	gatewaySessions := service.NewGatewaySessions(data, data.Assets(), engines, clk)
 
 	return authorityServers{
 		externalAPI: externalAPIServer(cfg.ExternalAPI.ListenAddress, externalCertificate, clk, logins, projects, roles, assets, bindings, tickets, sessions),
-		internalAPI: internalAPIServer(cfg.InternalAPI.ListenAddress, internalCertificate),
+		internalAPI: internalAPIServer(cfg.InternalAPI.ListenAddress, internalCertificate, clk, gatewaySessions),
 		metrics:     metricsServer(cfg.Metrics.ListenAddress, metricsHandler, pool),
 	}, nil
 }

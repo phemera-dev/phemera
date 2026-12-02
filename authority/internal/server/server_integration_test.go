@@ -90,6 +90,48 @@ var _ = Describe("the authority", func() {
 		}, SpecTimeout(30*time.Second))
 	})
 
+	When("a gateway calls the internal API", func() {
+		var authority runningAuthority
+
+		BeforeEach(func(ctx SpecContext) {
+			url := dbtest.NewDatabase()
+			Expect(MigrateDatabase(ctx, url)).To(Succeed())
+			authority = serveAuthority(ctx, url)
+		}, NodeTimeout(30*time.Second))
+
+		It("serves the GatewaySessionService over TLS", func(ctx SpecContext) {
+			client := authorityv1connect.NewGatewaySessionServiceClient(
+				clientTrusting(authority.internalCertFile), "https://"+authority.internalAddress)
+
+			_, err := client.PrepareSession(ctx, connect.NewRequest(&authorityv1.PrepareSessionRequest{
+				Ticket: "00000000-0000-4000-8000-000000000000",
+			}))
+
+			Expect(connect.CodeOf(err)).To(Equal(connect.CodePermissionDenied))
+		}, SpecTimeout(30*time.Second))
+
+		It("doesn't find the GatewaySessionService on the external API", func(ctx SpecContext) {
+			procedures := []string{
+				authorityv1connect.GatewaySessionServicePrepareSessionProcedure,
+				authorityv1connect.GatewaySessionServiceIssueSessionCredentialProcedure,
+			}
+
+			for _, procedure := range procedures {
+				url := "http://" + authority.externalAddress + procedure
+
+				request, err := http.NewRequestWithContext(ctx, http.MethodPost, url, strings.NewReader("{}"))
+				Expect(err).NotTo(HaveOccurred())
+				request.Header.Set("Content-Type", "application/json")
+
+				response, err := http.DefaultClient.Do(request)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(response.Body.Close()).To(Succeed())
+
+				Expect(response.StatusCode).To(Equal(http.StatusNotFound), procedure)
+			}
+		}, SpecTimeout(30*time.Second))
+	})
+
 	When("the database answers", func() {
 		var authority runningAuthority
 

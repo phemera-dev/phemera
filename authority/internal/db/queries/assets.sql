@@ -7,3 +7,6 @@ SELECT id, project_id, name, kind, labels, details
 FROM assets
 WHERE project_id = @project_id
 ORDER BY lower(name);
+
+-- name: GetAsset :one
+SELECT id, project_id, name, kind, labels, details FROM assets WHERE id = @id;
