@@ -8,6 +8,7 @@ import (
 
 	"connectrpc.com/connect"
 	"connectrpc.com/validate"
+	"github.com/The127/go-clock"
 	"github.com/jackc/pgx/v5/pgxpool"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -65,7 +66,7 @@ var _ = Describe("TicketService", func() {
 
 		Expect(err).NotTo(HaveOccurred())
 
-		tickets := service.NewTickets(data)
+		tickets := service.NewTickets(data, clock.NewSystemClock())
 		_, handler := authorityv1connect.NewTicketServiceHandler(NewTicketService(tickets),
 			connect.WithInterceptors(NewSessionInterceptor(sessions), validate.NewInterceptor()))
 		server := httptest.NewServer(handler)

@@ -48,9 +48,14 @@ type Session struct {
 }
 
 type Ticket struct {
-	ID      pgtype.UUID
-	AssetID pgtype.UUID
-	UserID  pgtype.UUID
+	ID                 pgtype.UUID
+	AssetID            pgtype.UUID
+	UserID             pgtype.UUID
+	CreatedAt          pgtype.Timestamptz
+	ExpiresAt          pgtype.Timestamptz
+	RedeemedAt         pgtype.Timestamptz
+	SessionID          pgtype.UUID
+	CredentialIssuedAt pgtype.Timestamptz
 }
 
 type User struct {

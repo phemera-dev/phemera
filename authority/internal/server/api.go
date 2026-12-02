@@ -59,8 +59,24 @@ func externalAPIServer(
 	return newServer(address, tlsConfig, mux)
 }
 
-func internalAPIServer(address string, certificate *certreload.Certificate) *http.Server {
-	return newServer(address, &tls.Config{GetCertificate: certificate.Get}, http.NewServeMux())
+// internalAPIServer serves the calls of gateways and workers. It doesn't
+// check who calls yet.
+func internalAPIServer(
+	address string,
+	certificate *certreload.Certificate,
+	clk clock.Service,
+	gatewaySessions *service.GatewaySessions,
+) *http.Server {
+	options := connect.WithInterceptors(
+		requestlog.Interceptor(clk),
+		handlererrors.Interceptor(),
+		validate.NewInterceptor(),
+	)
+
+	mux := http.NewServeMux()
+	mux.Handle(authorityv1connect.NewGatewaySessionServiceHandler(api.NewGatewaySessionService(gatewaySessions), options))
+
+	return newServer(address, &tls.Config{GetCertificate: certificate.Get}, mux)
 }
 
 func newServer(address string, tlsConfig *tls.Config, handler http.Handler) *http.Server {

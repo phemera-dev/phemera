@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/phemera-dev/phemera/authority/internal/db/sqlc"
 	"github.com/phemera-dev/phemera/authority/internal/model"
 )
@@ -48,6 +50,20 @@ func (a *AssetReader) ListForProjectID(ctx context.Context, projectID model.Proj
 	}
 
 	return assets, nil
+}
+
+// FindByID returns the asset with the ID, or model.ErrAssetNotFound.
+func (a *AssetReader) FindByID(ctx context.Context, id model.AssetID) (*model.Asset, error) {
+	row, err := a.queries.GetAsset(ctx, databaseID(id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, model.ErrAssetNotFound
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("reading the asset: %w", err)
+	}
+
+	return assetFromRow(row)
 }
 
 func assetFromRow(row sqlc.Asset) (*model.Asset, error) {
