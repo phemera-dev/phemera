@@ -42,6 +42,15 @@ jsonpath "$.message" contains "must start with a lowercase letter"
 POST {{authority}}/phemera.authority.v1.RoleService/CreateRole
 Content-Type: application/json
 Authorization: Bearer {{token}}
+{"projectName": "api-tests-roles", "name": "operator", "permisions": {"createRoles": true}}
+HTTP 400
+[Asserts]
+jsonpath "$.code" == "invalid_argument"
+jsonpath "$.message" contains "permisions"
+
+POST {{authority}}/phemera.authority.v1.RoleService/CreateRole
+Content-Type: application/json
+Authorization: Bearer {{token}}
 {"projectName": "api-tests-roles", "name": "operator", "permissions": {"createRoles": true, "bind": true}}
 HTTP 200
 [Asserts]

@@ -15,6 +15,7 @@ import (
 	"github.com/phemera-dev/phemera/internal/certreload"
 	"github.com/phemera-dev/phemera/internal/handlererrors"
 	"github.com/phemera-dev/phemera/internal/requestlog"
+	"github.com/phemera-dev/phemera/internal/strictjson"
 )
 
 // requestlog comes first, so it logs the code the client gets after
@@ -41,7 +42,10 @@ func externalAPIServer(
 	tickets *service.Tickets,
 	sessions api.SessionLookup,
 ) *http.Server {
-	options := connect.WithInterceptors(interceptors(clk, sessions)...)
+	options := connect.WithHandlerOptions(
+		connect.WithInterceptors(interceptors(clk, sessions)...),
+		strictjson.HandlerOption(),
+	)
 
 	mux := http.NewServeMux()
 	mux.Handle(api.NewLoginServiceHandler(logins, options))
