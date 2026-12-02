@@ -45,6 +45,29 @@ func TestClientRunsACommandOnTheHost(t *testing.T) {
 	assert.Equal(t, "hello\n", string(output))
 }
 
+func TestAuthorityRedeemsTheTicketFromTheClaims(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	setup := start(t)
+	session := setup.session(t)
+
+	// act
+	_, err := session.Output("hello")
+
+	// assert
+	require.NoError(t, err)
+
+	var tickets []string
+
+	setup.sessions.tickets.Range(func(key, _ any) bool {
+		tickets = append(tickets, key.(string)) //nolint:forcetypeassert // The fake stores only strings.
+
+		return true
+	})
+	assert.Equal(t, []string{"authority-ticket"}, tickets)
+}
+
 func TestClientGetsTheStandardErrorOfACommand(t *testing.T) {
 	t.Parallel()
 
@@ -610,7 +633,10 @@ func start(t *testing.T, configure ...func(*setup)) *setup {
 		proxyKey:  proxyKey.PublicKey(),
 		clientKey: clientKey,
 		host:      host,
-		verifier:  &verifier{claims: ticket.Claims{ClientKeyFingerprint: ssh.FingerprintSHA256(clientKey.PublicKey())}},
+		verifier: &verifier{claims: ticket.Claims{
+			ClientKeyFingerprint: ssh.FingerprintSHA256(clientKey.PublicKey()),
+			AuthorityTicket:      secret.New("authority-ticket"),
+		}},
 		sessions: &sessions{
 			session: authority.PreparedSession{
 				SessionID: "session-1",
@@ -753,9 +779,12 @@ type sessions struct {
 
 	prepared atomic.Int32
 	issued   atomic.Int32
+	// tickets holds the ticket of each PrepareSession call.
+	tickets sync.Map
 }
 
-func (s *sessions) PrepareSession(ctx context.Context, _ secret.String) (authority.PreparedSession, error) {
+func (s *sessions) PrepareSession(ctx context.Context, authorityTicket secret.String) (authority.PreparedSession, error) {
+	s.tickets.Store(authorityTicket.Reveal(), true)
 	s.prepared.Add(1)
 
 	if s.canceled != nil {

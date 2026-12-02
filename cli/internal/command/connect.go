@@ -12,6 +12,7 @@ import (
 	"github.com/phemera-dev/phemera/cli/internal/connections"
 	"github.com/phemera-dev/phemera/cli/internal/sshsession"
 	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
+	"github.com/phemera-dev/phemera/internal/secret"
 )
 
 // just dev and just kind serve the ssh-proxy prototype on this address.
@@ -48,14 +49,16 @@ func openSession(ctx context.Context, cmd *cli.Command, store connections.Store)
 		return err
 	}
 
-	_, err = clients.Ticket().CreateTicket(ctx, connect.NewRequest(&authorityv1.CreateTicketRequest{
+	created, err := clients.Ticket().CreateTicket(ctx, connect.NewRequest(&authorityv1.CreateTicketRequest{
 		AssetId: id.String(),
 	}))
 	if err != nil {
 		return callFailed("creating the ticket", connection, err)
 	}
 
-	return sshsession.Run(ctx, random.NewCryptoRandom(), sshProxyAddress, sshsession.Streams{
+	ticketID := secret.New(created.Msg.GetId())
+
+	return sshsession.Run(ctx, random.NewCryptoRandom(), sshProxyAddress, ticketID, sshsession.Streams{
 		In:  cmd.Root().Reader,
 		Out: cmd.Root().Writer,
 		Err: cmd.Root().ErrWriter,

@@ -128,7 +128,7 @@ func (s *Server) handle(ctx context.Context, connection net.Conn) {
 
 	logger := slog.With("client_address", connection.RemoteAddr().String())
 
-	client, channels, admissionTicket, err := s.admit(ctx, connection)
+	client, channels, authorityTicket, err := s.admit(ctx, connection)
 	if err != nil {
 		logger.Warn("refused a connection", "error", logText(err))
 
@@ -150,7 +150,7 @@ func (s *Server) handle(ctx context.Context, connection net.Conn) {
 		cancel()
 	}()
 
-	host, session, err := s.openHost(ctx, admissionTicket)
+	host, session, err := s.openHost(ctx, authorityTicket)
 	if err != nil {
 		logger.Warn("opened no session", "error", logText(err))
 		refuseSession(ctx, channels)
@@ -195,7 +195,8 @@ func (s *Server) handle(ctx context.Context, connection net.Conn) {
 
 // admit reads the preamble, checks its ticket and runs the SSH handshake
 // with the client. It only succeeds for a client that holds the key that the
-// ticket names, and it gives up after handshakeTimeout.
+// ticket names, and it gives up after handshakeTimeout. It returns the part
+// of the ticket that the ssh-proxy redeems at the authority.
 func (s *Server) admit(ctx context.Context, connection net.Conn) (*ssh.ServerConn, <-chan ssh.NewChannel, secret.String, error) {
 	ctx, cancel := context.WithTimeoutCause(ctx, handshakeTimeout, errHandshakeTimeout)
 	defer cancel()
@@ -204,7 +205,7 @@ func (s *Server) admit(ctx context.Context, connection net.Conn) (*ssh.ServerCon
 		_ = connection.Close()
 	})
 
-	client, channels, admissionTicket, err := s.handshake(connection)
+	client, channels, authorityTicket, err := s.handshake(connection)
 
 	if !stopClosing() {
 		if client != nil {
@@ -214,7 +215,7 @@ func (s *Server) admit(ctx context.Context, connection net.Conn) (*ssh.ServerCon
 		return nil, nil, secret.String{}, context.Cause(ctx)
 	}
 
-	return client, channels, admissionTicket, err
+	return client, channels, authorityTicket, err
 }
 
 func (s *Server) handshake(connection net.Conn) (*ssh.ServerConn, <-chan ssh.NewChannel, secret.String, error) {
@@ -251,16 +252,16 @@ func (s *Server) handshake(connection net.Conn) (*ssh.ServerConn, <-chan ssh.New
 
 	go ssh.DiscardRequests(requests)
 
-	return client, channels, admissionTicket, nil
+	return client, channels, claims.AuthorityTicket, nil
 }
 
 // openHost asks the authority for the session of the ticket and logs in to
 // the session's host.
-func (s *Server) openHost(ctx context.Context, admissionTicket secret.String) (*ssh.Client, authority.PreparedSession, error) {
+func (s *Server) openHost(ctx context.Context, authorityTicket secret.String) (*ssh.Client, authority.PreparedSession, error) {
 	prepareCtx, cancel := context.WithTimeout(ctx, prepareTimeout)
 	defer cancel()
 
-	session, err := s.sessions.PrepareSession(prepareCtx, admissionTicket)
+	session, err := s.sessions.PrepareSession(prepareCtx, authorityTicket)
 	if err != nil {
 		return nil, authority.PreparedSession{}, fmt.Errorf("preparing the session: %w", err)
 	}

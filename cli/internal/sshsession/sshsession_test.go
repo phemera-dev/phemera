@@ -17,6 +17,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/phemera-dev/phemera/cli/internal/sshsession"
+	"github.com/phemera-dev/phemera/internal/secret"
 )
 
 // proxy stands in for the ssh-proxy. It reads the line before the SSH
@@ -148,7 +149,7 @@ func run(t *testing.T, address string, in string) (string, error) {
 
 	var out bytes.Buffer
 
-	err := sshsession.Run(context.Background(), random.NewCryptoRandom(), address, sshsession.Streams{
+	err := sshsession.Run(context.Background(), random.NewCryptoRandom(), address, secret.New(testTicketID), sshsession.Streams{
 		In:  strings.NewReader(in),
 		Out: &out,
 		Err: io.Discard,
@@ -157,13 +158,15 @@ func run(t *testing.T, address string, in string) (string, error) {
 	return out.String(), err
 }
 
-func TestRunSendsTheFingerprintOfItsKeyAsTheTicket(t *testing.T) {
+const testTicketID = "4f1c2a7e-9d3b-4c8a-b5e6-1a2b3c4d5e6f"
+
+func TestRunSendsTheTicketIDAndTheFingerprintOfItsKeyAsTheTicket(t *testing.T) {
 	served := startProxy(t)
 
 	_, err := run(t, served.address, "")
 
 	require.NoError(t, err)
-	assert.Equal(t, "phemera-session-v1 "+<-served.keyFingerprint, <-served.preamble)
+	assert.Equal(t, "phemera-session-v1 "+testTicketID+"."+<-served.keyFingerprint, <-served.preamble)
 }
 
 func TestRunRelaysTheInputToTheShellAndTheShellsOutputBack(t *testing.T) {
@@ -221,7 +224,7 @@ func TestRunStopsWhenTheContextEnds(t *testing.T) {
 	failed := make(chan error, 1)
 
 	go func() {
-		failed <- sshsession.Run(ctx, random.NewCryptoRandom(), served.address, sshsession.Streams{
+		failed <- sshsession.Run(ctx, random.NewCryptoRandom(), served.address, secret.New(testTicketID), sshsession.Streams{
 			In:  in,
 			Out: io.Discard,
 			Err: io.Discard,
