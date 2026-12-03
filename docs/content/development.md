@@ -44,7 +44,7 @@ To run phemera in a local Kubernetes cluster with [kind](https://kind.sigs.k8s.i
 just kind
 ```
 
-This builds the components' container images, creates the cluster if it doesn't exist yet, installs cert-manager with Helm and deploys everything in `dev/kind/`. After a change, run it again. Note that kind also switches your kubectl context to the new cluster. To delete the cluster, run `just kind-down`.
+This builds the components' container images, creates the cluster if it doesn't exist yet, installs cert-manager with Helm and deploys everything in `dev/kind/`. After a change, run it again. Note that kind also switches your kubectl context to the new cluster. To delete the cluster, run `just kind-down`. Note that the development cluster doesn't support migrations in any way.
 
 Like `just dev`, the cluster serves the ssh-proxy on `127.0.0.1:2022`. The test SSH host runs in the ssh-proxy's pod, so you reach it only through the ssh-proxy.
 
