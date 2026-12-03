@@ -1,4 +1,10 @@
-.direnv
-.git
-bin
-site
+# ClusterFuzzLite builds .clusterfuzzlite/Dockerfile from this build context too, and only fuzzes the code it finds there.
+*
+!.clusterfuzzlite
+!authority
+!cli
+!gen
+!go.mod
+!go.sum
+!internal
+!ssh-proxy
