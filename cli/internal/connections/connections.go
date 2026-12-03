@@ -306,7 +306,7 @@ func readFile() (map[string]Connection, error) {
 		return nil, err
 	}
 
-	fileText, err := os.ReadFile(path) //nolint:gosec // The path is the user's own configuration file.
+	fileText, err := readFileText(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return map[string]Connection{}, nil
 	}
