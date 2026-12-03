@@ -7,6 +7,7 @@ on:
       - go.mod
       - go.sum
       - .clusterfuzzlite/**
+      - .dockerignore
       - .github/workflows/fuzz.yaml
 
 permissions: {}
