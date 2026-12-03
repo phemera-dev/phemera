@@ -59,6 +59,8 @@ func newStore(t *testing.T, fileText string) connections.Store {
 	t.Setenv("XDG_CONFIG_HOME", configDirectory)
 	// macOS takes the configuration directory from HOME.
 	t.Setenv("HOME", configDirectory)
+	// Windows takes the configuration directory from AppData.
+	t.Setenv("AppData", configDirectory)
 	t.Setenv("PHEMERA_CONNECTION", "")
 	t.Setenv("PHEMERA_SERVER", "")
 	t.Setenv("PHEMERA_TOKEN", "")
@@ -660,25 +662,6 @@ func TestSaveWritesTheFileWithTheConnectionsByName(t *testing.T) {
 			"production": {"server": "https://phemera.example", "token": "production token"}
 		}
 	}`, string(fileText))
-}
-
-func TestSaveCreatesTheFileAndItsDirectoryForTheOwnerOnly(t *testing.T) {
-	// arrange
-	store := newStore(t, noFile)
-
-	// act
-	_, err := store.Save(connections.Connection{Name: "new", Server: newServer, Token: secret.New("new token")})
-
-	// assert
-	require.NoError(t, err)
-
-	fileInfo, err := os.Stat(savedConnectionsPath(t))
-	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o600), fileInfo.Mode().Perm())
-
-	directoryInfo, err := os.Stat(filepath.Dir(savedConnectionsPath(t)))
-	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o700), directoryInfo.Mode().Perm())
 }
 
 func TestSignOutRemovesTheTokenAndKeepsTheConnection(t *testing.T) {

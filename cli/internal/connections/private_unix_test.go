@@ -99,6 +99,25 @@ func TestCurrentRefusesADirectoryThatIsASymbolicLink(t *testing.T) {
 	assert.Contains(t, err.Error(), "symbolic link")
 }
 
+func TestSaveCreatesTheFileAndItsDirectoryForTheOwnerOnly(t *testing.T) {
+	// arrange
+	store := newStore(t, noFile)
+
+	// act
+	_, err := store.Save(connections.Connection{Name: "new", Server: newServer, Token: secret.New("new token")})
+
+	// assert
+	require.NoError(t, err)
+
+	fileInfo, err := os.Stat(savedConnectionsPath(t))
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o600), fileInfo.Mode().Perm())
+
+	directoryInfo, err := os.Stat(filepath.Dir(savedConnectionsPath(t)))
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o700), directoryInfo.Mode().Perm())
+}
+
 func TestSaveRefusesADirectoryThatOtherUsersCanUseAndWritesNothing(t *testing.T) {
 	// arrange
 	store := newStore(t, noFile)

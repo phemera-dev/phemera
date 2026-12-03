@@ -1,6 +1,7 @@
 package command
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -72,9 +73,9 @@ func (storeThatCannotSave) Save(connections.Connection) (connections.Connection,
 	return connections.Connection{}, errors.New("the disk is full")
 }
 
-// loginWhenSavingFails runs phemera login against service, with saved
-// connections that can't be written.
-func loginWhenSavingFails(t *testing.T, service *fakeLoginService) error {
+// startAuthority starts an authority that serves only service, and returns
+// its URL.
+func startAuthority(t *testing.T, service *fakeLoginService) string {
 	t.Helper()
 
 	handlers := http.NewServeMux()
@@ -83,12 +84,35 @@ func loginWhenSavingFails(t *testing.T, service *fakeLoginService) error {
 	authority := httptest.NewServer(handlers)
 	t.Cleanup(authority.Close)
 
-	phemera := New(storeThatCannotSave{})
+	return authority.URL
+}
+
+// runPhemera runs phemera with arguments on the saved connections in store,
+// and returns what the command wrote to stdout. A command that signs in reads
+// the user name "alice" and the password "hunter2".
+func runPhemera(t *testing.T, store connections.Store, arguments ...string) (string, error) {
+	t.Helper()
+
+	var stdout bytes.Buffer
+
+	phemera := New(store)
 	phemera.Reader = strings.NewReader("alice\nhunter2\n")
-	phemera.Writer = io.Discard
+	phemera.Writer = &stdout
 	phemera.ErrWriter = io.Discard
 
-	return phemera.Run(t.Context(), []string{"phemera", "login", authority.URL})
+	err := phemera.Run(t.Context(), append([]string{"phemera"}, arguments...))
+
+	return stdout.String(), err
+}
+
+// loginWhenSavingFails runs phemera login against service, with saved
+// connections that can't be written.
+func loginWhenSavingFails(t *testing.T, service *fakeLoginService) error {
+	t.Helper()
+
+	_, err := runPhemera(t, storeThatCannotSave{}, "login", startAuthority(t, service))
+
+	return err
 }
 
 func TestLoginEndsTheNewSessionWhenItCannotSaveIt(t *testing.T) {
@@ -117,4 +141,27 @@ func TestLoginSaysWhenItCanNeitherSaveNorEndTheNewSession(t *testing.T) {
 	// assert
 	require.Error(t, err)
 	assert.Contains(t, Message(err), "stays valid until it expires")
+}
+
+func TestLoginSavesAConnectionThatConnectionsListShows(t *testing.T) {
+	// arrange
+	configDirectory := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", configDirectory)
+	// macOS takes the configuration directory from HOME.
+	t.Setenv("HOME", configDirectory)
+	// Windows takes the configuration directory from AppData.
+	t.Setenv("AppData", configDirectory)
+
+	store := connections.NewStore()
+	authorityURL := startAuthority(t, &fakeLoginService{})
+
+	// act
+	_, err := runPhemera(t, store, "--connection", "production", "login", authorityURL)
+
+	// assert
+	require.NoError(t, err)
+
+	listed, err := runPhemera(t, store, "--output", "json", "connections", "list")
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"connections": [{"name": "production", "server": "`+authorityURL+`", "tokenSaved": true}]}`, listed)
 }
