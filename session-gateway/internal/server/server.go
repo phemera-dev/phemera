@@ -1,0 +1,95 @@
+// Package server serves HTTPS with the session-gateway's settings.
+package server
+
+import (
+	"context"
+	"crypto/tls"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"time"
+
+	"github.com/phemera-dev/phemera/internal/certreload"
+	"github.com/phemera-dev/phemera/internal/systemd"
+	"github.com/phemera-dev/phemera/session-gateway/internal/config"
+)
+
+const shutdownTimeout = 10 * time.Second
+
+// Run serves HTTPS on the listen address of cfg until ctx ends or serving
+// fails. It answers every request with 404 and picks up new certificate
+// files without a restart.
+func Run(ctx context.Context, cfg config.Config) error {
+	certificate, err := certreload.Load(cfg.TLS.CertFile, cfg.TLS.KeyFile)
+	if err != nil {
+		return fmt.Errorf("loading the TLS certificate: %w", err)
+	}
+
+	notifier, err := systemd.Open()
+	if err != nil {
+		return err
+	}
+
+	defer func() {
+		_ = notifier.Close()
+	}()
+
+	var listenConfig net.ListenConfig
+
+	listener, err := listenConfig.Listen(ctx, "tcp", cfg.ListenAddress)
+	if err != nil {
+		return fmt.Errorf("listening for HTTPS clients: %w", err)
+	}
+
+	slog.Info("session-gateway listening", "address", listener.Addr().String())
+
+	watching, stopWatching := context.WithCancel(ctx)
+	defer stopWatching()
+
+	go certificate.Watch(watching)
+
+	server := &http.Server{
+		Handler:           http.NotFoundHandler(),
+		TLSConfig:         &tls.Config{GetCertificate: certificate.Get},
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+	}
+	served := make(chan error, 1)
+
+	go func() {
+		// ServeTLS uses TLSConfig's certificate when the file names are empty.
+		served <- server.ServeTLS(listener, "", "")
+	}()
+
+	err = notifier.Ready()
+	if err != nil {
+		slog.Error("telling systemd that the session-gateway is ready", "error", err)
+	}
+
+	var serveErr error
+
+	select {
+	case serveErr = <-served:
+	case <-ctx.Done():
+	}
+
+	err = notifier.Stopping()
+	if err != nil {
+		slog.Error("telling systemd that the session-gateway is stopping", "error", err)
+	}
+
+	if serveErr != nil {
+		return fmt.Errorf("serving HTTPS clients: %w", serveErr)
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+
+	err = server.Shutdown(shutdownCtx)
+	if err != nil {
+		return fmt.Errorf("shutting down the session-gateway: %w", err)
+	}
+
+	return nil
+}

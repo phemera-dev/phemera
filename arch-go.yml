@@ -43,6 +43,13 @@ dependenciesRules:
         - '^github.com/phemera-dev/phemera/internal.**'
         - '^github.com/phemera-dev/phemera/gen.**'
 
+  - package: '^github.com/phemera-dev/phemera/session-gateway.**'
+    shouldOnlyDependsOn:
+      internal:
+        - '^github.com/phemera-dev/phemera/session-gateway.**'
+        - '^github.com/phemera-dev/phemera/internal.**'
+        - '^github.com/phemera-dev/phemera/gen.**'
+
   # The authority's layers: api calls service, service uses model, and store
   # implements the storage interfaces from model.
   - package: '^github.com/phemera-dev/phemera/authority/internal/password$'

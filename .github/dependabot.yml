@@ -43,6 +43,7 @@ updates:
       - /authority
       - /dev
       - /dev/kind
+      - /session-gateway
       - /ssh-proxy
     schedule:
       interval: weekly

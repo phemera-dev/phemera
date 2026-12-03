@@ -1,0 +1,34 @@
+# Build the session-gateway into bin/ at the root of the repository.
+build:
+    go build -o ../bin/session-gateway ./cmd/session-gateway
+
+# Build the session-gateway's container image with podman or Docker.
+image:
+    #!/usr/bin/env sh
+    set -eu
+    runtime=$(command -v podman || command -v docker) || {
+        echo "Install podman or Docker to build the image." >&2
+        exit 1
+    }
+    "$runtime" build --file Containerfile --tag localhost/phemera-session-gateway ..
+
+# Run the session-gateway's unit tests with the race detector, and write
+# their coverage to coverage/ at the root of the repository.
+test:
+    mkdir -p ../coverage
+    go test -race -coverpkg=github.com/phemera-dev/phemera/... -coverprofile=../coverage/session-gateway.out ./...
+
+# Lint the session-gateway.
+lint:
+    golangci-lint run ./...
+
+# Format the session-gateway's code in place.
+fmt:
+    golangci-lint fmt ./...
+
+# Check the session-gateway's dependencies for known vulnerabilities.
+vuln:
+    govulncheck ./...
+
+# Run every check that CI runs on the session-gateway.
+ci: build test lint vuln

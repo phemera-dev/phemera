@@ -1,0 +1,51 @@
+# session-gateway
+
+The session-gateway is the planned public entry point for sessions. Today, `phemera connect` connects to the [ssh-proxy](../ssh-proxy/index.md) directly, so every user has to reach the ssh-proxy. Later, a user's client connects to the session-gateway instead, and the session-gateway passes the session on to the ssh-proxy.
+
+Note that the session-gateway does nothing useful yet. It serves HTTPS and answers every request with `404`.
+
+[PEP-0005](https://github.com/phemera-dev/enhancements/tree/main/peps/0005-gateway-sessions) describes the whole path of a session and the session-gateway's part in it.
+
+## Send a request
+
+First, start phemera with `just dev` or `just kind`. Then send the session-gateway a request:
+
+```sh
+curl --include --cacert dev/tls/ca.pem https://127.0.0.1:8443/
+```
+
+The answer starts with `HTTP/2 404`. With `--cacert`, curl trusts the [local CA](../development.md#trust-the-local-ca) that issued the session-gateway's certificate.
+
+## Certificate
+
+Every setup needs a certificate and its key, because the session-gateway serves only HTTPS. If a file is missing, the session-gateway doesn't start and names the file.
+
+By default, the session-gateway reads `tls.crt` and `tls.key` in `/etc/phemera/session-gateway/tls/`. Those are the file names in a Kubernetes TLS Secret, so in Kubernetes you can mount a Secret at that folder. If your files are somewhere else, set their paths in the [settings](#settings).
+
+The rules for the key are the same as for the authority. The key has a minimum length, and the session-gateway doesn't start if users other than root and its own user can read or change the key file. The authority's page on [TLS](../authority/tls.md) explains both rules and shows how to mount the Secret in Kubernetes.
+
+When you replace the files, the session-gateway uses the new certificate for new connections within a minute, without a restart. If it can't use the new files, it keeps the old certificate and logs an error.
+
+## Settings
+
+You configure the session-gateway with environment variables:
+
+```sh
+PHEMERA_SESSION_GATEWAY__LISTEN_ADDRESS=:9443 \
+PHEMERA_SESSION_GATEWAY__TLS__CERT_FILE=/srv/tls/gateway.pem \
+PHEMERA_SESSION_GATEWAY__TLS__KEY_FILE=/srv/tls/gateway-key.pem \
+PHEMERA_SESSION_GATEWAY__LOG__FORMAT=text \
+session-gateway
+```
+
+This makes the session-gateway listen on port 9443 on every network interface, read its certificate and key from `/srv/tls/` and write logs that are easy to read.
+
+Every variable starts with `PHEMERA_SESSION_GATEWAY__`. Two underscores separate the parts of a name. After the prefix, upper and lower case don't matter in names, or in values like `debug`. A path is used as you write it. A setting keeps its default when its variable isn't set or is empty. If a value is invalid, or a variable starts with `PHEMERA_SESSION_GATEWAY__` but isn't a setting, the session-gateway stops and lists each problem.
+
+| Variable | Default | Values |
+|---|---|---|
+| `PHEMERA_SESSION_GATEWAY__LISTEN_ADDRESS` | `127.0.0.1:8443` | A host and port, like `:8443` or `[::1]:8443` |
+| `PHEMERA_SESSION_GATEWAY__TLS__CERT_FILE` | `/etc/phemera/session-gateway/tls/tls.crt` | Path to the certificate in PEM format, followed by any intermediate certificates |
+| `PHEMERA_SESSION_GATEWAY__TLS__KEY_FILE` | `/etc/phemera/session-gateway/tls/tls.key` | Path to the certificate's private key in PEM format |
+| `PHEMERA_SESSION_GATEWAY__LOG__LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
+| `PHEMERA_SESSION_GATEWAY__LOG__FORMAT` | `json` | `json` for log collectors, or `text`, which is easier to read locally |

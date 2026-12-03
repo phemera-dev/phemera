@@ -32,3 +32,4 @@ issue() {
 
 issue authority-external-api
 issue authority-internal-api
+issue session-gateway

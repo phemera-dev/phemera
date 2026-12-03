@@ -3,6 +3,7 @@ mod authority
 mod docs
 mod internal
 mod proto
+mod session-gateway
 mod ssh-proxy
 
 import 'authority/test-database.just'
@@ -12,14 +13,14 @@ default:
     @{{just_executable()}} --list --list-submodules
 
 # Build every component into bin/.
-build: authority::build cli::build ssh-proxy::build
+build: authority::build cli::build ssh-proxy::build session-gateway::build
 
 # Remove build and test output: bin/, coverage/ and site/.
 clean:
     rm -rf bin coverage site
 
 # Run the unit tests of every component.
-test: authority::test cli::test ssh-proxy::test internal::test
+test: authority::test cli::test ssh-proxy::test session-gateway::test internal::test
 
 # Run the integration tests.
 test-integration: authority::test-integration
@@ -62,12 +63,12 @@ workflows:
 
 # Lint every component and the GitHub workflows, and report secrets in
 # exported APIs that aren't a secret.String.
-lint: workflows authority::lint cli::lint ssh-proxy::lint internal::lint proto::lint
+lint: workflows authority::lint cli::lint ssh-proxy::lint session-gateway::lint internal::lint proto::lint
     go tool secretcheck ./...
 
 # Check the dependencies of every component and of the Go tools for known
 # vulnerabilities.
-vuln: authority::vuln cli::vuln ssh-proxy::vuln internal::vuln
+vuln: authority::vuln cli::vuln ssh-proxy::vuln session-gateway::vuln internal::vuln
     govulncheck github.com/arch-go/arch-go/v2/...
     govulncheck github.com/go-gremlins/gremlins/...
 
@@ -114,7 +115,7 @@ licenses: build
     grant check --config .grant.yaml bin/sbom.json
 
 # Format the code of every component in place.
-fmt: authority::fmt cli::fmt ssh-proxy::fmt internal::fmt
+fmt: authority::fmt cli::fmt ssh-proxy::fmt session-gateway::fmt internal::fmt
 
 # Start phemera's components and the services they need.
 dev: _dev-tls (_process-compose "dev/deps.yaml" "dev/phemera.yaml")
@@ -152,10 +153,10 @@ dev-reset:
     }
     "$runtime" volume rm --force phemera-postgres
 
-images := "localhost/phemera-authority localhost/phemera-ssh-proxy"
+images := "localhost/phemera-authority localhost/phemera-ssh-proxy localhost/phemera-session-gateway"
 
 # Build the container images of every component.
-image: authority::image ssh-proxy::image
+image: authority::image ssh-proxy::image session-gateway::image
 
 # Run phemera's components and the services they need in a local Kubernetes cluster.
 kind: image _dev-tls
@@ -207,4 +208,4 @@ kind-down:
     kind delete cluster --name phemera
 
 # Run every check that CI runs, except fuzzing and mutate.
-ci: secrets arch images licenses workflows proto::ci authority::ci cli::ci ssh-proxy::ci test-e2e internal::ci docs::build
+ci: secrets arch images licenses workflows proto::ci authority::ci cli::ci ssh-proxy::ci session-gateway::ci test-e2e internal::ci docs::build

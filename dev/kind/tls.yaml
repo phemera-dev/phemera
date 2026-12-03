@@ -44,3 +44,22 @@ spec:
     - localhost
   ipAddresses:
     - 127.0.0.1
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: session-gateway
+spec:
+  secretName: session-gateway-tls
+  issuerRef:
+    name: dev-ca
+    kind: Issuer
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  usages:
+    - server auth
+  dnsNames:
+    - localhost
+  ipAddresses:
+    - 127.0.0.1

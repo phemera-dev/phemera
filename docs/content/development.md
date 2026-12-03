@@ -36,6 +36,8 @@ Its host key is committed in `dev/ssh-host/`, so the host has the same fingerpri
 
 `just dev` also starts the ssh-proxy on `127.0.0.1:2022`. The page on the [ssh-proxy](ssh-proxy/index.md) shows how to open a session on the SSH host through it.
 
+`just dev` starts the session-gateway on `127.0.0.1:8443` too. The page on the [session-gateway](session-gateway/index.md) shows how to send it a request.
+
 ## Run phemera in Kubernetes
 
 To run phemera in a local Kubernetes cluster with [kind](https://kind.sigs.k8s.io/), use:
@@ -46,11 +48,11 @@ just kind
 
 This builds the components' container images, creates the cluster if it doesn't exist yet, installs cert-manager with Helm and deploys everything in `dev/kind/`. After a change, run it again. Note that kind also switches your kubectl context to the new cluster. To delete the cluster, run `just kind-down`. Note that the cluster is a development setup that nobody migrates, so don't expect an existing cluster to still work after you pull changes.
 
-Like `just dev`, the cluster serves the ssh-proxy on `127.0.0.1:2022`. The test SSH host runs in the ssh-proxy's pod, so you reach it only through the ssh-proxy.
+Like `just dev`, the cluster serves the ssh-proxy on `127.0.0.1:2022` and the session-gateway on `127.0.0.1:8443`. The test SSH host runs in the ssh-proxy's pod, so you reach it only through the ssh-proxy.
 
 ## Trust the local CA
 
-Both `just dev` and `just kind` serve the authority over HTTPS on port 8080, with a certificate from a local CA. They create the CA in `dev/tls/` the first time, and in `just kind`, cert-manager issues the authority's certificates from it. To trust the CA, point `SSL_CERT_FILE` to it:
+Both `just dev` and `just kind` serve the authority over HTTPS on port 8080 and the session-gateway on port 8443, each with a certificate from a local CA. They create the CA in `dev/tls/` the first time, and in `just kind`, cert-manager issues the components' certificates from it. To trust the CA, point `SSL_CERT_FILE` to it:
 
 ```sh
 export SSL_CERT_FILE=dev/tls/ca.pem
