@@ -42,6 +42,8 @@ This makes the session-gateway listen on port 9443 on every network interface, r
 
 Every variable starts with `PHEMERA_SESSION_GATEWAY__`. Two underscores separate the parts of a name. After the prefix, upper and lower case don't matter in names, or in values like `debug`. A path is used as you write it. A setting keeps its default when its variable isn't set or is empty. If a value is invalid, or a variable starts with `PHEMERA_SESSION_GATEWAY__` but isn't a setting, the session-gateway stops and lists each problem.
 
+The container image runs `/session-gateway` as the user 65532 and sets the listen address to `:8443`, so a container listens on every interface.
+
 | Variable | Default | Values |
 |---|---|---|
 | `PHEMERA_SESSION_GATEWAY__LISTEN_ADDRESS` | `127.0.0.1:8443` | A host and port, like `:8443` or `[::1]:8443` |
