@@ -31,4 +31,4 @@ vuln:
     govulncheck ./...
 
 # Run every check that CI runs on the ssh-proxy.
-ci: build test lint vuln
+ci: build test lint vuln image
