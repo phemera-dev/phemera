@@ -63,6 +63,8 @@ type Ticket struct {
 	UserID    UserID
 	CreatedAt time.Time
 	ExpiresAt time.Time
+	// PreparedTarget is the SSH configuration captured when the worker redeemed the ticket.
+	PreparedTarget SSHTarget
 	// Version holds the row version set by the store.
 	Version uint32
 }

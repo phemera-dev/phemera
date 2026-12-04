@@ -56,6 +56,7 @@ type Ticket struct {
 	RedeemedAt         pgtype.Timestamptz
 	SessionID          pgtype.UUID
 	CredentialIssuedAt pgtype.Timestamptz
+	PreparedTarget     []byte
 }
 
 type User struct {

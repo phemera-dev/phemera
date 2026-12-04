@@ -42,7 +42,7 @@ var _ = Describe("GatewaySessions", func() {
 		engines := secretengine.NewEngines(map[string]secretengine.Engine{"test-engine": engine})
 		assets = NewAssets(data.Projects(), data.Assets(), data, engines, "test-engine")
 		tickets = NewTickets(data, clk)
-		sessions = NewGatewaySessions(data, data.Assets(), engines, clk)
+		sessions = NewGatewaySessions(data, engines, clk)
 		alice = storetest.AddUser(ctx, data, "alice")
 
 		_, err := NewProjects(data.Projects(), data).Create(ctx, "payments")

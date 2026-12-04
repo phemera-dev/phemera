@@ -101,7 +101,9 @@ var _ = Describe("TicketReadWriter", func() {
 			redeeming := data.NewUnit()
 			redeeming.Tickets().Redeem(id, sessionID, now, &redeemed)
 
-			return redeemed, redeeming.Commit(ctx)
+			err := redeeming.Commit(ctx)
+
+			return redeemed, err
 		}
 
 		issue := func(ctx SpecContext, id model.GatewaySessionID, now time.Time) (model.Ticket, error) {
@@ -110,7 +112,9 @@ var _ = Describe("TicketReadWriter", func() {
 			issuing := data.NewUnit()
 			issuing.Tickets().IssueCredential(id, now, &issued)
 
-			return issued, issuing.Commit(ctx)
+			err := issuing.Commit(ctx)
+
+			return issued, err
 		}
 
 		Describe("Redeem", func() {
@@ -130,6 +134,20 @@ var _ = Describe("TicketReadWriter", func() {
 				Expect(storedSessionID).To(Equal(sessionID.String()))
 			})
 
+			It("rolls back redemption if the captured target is invalid", func(ctx SpecContext) {
+				_, err := pool.Exec(ctx, "UPDATE assets SET details = details - 'port' WHERE id = $1", ticket.AssetID.String())
+				Expect(err).NotTo(HaveOccurred())
+
+				_, err = redeem(ctx, ticket.ID, issuedAt)
+				Expect(err).To(MatchError(ContainSubstring("reading prepared SSH target")))
+
+				var untouched bool
+
+				row := pool.QueryRow(ctx, "SELECT redeemed_at IS NULL AND session_id IS NULL AND prepared_target IS NULL FROM tickets WHERE id = $1", ticket.ID.String())
+				Expect(row.Scan(&untouched)).To(Succeed())
+				Expect(untouched).To(BeTrue())
+			})
+
 			It("redeems a ticket once", func(ctx SpecContext) {
 				_, err := redeem(ctx, ticket.ID, issuedAt.Add(time.Second))
 				Expect(err).NotTo(HaveOccurred())
@@ -137,6 +155,34 @@ var _ = Describe("TicketReadWriter", func() {
 				_, err = redeem(ctx, ticket.ID, issuedAt.Add(2*time.Second))
 
 				Expect(err).To(MatchError(model.ErrTicketNotRedeemable))
+			})
+
+			It("allows exactly one of two workers to redeem the same ticket", func(ctx SpecContext) {
+				start := make(chan struct{})
+				results := make(chan error, 2)
+
+				for _, workerSession := range []model.GatewaySessionID{{7}, {8}} {
+					go func() {
+						<-start
+
+						var redeemed model.Ticket
+
+						unit := data.NewUnit()
+						unit.Tickets().Redeem(ticket.ID, workerSession, issuedAt, &redeemed)
+
+						results <- unit.Commit(ctx)
+					}()
+				}
+
+				close(start)
+
+				first, second := <-results, <-results
+				if first != nil {
+					first, second = second, first
+				}
+
+				Expect(first).To(Succeed())
+				Expect(second).To(MatchError(model.ErrTicketNotRedeemable))
 			})
 
 			It("refuses an expired ticket", func(ctx SpecContext) {
@@ -171,6 +217,55 @@ var _ = Describe("TicketReadWriter", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(issued.ID).To(Equal(ticket.ID))
 					Expect(issued.AssetID).To(Equal(ticket.AssetID))
+				})
+
+				DescribeTable("refuses a change to the prepared target", func(ctx SpecContext, path []string, value string) {
+					_, err := pool.Exec(ctx, "UPDATE assets SET details = jsonb_set(details, $2, $3::jsonb) WHERE id = $1",
+						ticket.AssetID.String(), path, value)
+					Expect(err).NotTo(HaveOccurred())
+
+					_, err = issue(ctx, sessionID, issuedAt.Add(time.Second))
+					Expect(err).To(MatchError(model.ErrGatewaySessionNotFound))
+				},
+					Entry("address", []string{"host"}, `"changed.example"`),
+					Entry("port", []string{"port"}, "2022"),
+					Entry("account", []string{"user_name"}, `"other"`),
+					Entry("host key", []string{"host_key"}, `"changed"`),
+					Entry("credential engine", []string{"secret", "engine_name"}, `"another-engine"`),
+					Entry("credential kind", []string{"secret", "kind"}, `"password"`),
+					Entry("credential reference", []string{"secret", "reference"}, `"replacement"`),
+				)
+
+				It("refuses a session prepared before target snapshots existed", func(ctx SpecContext) {
+					_, err := pool.Exec(ctx, "UPDATE tickets SET prepared_target = NULL WHERE id = $1", ticket.ID.String())
+					Expect(err).NotTo(HaveOccurred())
+
+					_, err = issue(ctx, sessionID, issuedAt.Add(time.Second))
+					Expect(err).To(MatchError(model.ErrGatewaySessionNotFound))
+				})
+
+				It("allows exactly one concurrent credential claim", func(ctx SpecContext) {
+					start := make(chan struct{})
+					results := make(chan error, 2)
+
+					for range 2 {
+						go func() {
+							<-start
+
+							_, err := issue(ctx, sessionID, issuedAt.Add(2*time.Second))
+							results <- err
+						}()
+					}
+
+					close(start)
+
+					first, second := <-results, <-results
+					if first != nil {
+						first, second = second, first
+					}
+
+					Expect(first).To(Succeed())
+					Expect(second).To(MatchError(model.ErrGatewaySessionNotFound))
 				})
 
 				It("issues the credential once", func(ctx SpecContext) {

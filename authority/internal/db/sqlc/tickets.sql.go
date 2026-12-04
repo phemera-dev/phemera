@@ -39,9 +39,11 @@ func (q *Queries) InsertTicket(ctx context.Context, arg InsertTicketParams) (pgt
 }
 
 const issueSessionCredential = `-- name: IssueSessionCredential :one
-UPDATE tickets SET credential_issued_at = $1
-WHERE session_id = $2 AND credential_issued_at IS NULL AND expires_at > $1
-RETURNING id, asset_id, user_id, created_at, expires_at, xmin
+UPDATE tickets AS t SET credential_issued_at = $1
+FROM assets AS a
+WHERE t.session_id = $2 AND t.credential_issued_at IS NULL AND t.expires_at > $1
+  AND a.id = t.asset_id AND a.kind = 'ssh' AND a.details = t.prepared_target
+RETURNING t.id, t.asset_id, t.user_id, t.created_at, t.expires_at, t.xmin, t.prepared_target
 `
 
 type IssueSessionCredentialParams struct {
@@ -50,12 +52,13 @@ type IssueSessionCredentialParams struct {
 }
 
 type IssueSessionCredentialRow struct {
-	ID        pgtype.UUID
-	AssetID   pgtype.UUID
-	UserID    pgtype.UUID
-	CreatedAt pgtype.Timestamptz
-	ExpiresAt pgtype.Timestamptz
-	Xmin      pgtype.Uint32
+	ID             pgtype.UUID
+	AssetID        pgtype.UUID
+	UserID         pgtype.UUID
+	CreatedAt      pgtype.Timestamptz
+	ExpiresAt      pgtype.Timestamptz
+	Xmin           pgtype.Uint32
+	PreparedTarget []byte
 }
 
 // IssueSessionCredential marks the credential as issued in one statement, so
@@ -70,14 +73,18 @@ func (q *Queries) IssueSessionCredential(ctx context.Context, arg IssueSessionCr
 		&i.CreatedAt,
 		&i.ExpiresAt,
 		&i.Xmin,
+		&i.PreparedTarget,
 	)
 	return i, err
 }
 
 const redeemTicket = `-- name: RedeemTicket :one
-UPDATE tickets SET redeemed_at = $1, session_id = $2
-WHERE id = $3 AND redeemed_at IS NULL AND expires_at > $1
-RETURNING id, asset_id, user_id, created_at, expires_at, xmin
+UPDATE tickets AS t
+SET redeemed_at = $1, session_id = $2, prepared_target = a.details
+FROM assets AS a
+WHERE t.id = $3 AND t.redeemed_at IS NULL AND t.expires_at > $1
+  AND a.id = t.asset_id AND a.kind = 'ssh'
+RETURNING t.id, t.asset_id, t.user_id, t.created_at, t.expires_at, t.xmin, t.prepared_target
 `
 
 type RedeemTicketParams struct {
@@ -87,12 +94,13 @@ type RedeemTicketParams struct {
 }
 
 type RedeemTicketRow struct {
-	ID        pgtype.UUID
-	AssetID   pgtype.UUID
-	UserID    pgtype.UUID
-	CreatedAt pgtype.Timestamptz
-	ExpiresAt pgtype.Timestamptz
-	Xmin      pgtype.Uint32
+	ID             pgtype.UUID
+	AssetID        pgtype.UUID
+	UserID         pgtype.UUID
+	CreatedAt      pgtype.Timestamptz
+	ExpiresAt      pgtype.Timestamptz
+	Xmin           pgtype.Uint32
+	PreparedTarget []byte
 }
 
 // RedeemTicket redeems the ticket in one statement, so two gateways can't
@@ -107,6 +115,7 @@ func (q *Queries) RedeemTicket(ctx context.Context, arg RedeemTicketParams) (Red
 		&i.CreatedAt,
 		&i.ExpiresAt,
 		&i.Xmin,
+		&i.PreparedTarget,
 	)
 	return i, err
 }

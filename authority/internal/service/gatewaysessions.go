@@ -22,12 +22,6 @@ var (
 	ErrCredentialUnsupported = errors.New("the asset's user logs in with a private key, which a gateway can't get yet")
 )
 
-// AssetFinder reads one asset.
-type AssetFinder interface {
-	// FindByID returns the asset with the ID, or model.ErrAssetNotFound.
-	FindByID(ctx context.Context, id model.AssetID) (*model.Asset, error)
-}
-
 // PreparedGatewaySession is a gateway session that a ticket opened, and the
 // SSH host it connects to. Its target holds no secret.
 type PreparedGatewaySession struct {
@@ -39,21 +33,19 @@ type PreparedGatewaySession struct {
 // in to a session's host with.
 type GatewaySessions struct {
 	units   model.UnitFactory
-	assets  AssetFinder
 	engines *secretengine.Engines
 	clk     clock.Service
 }
 
 // NewGatewaySessions returns GatewaySessions that write in units of work from
-// units, read assets from assets, fetch passwords from engines and take the
+// units, fetch passwords from engines and take the
 // time from clk.
 func NewGatewaySessions(
 	units model.UnitFactory,
-	assets AssetFinder,
 	engines *secretengine.Engines,
 	clk clock.Service,
 ) *GatewaySessions {
-	return &GatewaySessions{units: units, assets: assets, engines: engines, clk: clk}
+	return &GatewaySessions{units: units, engines: engines, clk: clk}
 }
 
 // Prepare redeems the ticket with the ID for a new gateway session and
@@ -83,12 +75,7 @@ func (g *GatewaySessions) Prepare(ctx context.Context, ticketID model.TicketID) 
 		return PreparedGatewaySession{}, ErrAssetAccessDenied
 	}
 
-	asset, err := g.sshAsset(ctx, ticket.AssetID)
-	if err != nil {
-		return PreparedGatewaySession{}, err
-	}
-
-	target := *asset.SSH
+	target := ticket.PreparedTarget
 	target.Secret = model.StoredSSHSecret{}
 
 	return PreparedGatewaySession{ID: sessionID, Target: target}, nil
@@ -119,16 +106,11 @@ func (g *GatewaySessions) IssueCredential(
 		return secret.Bytes{}, err
 	}
 
-	asset, err := g.sshAsset(ctx, ticket.AssetID)
-	if err != nil {
-		return secret.Bytes{}, err
-	}
-
-	if !sshkey.SameHostKey(asset.SSH.HostKey, observedHostKey) {
+	if !sshkey.SameHostKey(ticket.PreparedTarget.HostKey, observedHostKey) {
 		return secret.Bytes{}, ErrHostKeyMismatch
 	}
 
-	stored := asset.SSH.Secret
+	stored := ticket.PreparedTarget.Secret
 	if stored.Kind != model.SSHSecretKindPassword {
 		return secret.Bytes{}, ErrCredentialUnsupported
 	}
@@ -140,21 +122,8 @@ func (g *GatewaySessions) IssueCredential(
 
 	password, err := engine.Fetch(ctx, secretengine.Reference(stored.Reference))
 	if err != nil {
-		return secret.Bytes{}, fmt.Errorf("fetching the password of asset %s: %w", asset.ID, err)
+		return secret.Bytes{}, fmt.Errorf("fetching the password of asset %s: %w", ticket.AssetID, err)
 	}
 
 	return password, nil
-}
-
-func (g *GatewaySessions) sshAsset(ctx context.Context, id model.AssetID) (*model.Asset, error) {
-	asset, err := g.assets.FindByID(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-
-	if asset.SSH == nil {
-		return nil, fmt.Errorf("asset %s isn't an SSH host", asset.ID)
-	}
-
-	return asset, nil
 }

@@ -55,7 +55,7 @@ var _ = Describe("GatewaySessionService", func() {
 			service.SSHSecretInput{Kind: model.SSHSecretKindPassword, Value: secret.NewBytes([]byte("test-password"))})
 		Expect(err).NotTo(HaveOccurred())
 
-		sessions := service.NewGatewaySessions(data, data.Assets(), engines, clk)
+		sessions := service.NewGatewaySessions(data, engines, clk)
 		_, handler := authorityv1connect.NewGatewaySessionServiceHandler(NewGatewaySessionService(sessions),
 			connect.WithInterceptors(validate.NewInterceptor()))
 		server := httptest.NewServer(handler)

@@ -140,7 +140,7 @@ func newAuthorityServers(
 	bindings := service.NewBindings(data.Projects(), data.Roles(), data.Users(), data.Bindings(), data)
 
 	tickets := service.NewTickets(data, clk)
-	gatewaySessions := service.NewGatewaySessions(data, data.Assets(), engines, clk)
+	gatewaySessions := service.NewGatewaySessions(data, engines, clk)
 
 	return authorityServers{
 		externalAPI: externalAPIServer(cfg.ExternalAPI.ListenAddress, externalCertificate, clk, logins, projects, roles, assets, bindings, tickets, sessions),

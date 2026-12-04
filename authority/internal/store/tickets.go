@@ -61,9 +61,9 @@ func (t *TicketReadWriter) Redeem(id model.TicketID, sessionID model.GatewaySess
 			return fmt.Errorf("redeeming the ticket: %w", err)
 		}
 
-		*redeemed = ticketFromRow(sqlc.IssueSessionCredentialRow(row))
+		*redeemed, err = ticketFromRow(sqlc.IssueSessionCredentialRow(row))
 
-		return nil
+		return err
 	})
 }
 
@@ -86,19 +86,25 @@ func (t *TicketReadWriter) IssueCredential(sessionID model.GatewaySessionID, now
 			return fmt.Errorf("issuing the session's credential: %w", err)
 		}
 
-		*ticket = ticketFromRow(row)
+		*ticket, err = ticketFromRow(row)
 
-		return nil
+		return err
 	})
 }
 
-func ticketFromRow(row sqlc.IssueSessionCredentialRow) model.Ticket {
-	return model.Ticket{
-		ID:        model.TicketID(row.ID.Bytes),
-		AssetID:   model.AssetID(row.AssetID.Bytes),
-		UserID:    model.UserID(row.UserID.Bytes),
-		CreatedAt: row.CreatedAt.Time,
-		ExpiresAt: row.ExpiresAt.Time,
-		Version:   row.Xmin.Uint32,
+func ticketFromRow(row sqlc.IssueSessionCredentialRow) (model.Ticket, error) {
+	target, err := decodeSSHTarget(row.PreparedTarget)
+	if err != nil {
+		return model.Ticket{}, fmt.Errorf("reading prepared SSH target: %w", err)
 	}
+
+	return model.Ticket{
+		ID:             model.TicketID(row.ID.Bytes),
+		AssetID:        model.AssetID(row.AssetID.Bytes),
+		UserID:         model.UserID(row.UserID.Bytes),
+		CreatedAt:      row.CreatedAt.Time,
+		ExpiresAt:      row.ExpiresAt.Time,
+		Version:        row.Xmin.Uint32,
+		PreparedTarget: target,
+	}, nil
 }
