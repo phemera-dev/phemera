@@ -14,7 +14,7 @@ First, start phemera with `just dev` or `just kind`. Then send the session-gatew
 curl --include --cacert dev/tls/ca.pem https://127.0.0.1:8443/
 ```
 
-The answer starts with `HTTP/2 404`. With `--cacert`, curl trusts the [local CA](../development.md#trust-the-local-ca) that issued the session-gateway's certificate.
+The answer has the status 404. With `--cacert`, curl trusts the [local CA](../development.md#trust-the-local-ca) that issued the session-gateway's certificate.
 
 ## Certificate
 
@@ -22,7 +22,7 @@ Every setup needs a certificate and its key, because the session-gateway serves 
 
 By default, the session-gateway reads `tls.crt` and `tls.key` in `/etc/phemera/session-gateway/tls/`. Those are the file names in a Kubernetes TLS Secret, so in Kubernetes you can mount a Secret at that folder. If your files are somewhere else, set their paths in the [settings](#settings).
 
-The rules for the key are the same as for the authority. The key has a minimum length, and the session-gateway doesn't start if users other than root and its own user can read or change the key file. The authority's page on [TLS](../authority/tls.md) explains both rules and shows how to mount the Secret in Kubernetes.
+The rules for the key are the same as for the authority. The key has a minimum length, and the session-gateway checks the owner and the mode of the key file before it starts. The authority's page on [TLS](../authority/tls.md) explains both rules and shows how to mount the Secret in Kubernetes.
 
 When you replace the files, the session-gateway uses the new certificate for new connections within a minute, without a restart. If it can't use the new files, it keeps the old certificate and logs an error.
 
