@@ -21,4 +21,4 @@ vuln:
     govulncheck ./...
 
 # Run every check that CI runs on the CLI.
-ci: build test lint vuln
+ci: build lint test vuln

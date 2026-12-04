@@ -55,4 +55,4 @@ check-generated:
     sqlc diff
 
 # Run every check that CI runs on the authority.
-ci: build test test-integration test-api lint vuln check-generated image
+ci: build lint test test-integration test-api vuln check-generated image

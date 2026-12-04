@@ -17,4 +17,4 @@ vuln:
     govulncheck ./...
 
 # Run every check that CI runs on the shared packages.
-ci: test lint vuln
+ci: lint test vuln

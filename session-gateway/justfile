@@ -31,4 +31,4 @@ vuln:
     govulncheck ./...
 
 # Run every check that CI runs on the session-gateway.
-ci: build test lint vuln image
+ci: build lint test vuln image
