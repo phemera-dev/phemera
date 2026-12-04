@@ -266,6 +266,101 @@ func (x *CreateRoleResponse) GetAssetRules() []*CreateRoleResponse_AssetRule {
 	return nil
 }
 
+// ListRolesRequest is the input of RoleService.ListRoles.
+type ListRolesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// ProjectName is the name of the project whose roles are listed.
+	//
+	// Rules: Starts with a lowercase letter, goes on with lowercase letters,
+	// digits and dashes, and ends with a letter or digit. At most 63 characters.
+	ProjectName   string `protobuf:"bytes,1,opt,name=project_name,json=projectName,proto3" json:"project_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRolesRequest) Reset() {
+	*x = ListRolesRequest{}
+	mi := &file_phemera_authority_v1_role_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRolesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRolesRequest) ProtoMessage() {}
+
+func (x *ListRolesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_phemera_authority_v1_role_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRolesRequest.ProtoReflect.Descriptor instead.
+func (*ListRolesRequest) Descriptor() ([]byte, []int) {
+	return file_phemera_authority_v1_role_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ListRolesRequest) GetProjectName() string {
+	if x != nil {
+		return x.ProjectName
+	}
+	return ""
+}
+
+// ListRolesResponse is the result of RoleService.ListRoles.
+type ListRolesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Roles are all roles of the project, ordered by their name.
+	Roles         []*ListRolesResponse_Role `protobuf:"bytes,1,rep,name=roles,proto3" json:"roles,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRolesResponse) Reset() {
+	*x = ListRolesResponse{}
+	mi := &file_phemera_authority_v1_role_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRolesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRolesResponse) ProtoMessage() {}
+
+func (x *ListRolesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_phemera_authority_v1_role_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRolesResponse.ProtoReflect.Descriptor instead.
+func (*ListRolesResponse) Descriptor() ([]byte, []int) {
+	return file_phemera_authority_v1_role_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ListRolesResponse) GetRoles() []*ListRolesResponse_Role {
+	if x != nil {
+		return x.Roles
+	}
+	return nil
+}
+
 // LabelSelector selects assets of the role's project by their labels.
 type CreateRoleRequest_LabelSelector struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -286,7 +381,7 @@ type CreateRoleRequest_LabelSelector struct {
 
 func (x *CreateRoleRequest_LabelSelector) Reset() {
 	*x = CreateRoleRequest_LabelSelector{}
-	mi := &file_phemera_authority_v1_role_proto_msgTypes[3]
+	mi := &file_phemera_authority_v1_role_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -298,7 +393,7 @@ func (x *CreateRoleRequest_LabelSelector) String() string {
 func (*CreateRoleRequest_LabelSelector) ProtoMessage() {}
 
 func (x *CreateRoleRequest_LabelSelector) ProtoReflect() protoreflect.Message {
-	mi := &file_phemera_authority_v1_role_proto_msgTypes[3]
+	mi := &file_phemera_authority_v1_role_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -338,7 +433,7 @@ type CreateRoleRequest_AssetRule struct {
 
 func (x *CreateRoleRequest_AssetRule) Reset() {
 	*x = CreateRoleRequest_AssetRule{}
-	mi := &file_phemera_authority_v1_role_proto_msgTypes[4]
+	mi := &file_phemera_authority_v1_role_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -350,7 +445,7 @@ func (x *CreateRoleRequest_AssetRule) String() string {
 func (*CreateRoleRequest_AssetRule) ProtoMessage() {}
 
 func (x *CreateRoleRequest_AssetRule) ProtoReflect() protoreflect.Message {
-	mi := &file_phemera_authority_v1_role_proto_msgTypes[4]
+	mi := &file_phemera_authority_v1_role_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -386,7 +481,7 @@ type CreateRoleResponse_LabelSelector struct {
 
 func (x *CreateRoleResponse_LabelSelector) Reset() {
 	*x = CreateRoleResponse_LabelSelector{}
-	mi := &file_phemera_authority_v1_role_proto_msgTypes[6]
+	mi := &file_phemera_authority_v1_role_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -398,7 +493,7 @@ func (x *CreateRoleResponse_LabelSelector) String() string {
 func (*CreateRoleResponse_LabelSelector) ProtoMessage() {}
 
 func (x *CreateRoleResponse_LabelSelector) ProtoReflect() protoreflect.Message {
-	mi := &file_phemera_authority_v1_role_proto_msgTypes[6]
+	mi := &file_phemera_authority_v1_role_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -434,7 +529,7 @@ type CreateRoleResponse_AssetRule struct {
 
 func (x *CreateRoleResponse_AssetRule) Reset() {
 	*x = CreateRoleResponse_AssetRule{}
-	mi := &file_phemera_authority_v1_role_proto_msgTypes[7]
+	mi := &file_phemera_authority_v1_role_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -446,7 +541,7 @@ func (x *CreateRoleResponse_AssetRule) String() string {
 func (*CreateRoleResponse_AssetRule) ProtoMessage() {}
 
 func (x *CreateRoleResponse_AssetRule) ProtoReflect() protoreflect.Message {
-	mi := &file_phemera_authority_v1_role_proto_msgTypes[7]
+	mi := &file_phemera_authority_v1_role_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -465,6 +560,186 @@ func (*CreateRoleResponse_AssetRule) Descriptor() ([]byte, []int) {
 func (x *CreateRoleResponse_AssetRule) GetLabelSelector() *CreateRoleResponse_LabelSelector {
 	if x != nil {
 		return x.LabelSelector
+	}
+	return nil
+}
+
+// LabelSelector selects assets of the role's project by their labels.
+type ListRolesResponse_LabelSelector struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// MatchLabels are the labels that an asset must have, each with the
+	// same value, for the selector to select it. A selector without them
+	// selects every asset of the project.
+	MatchLabels   map[string]string `protobuf:"bytes,1,rep,name=match_labels,json=matchLabels,proto3" json:"match_labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRolesResponse_LabelSelector) Reset() {
+	*x = ListRolesResponse_LabelSelector{}
+	mi := &file_phemera_authority_v1_role_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRolesResponse_LabelSelector) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRolesResponse_LabelSelector) ProtoMessage() {}
+
+func (x *ListRolesResponse_LabelSelector) ProtoReflect() protoreflect.Message {
+	mi := &file_phemera_authority_v1_role_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRolesResponse_LabelSelector.ProtoReflect.Descriptor instead.
+func (*ListRolesResponse_LabelSelector) Descriptor() ([]byte, []int) {
+	return file_phemera_authority_v1_role_proto_rawDescGZIP(), []int{4, 0}
+}
+
+func (x *ListRolesResponse_LabelSelector) GetMatchLabels() map[string]string {
+	if x != nil {
+		return x.MatchLabels
+	}
+	return nil
+}
+
+// AssetRule lets the holders of the role reach the assets that it
+// selects.
+type ListRolesResponse_AssetRule struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// LabelSelector selects the assets that the rule is about. It is always
+	// set. An empty selector selects every asset of the project.
+	LabelSelector *ListRolesResponse_LabelSelector `protobuf:"bytes,1,opt,name=label_selector,json=labelSelector,proto3" json:"label_selector,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRolesResponse_AssetRule) Reset() {
+	*x = ListRolesResponse_AssetRule{}
+	mi := &file_phemera_authority_v1_role_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRolesResponse_AssetRule) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRolesResponse_AssetRule) ProtoMessage() {}
+
+func (x *ListRolesResponse_AssetRule) ProtoReflect() protoreflect.Message {
+	mi := &file_phemera_authority_v1_role_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRolesResponse_AssetRule.ProtoReflect.Descriptor instead.
+func (*ListRolesResponse_AssetRule) Descriptor() ([]byte, []int) {
+	return file_phemera_authority_v1_role_proto_rawDescGZIP(), []int{4, 1}
+}
+
+func (x *ListRolesResponse_AssetRule) GetLabelSelector() *ListRolesResponse_LabelSelector {
+	if x != nil {
+		return x.LabelSelector
+	}
+	return nil
+}
+
+// Role is one role in the list.
+type ListRolesResponse_Role struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// ID identifies the role. It is a UUID.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// ProjectID identifies the project that the role belongs to. It is a
+	// UUID.
+	ProjectId string `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	// Name is the role's name.
+	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	// Permissions say what the users who have the role may do.
+	Permissions *ProjectPermissions `protobuf:"bytes,4,opt,name=permissions,proto3" json:"permissions,omitempty"`
+	// AssetRules say which assets of the project the users who have the role
+	// may reach.
+	AssetRules    []*ListRolesResponse_AssetRule `protobuf:"bytes,5,rep,name=asset_rules,json=assetRules,proto3" json:"asset_rules,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRolesResponse_Role) Reset() {
+	*x = ListRolesResponse_Role{}
+	mi := &file_phemera_authority_v1_role_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRolesResponse_Role) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRolesResponse_Role) ProtoMessage() {}
+
+func (x *ListRolesResponse_Role) ProtoReflect() protoreflect.Message {
+	mi := &file_phemera_authority_v1_role_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRolesResponse_Role.ProtoReflect.Descriptor instead.
+func (*ListRolesResponse_Role) Descriptor() ([]byte, []int) {
+	return file_phemera_authority_v1_role_proto_rawDescGZIP(), []int{4, 2}
+}
+
+func (x *ListRolesResponse_Role) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ListRolesResponse_Role) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *ListRolesResponse_Role) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ListRolesResponse_Role) GetPermissions() *ProjectPermissions {
+	if x != nil {
+		return x.Permissions
+	}
+	return nil
+}
+
+func (x *ListRolesResponse_Role) GetAssetRules() []*ListRolesResponse_AssetRule {
+	if x != nil {
+		return x.AssetRules
 	}
 	return nil
 }
@@ -510,10 +785,31 @@ const file_phemera_authority_v1_role_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1aj\n" +
 	"\tAssetRule\x12]\n" +
-	"\x0elabel_selector\x18\x01 \x01(\v26.phemera.authority.v1.CreateRoleResponse.LabelSelectorR\rlabelSelector2n\n" +
+	"\x0elabel_selector\x18\x01 \x01(\v26.phemera.authority.v1.CreateRoleResponse.LabelSelectorR\rlabelSelector\"\x99\x02\n" +
+	"\x10ListRolesRequest\x12\x84\x02\n" +
+	"\fproject_name\x18\x01 \x01(\tB\xe0\x01\xbaH\xdc\x01\xba\x01\xd8\x01\n" +
+	"\x11role.project_name\x12\x8f\x01must start with a lowercase letter, go on with lowercase letters, digits and dashes, end with a letter or digit, and have at most 63 characters\x1a1this.matches('^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$')R\vprojectName\"\xeb\x04\n" +
+	"\x11ListRolesResponse\x12B\n" +
+	"\x05roles\x18\x01 \x03(\v2,.phemera.authority.v1.ListRolesResponse.RoleR\x05roles\x1a\xba\x01\n" +
+	"\rLabelSelector\x12i\n" +
+	"\fmatch_labels\x18\x01 \x03(\v2F.phemera.authority.v1.ListRolesResponse.LabelSelector.MatchLabelsEntryR\vmatchLabels\x1a>\n" +
+	"\x10MatchLabelsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1ai\n" +
+	"\tAssetRule\x12\\\n" +
+	"\x0elabel_selector\x18\x01 \x01(\v25.phemera.authority.v1.ListRolesResponse.LabelSelectorR\rlabelSelector\x1a\xe9\x01\n" +
+	"\x04Role\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x02 \x01(\tR\tprojectId\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12J\n" +
+	"\vpermissions\x18\x04 \x01(\v2(.phemera.authority.v1.ProjectPermissionsR\vpermissions\x12R\n" +
+	"\vasset_rules\x18\x05 \x03(\v21.phemera.authority.v1.ListRolesResponse.AssetRuleR\n" +
+	"assetRules2\xcc\x01\n" +
 	"\vRoleService\x12_\n" +
 	"\n" +
-	"CreateRole\x12'.phemera.authority.v1.CreateRoleRequest\x1a(.phemera.authority.v1.CreateRoleResponseBEZCgithub.com/phemera-dev/phemera/gen/phemera/authority/v1;authorityv1b\x06proto3"
+	"CreateRole\x12'.phemera.authority.v1.CreateRoleRequest\x1a(.phemera.authority.v1.CreateRoleResponse\x12\\\n" +
+	"\tListRoles\x12&.phemera.authority.v1.ListRolesRequest\x1a'.phemera.authority.v1.ListRolesResponseBEZCgithub.com/phemera-dev/phemera/gen/phemera/authority/v1;authorityv1b\x06proto3"
 
 var (
 	file_phemera_authority_v1_role_proto_rawDescOnce sync.Once
@@ -527,34 +823,47 @@ func file_phemera_authority_v1_role_proto_rawDescGZIP() []byte {
 	return file_phemera_authority_v1_role_proto_rawDescData
 }
 
-var file_phemera_authority_v1_role_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_phemera_authority_v1_role_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_phemera_authority_v1_role_proto_goTypes = []any{
 	(*ProjectPermissions)(nil),               // 0: phemera.authority.v1.ProjectPermissions
 	(*CreateRoleRequest)(nil),                // 1: phemera.authority.v1.CreateRoleRequest
 	(*CreateRoleResponse)(nil),               // 2: phemera.authority.v1.CreateRoleResponse
-	(*CreateRoleRequest_LabelSelector)(nil),  // 3: phemera.authority.v1.CreateRoleRequest.LabelSelector
-	(*CreateRoleRequest_AssetRule)(nil),      // 4: phemera.authority.v1.CreateRoleRequest.AssetRule
-	nil,                                      // 5: phemera.authority.v1.CreateRoleRequest.LabelSelector.MatchLabelsEntry
-	(*CreateRoleResponse_LabelSelector)(nil), // 6: phemera.authority.v1.CreateRoleResponse.LabelSelector
-	(*CreateRoleResponse_AssetRule)(nil),     // 7: phemera.authority.v1.CreateRoleResponse.AssetRule
-	nil,                                      // 8: phemera.authority.v1.CreateRoleResponse.LabelSelector.MatchLabelsEntry
+	(*ListRolesRequest)(nil),                 // 3: phemera.authority.v1.ListRolesRequest
+	(*ListRolesResponse)(nil),                // 4: phemera.authority.v1.ListRolesResponse
+	(*CreateRoleRequest_LabelSelector)(nil),  // 5: phemera.authority.v1.CreateRoleRequest.LabelSelector
+	(*CreateRoleRequest_AssetRule)(nil),      // 6: phemera.authority.v1.CreateRoleRequest.AssetRule
+	nil,                                      // 7: phemera.authority.v1.CreateRoleRequest.LabelSelector.MatchLabelsEntry
+	(*CreateRoleResponse_LabelSelector)(nil), // 8: phemera.authority.v1.CreateRoleResponse.LabelSelector
+	(*CreateRoleResponse_AssetRule)(nil),     // 9: phemera.authority.v1.CreateRoleResponse.AssetRule
+	nil,                                      // 10: phemera.authority.v1.CreateRoleResponse.LabelSelector.MatchLabelsEntry
+	(*ListRolesResponse_LabelSelector)(nil),  // 11: phemera.authority.v1.ListRolesResponse.LabelSelector
+	(*ListRolesResponse_AssetRule)(nil),      // 12: phemera.authority.v1.ListRolesResponse.AssetRule
+	(*ListRolesResponse_Role)(nil),           // 13: phemera.authority.v1.ListRolesResponse.Role
+	nil,                                      // 14: phemera.authority.v1.ListRolesResponse.LabelSelector.MatchLabelsEntry
 }
 var file_phemera_authority_v1_role_proto_depIdxs = []int32{
-	0, // 0: phemera.authority.v1.CreateRoleRequest.permissions:type_name -> phemera.authority.v1.ProjectPermissions
-	4, // 1: phemera.authority.v1.CreateRoleRequest.asset_rules:type_name -> phemera.authority.v1.CreateRoleRequest.AssetRule
-	0, // 2: phemera.authority.v1.CreateRoleResponse.permissions:type_name -> phemera.authority.v1.ProjectPermissions
-	7, // 3: phemera.authority.v1.CreateRoleResponse.asset_rules:type_name -> phemera.authority.v1.CreateRoleResponse.AssetRule
-	5, // 4: phemera.authority.v1.CreateRoleRequest.LabelSelector.match_labels:type_name -> phemera.authority.v1.CreateRoleRequest.LabelSelector.MatchLabelsEntry
-	3, // 5: phemera.authority.v1.CreateRoleRequest.AssetRule.label_selector:type_name -> phemera.authority.v1.CreateRoleRequest.LabelSelector
-	8, // 6: phemera.authority.v1.CreateRoleResponse.LabelSelector.match_labels:type_name -> phemera.authority.v1.CreateRoleResponse.LabelSelector.MatchLabelsEntry
-	6, // 7: phemera.authority.v1.CreateRoleResponse.AssetRule.label_selector:type_name -> phemera.authority.v1.CreateRoleResponse.LabelSelector
-	1, // 8: phemera.authority.v1.RoleService.CreateRole:input_type -> phemera.authority.v1.CreateRoleRequest
-	2, // 9: phemera.authority.v1.RoleService.CreateRole:output_type -> phemera.authority.v1.CreateRoleResponse
-	9, // [9:10] is the sub-list for method output_type
-	8, // [8:9] is the sub-list for method input_type
-	8, // [8:8] is the sub-list for extension type_name
-	8, // [8:8] is the sub-list for extension extendee
-	0, // [0:8] is the sub-list for field type_name
+	0,  // 0: phemera.authority.v1.CreateRoleRequest.permissions:type_name -> phemera.authority.v1.ProjectPermissions
+	6,  // 1: phemera.authority.v1.CreateRoleRequest.asset_rules:type_name -> phemera.authority.v1.CreateRoleRequest.AssetRule
+	0,  // 2: phemera.authority.v1.CreateRoleResponse.permissions:type_name -> phemera.authority.v1.ProjectPermissions
+	9,  // 3: phemera.authority.v1.CreateRoleResponse.asset_rules:type_name -> phemera.authority.v1.CreateRoleResponse.AssetRule
+	13, // 4: phemera.authority.v1.ListRolesResponse.roles:type_name -> phemera.authority.v1.ListRolesResponse.Role
+	7,  // 5: phemera.authority.v1.CreateRoleRequest.LabelSelector.match_labels:type_name -> phemera.authority.v1.CreateRoleRequest.LabelSelector.MatchLabelsEntry
+	5,  // 6: phemera.authority.v1.CreateRoleRequest.AssetRule.label_selector:type_name -> phemera.authority.v1.CreateRoleRequest.LabelSelector
+	10, // 7: phemera.authority.v1.CreateRoleResponse.LabelSelector.match_labels:type_name -> phemera.authority.v1.CreateRoleResponse.LabelSelector.MatchLabelsEntry
+	8,  // 8: phemera.authority.v1.CreateRoleResponse.AssetRule.label_selector:type_name -> phemera.authority.v1.CreateRoleResponse.LabelSelector
+	14, // 9: phemera.authority.v1.ListRolesResponse.LabelSelector.match_labels:type_name -> phemera.authority.v1.ListRolesResponse.LabelSelector.MatchLabelsEntry
+	11, // 10: phemera.authority.v1.ListRolesResponse.AssetRule.label_selector:type_name -> phemera.authority.v1.ListRolesResponse.LabelSelector
+	0,  // 11: phemera.authority.v1.ListRolesResponse.Role.permissions:type_name -> phemera.authority.v1.ProjectPermissions
+	12, // 12: phemera.authority.v1.ListRolesResponse.Role.asset_rules:type_name -> phemera.authority.v1.ListRolesResponse.AssetRule
+	1,  // 13: phemera.authority.v1.RoleService.CreateRole:input_type -> phemera.authority.v1.CreateRoleRequest
+	3,  // 14: phemera.authority.v1.RoleService.ListRoles:input_type -> phemera.authority.v1.ListRolesRequest
+	2,  // 15: phemera.authority.v1.RoleService.CreateRole:output_type -> phemera.authority.v1.CreateRoleResponse
+	4,  // 16: phemera.authority.v1.RoleService.ListRoles:output_type -> phemera.authority.v1.ListRolesResponse
+	15, // [15:17] is the sub-list for method output_type
+	13, // [13:15] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_phemera_authority_v1_role_proto_init() }
@@ -568,7 +877,7 @@ func file_phemera_authority_v1_role_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_phemera_authority_v1_role_proto_rawDesc), len(file_phemera_authority_v1_role_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

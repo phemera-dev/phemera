@@ -130,3 +130,71 @@ FLAGS
     [ "$status" -eq 1 ]
     [[ $stderr == *'Required flag "project-name" not set'* ]]
 }
+
+@test "role list shows the roles of the project with their permissions and asset rules" {
+    sign_in login "$PHEMERA_TEST_AUTHORITY"
+    phemera project create "$project"
+    phemera role create --project-name "$project" --create-roles --bind --asset-labels env=prod,team=payments --all-assets operator
+    phemera role create --project-name "$project" auditor
+
+    run phemera role list --project-name "$project"
+    [ "$status" -eq 0 ]
+    [[ ${lines[0]} == ID*NAME*PERMISSIONS*"ASSET RULES" ]]
+    [[ ${lines[1]} == ?*" auditor" ]]
+    [[ ${lines[2]} =~ ^[^\ ]+\ +operator\ +create-roles,bind\ +env=prod,team=payments\;\ all-assets$ ]]
+}
+
+@test "role list prints json" {
+    sign_in login "$PHEMERA_TEST_AUTHORITY"
+    phemera project create "$project"
+    project_id=$(phemera -o json project list | jq -r --arg name "$project" '.projects[] | select(.name == $name) | .id')
+    id=$(phemera -o json role create --project-name "$project" --escalate --asset-labels env=prod operator | jq -r .id)
+
+    run phemera -o json role list --project-name "$project"
+    [ "$status" -eq 0 ]
+    [ "$(jq -r '.roles | length' <<<"$output")" = 1 ]
+    [ "$(jq -r '.roles[0].id' <<<"$output")" = "$id" ]
+    [ "$(jq -r '.roles[0].projectId' <<<"$output")" = "$project_id" ]
+    [ "$(jq -r '.roles[0].name' <<<"$output")" = operator ]
+    [ "$(jq -c '.roles[0].permissions' <<<"$output")" = '{"createRoles":false,"escalate":true,"createBindings":false,"bind":false}' ]
+    [ "$(jq -c '.roles[0].assetRules' <<<"$output")" = '[{"labelSelector":{"matchLabels":{"env":"prod"}}}]' ]
+}
+
+@test "role list of a project without roles says how to add one" {
+    sign_in login "$PHEMERA_TEST_AUTHORITY"
+    phemera project create "$project"
+
+    run phemera role list --project-name "$project"
+    [ "$status" -eq 0 ]
+    [[ $output == *"No roles in the project"* ]]
+}
+
+@test "role list shows only the roles of the project" {
+    sign_in login "$PHEMERA_TEST_AUTHORITY"
+    phemera project create "$project"
+    phemera project create "$project-other"
+    phemera role create --project-name "$project-other" operator
+
+    run phemera -o json role list --project-name "$project"
+    [ "$status" -eq 0 ]
+    [ "$(jq -r '.roles | length' <<<"$output")" = 0 ]
+}
+
+@test "role list fails for a project that doesn't exist" {
+    sign_in login "$PHEMERA_TEST_AUTHORITY"
+
+    run --separate-stderr phemera role list --project-name "$project"
+    [ "$status" -eq 1 ]
+    [ -z "$output" ]
+    [[ $stderr == *"project not found"* ]]
+}
+
+@test "role list wants a project and no arguments" {
+    run --separate-stderr phemera role list
+    [ "$status" -eq 1 ]
+    [[ $stderr == *'Required flag "project-name" not set'* ]]
+
+    run --separate-stderr phemera role list --project-name "$project" extra
+    [ "$status" -eq 1 ]
+    [[ $stderr == *"want no arguments"* ]]
+}

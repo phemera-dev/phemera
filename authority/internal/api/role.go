@@ -12,7 +12,7 @@ import (
 	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
 )
 
-// RoleService creates roles.
+// RoleService creates and lists roles.
 type RoleService struct {
 	roles *service.Roles
 }
@@ -43,6 +43,28 @@ func (s *RoleService) CreateRole(
 	}
 
 	return connect.NewResponse(response), nil
+}
+
+// ListRoles returns every role of a project.
+func (s *RoleService) ListRoles(
+	ctx context.Context,
+	req *connect.Request[authorityv1.ListRolesRequest],
+) (*connect.Response[authorityv1.ListRolesResponse], error) {
+	roles, err := s.roles.List(ctx, req.Msg.GetProjectName())
+	if err != nil {
+		return nil, clientError(err)
+	}
+
+	messages := make([]*authorityv1.ListRolesResponse_Role, len(roles))
+
+	for i, role := range roles {
+		messages[i], err = newListedRole(role)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	return connect.NewResponse(&authorityv1.ListRolesResponse{Roles: messages}), nil
 }
 
 func permissions(message *authorityv1.ProjectPermissions) model.ProjectPermissions {
@@ -78,28 +100,70 @@ func assetRules(messages []*authorityv1.CreateRoleRequest_AssetRule) ([]model.As
 }
 
 func newCreateRoleResponse(role *model.Role) (*authorityv1.CreateRoleResponse, error) {
-	rules := make([]*authorityv1.CreateRoleResponse_AssetRule, len(role.AssetRules))
+	matchLabelsOfRules, err := assetRuleMatchLabels(role)
+	if err != nil {
+		return nil, err
+	}
+
+	rules := make([]*authorityv1.CreateRoleResponse_AssetRule, len(matchLabelsOfRules))
+
+	for i, matchLabels := range matchLabelsOfRules {
+		rules[i] = &authorityv1.CreateRoleResponse_AssetRule{
+			LabelSelector: &authorityv1.CreateRoleResponse_LabelSelector{MatchLabels: matchLabels},
+		}
+	}
+
+	return &authorityv1.CreateRoleResponse{
+		Id:          role.ID.String(),
+		ProjectId:   role.ProjectID.String(),
+		Name:        role.Name,
+		Permissions: newProjectPermissions(role.Permissions),
+		AssetRules:  rules,
+	}, nil
+}
+
+func newListedRole(role *model.Role) (*authorityv1.ListRolesResponse_Role, error) {
+	matchLabelsOfRules, err := assetRuleMatchLabels(role)
+	if err != nil {
+		return nil, err
+	}
+
+	rules := make([]*authorityv1.ListRolesResponse_AssetRule, len(matchLabelsOfRules))
+
+	for i, matchLabels := range matchLabelsOfRules {
+		rules[i] = &authorityv1.ListRolesResponse_AssetRule{
+			LabelSelector: &authorityv1.ListRolesResponse_LabelSelector{MatchLabels: matchLabels},
+		}
+	}
+
+	return &authorityv1.ListRolesResponse_Role{
+		Id:          role.ID.String(),
+		ProjectId:   role.ProjectID.String(),
+		Name:        role.Name,
+		Permissions: newProjectPermissions(role.Permissions),
+		AssetRules:  rules,
+	}, nil
+}
+
+func assetRuleMatchLabels(role *model.Role) ([]map[string]string, error) {
+	matchLabelsOfRules := make([]map[string]string, len(role.AssetRules))
 
 	for i, rule := range role.AssetRules {
 		if rule.LabelSelector == nil {
 			return nil, fmt.Errorf("role %s has an asset rule without a label selector", role.ID)
 		}
 
-		rules[i] = &authorityv1.CreateRoleResponse_AssetRule{
-			LabelSelector: &authorityv1.CreateRoleResponse_LabelSelector{MatchLabels: rule.LabelSelector.MatchLabels},
-		}
+		matchLabelsOfRules[i] = rule.LabelSelector.MatchLabels
 	}
 
-	return &authorityv1.CreateRoleResponse{
-		Id:        role.ID.String(),
-		ProjectId: role.ProjectID.String(),
-		Name:      role.Name,
-		Permissions: &authorityv1.ProjectPermissions{
-			CreateRoles:    role.Permissions.CreateRoles,
-			Escalate:       role.Permissions.Escalate,
-			CreateBindings: role.Permissions.CreateBindings,
-			Bind:           role.Permissions.Bind,
-		},
-		AssetRules: rules,
-	}, nil
+	return matchLabelsOfRules, nil
+}
+
+func newProjectPermissions(granted model.ProjectPermissions) *authorityv1.ProjectPermissions {
+	return &authorityv1.ProjectPermissions{
+		CreateRoles:    granted.CreateRoles,
+		Escalate:       granted.Escalate,
+		CreateBindings: granted.CreateBindings,
+		Bind:           granted.Bind,
+	}
 }

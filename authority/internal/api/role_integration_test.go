@@ -42,7 +42,7 @@ var _ = Describe("RoleService", func() {
 		_, err := service.NewProjects(data.Projects(), data).Create(ctx, "payments")
 		Expect(err).NotTo(HaveOccurred())
 
-		roles := service.NewRoles(data.Projects(), data)
+		roles := service.NewRoles(data.Projects(), data.Roles(), data)
 		_, handler := authorityv1connect.NewRoleServiceHandler(NewRoleService(roles),
 			connect.WithInterceptors(validate.NewInterceptor()))
 		server = httptest.NewServer(handler)

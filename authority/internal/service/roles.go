@@ -12,16 +12,23 @@ type ProjectFinder interface {
 	FindByName(ctx context.Context, name string) (*model.Project, error)
 }
 
-// Roles creates roles.
+// RoleLister lists the roles of a project.
+type RoleLister interface {
+	// ListForProjectID orders the roles by name.
+	ListForProjectID(ctx context.Context, projectID model.ProjectID) ([]*model.Role, error)
+}
+
+// Roles creates and lists roles.
 type Roles struct {
 	projects ProjectFinder
+	roles    RoleLister
 	units    model.UnitFactory
 }
 
-// NewRoles returns Roles that find projects in projects and write in units of
-// work from units.
-func NewRoles(projects ProjectFinder, units model.UnitFactory) *Roles {
-	return &Roles{projects: projects, units: units}
+// NewRoles returns Roles that find projects in projects, list roles from
+// roles and write in units of work from units.
+func NewRoles(projects ProjectFinder, roles RoleLister, units model.UnitFactory) *Roles {
+	return &Roles{projects: projects, roles: roles, units: units}
 }
 
 // Create creates a role with the name, the permissions and the asset rules in
@@ -58,4 +65,15 @@ func (r *Roles) Create(
 	}
 
 	return role, nil
+}
+
+// List returns the roles of the project named projectName, ordered by name.
+// It returns model.ErrProjectNotFound if no project has that name.
+func (r *Roles) List(ctx context.Context, projectName string) ([]*model.Role, error) {
+	project, err := r.projects.FindByName(ctx, projectName)
+	if err != nil {
+		return nil, err
+	}
+
+	return r.roles.ListForProjectID(ctx, project.ID)
 }

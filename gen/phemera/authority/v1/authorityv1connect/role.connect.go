@@ -35,6 +35,8 @@ const (
 const (
 	// RoleServiceCreateRoleProcedure is the fully-qualified name of the RoleService's CreateRole RPC.
 	RoleServiceCreateRoleProcedure = "/phemera.authority.v1.RoleService/CreateRole"
+	// RoleServiceListRolesProcedure is the fully-qualified name of the RoleService's ListRoles RPC.
+	RoleServiceListRolesProcedure = "/phemera.authority.v1.RoleService/ListRoles"
 )
 
 // RoleServiceClient is a client for the phemera.authority.v1.RoleService service.
@@ -43,6 +45,9 @@ type RoleServiceClient interface {
 	// doesn't exist fails with not_found. A name that another role of the
 	// project has fails with already_exists.
 	CreateRole(context.Context, *connect.Request[v1.CreateRoleRequest]) (*connect.Response[v1.CreateRoleResponse], error)
+	// ListRoles returns every role of a project. It fails with not_found if the
+	// project doesn't exist.
+	ListRoles(context.Context, *connect.Request[v1.ListRolesRequest]) (*connect.Response[v1.ListRolesResponse], error)
 }
 
 // NewRoleServiceClient constructs a client for the phemera.authority.v1.RoleService service. By
@@ -62,17 +67,29 @@ func NewRoleServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(roleServiceMethods.ByName("CreateRole")),
 			connect.WithClientOptions(opts...),
 		),
+		listRoles: connect.NewClient[v1.ListRolesRequest, v1.ListRolesResponse](
+			httpClient,
+			baseURL+RoleServiceListRolesProcedure,
+			connect.WithSchema(roleServiceMethods.ByName("ListRoles")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // roleServiceClient implements RoleServiceClient.
 type roleServiceClient struct {
 	createRole *connect.Client[v1.CreateRoleRequest, v1.CreateRoleResponse]
+	listRoles  *connect.Client[v1.ListRolesRequest, v1.ListRolesResponse]
 }
 
 // CreateRole calls phemera.authority.v1.RoleService.CreateRole.
 func (c *roleServiceClient) CreateRole(ctx context.Context, req *connect.Request[v1.CreateRoleRequest]) (*connect.Response[v1.CreateRoleResponse], error) {
 	return c.createRole.CallUnary(ctx, req)
+}
+
+// ListRoles calls phemera.authority.v1.RoleService.ListRoles.
+func (c *roleServiceClient) ListRoles(ctx context.Context, req *connect.Request[v1.ListRolesRequest]) (*connect.Response[v1.ListRolesResponse], error) {
+	return c.listRoles.CallUnary(ctx, req)
 }
 
 // RoleServiceHandler is an implementation of the phemera.authority.v1.RoleService service.
@@ -81,6 +98,9 @@ type RoleServiceHandler interface {
 	// doesn't exist fails with not_found. A name that another role of the
 	// project has fails with already_exists.
 	CreateRole(context.Context, *connect.Request[v1.CreateRoleRequest]) (*connect.Response[v1.CreateRoleResponse], error)
+	// ListRoles returns every role of a project. It fails with not_found if the
+	// project doesn't exist.
+	ListRoles(context.Context, *connect.Request[v1.ListRolesRequest]) (*connect.Response[v1.ListRolesResponse], error)
 }
 
 // NewRoleServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -96,10 +116,18 @@ func NewRoleServiceHandler(svc RoleServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(roleServiceMethods.ByName("CreateRole")),
 		connect.WithHandlerOptions(opts...),
 	)
+	roleServiceListRolesHandler := connect.NewUnaryHandler(
+		RoleServiceListRolesProcedure,
+		svc.ListRoles,
+		connect.WithSchema(roleServiceMethods.ByName("ListRoles")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/phemera.authority.v1.RoleService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case RoleServiceCreateRoleProcedure:
 			roleServiceCreateRoleHandler.ServeHTTP(w, r)
+		case RoleServiceListRolesProcedure:
+			roleServiceListRolesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -111,4 +139,8 @@ type UnimplementedRoleServiceHandler struct{}
 
 func (UnimplementedRoleServiceHandler) CreateRole(context.Context, *connect.Request[v1.CreateRoleRequest]) (*connect.Response[v1.CreateRoleResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("phemera.authority.v1.RoleService.CreateRole is not implemented"))
+}
+
+func (UnimplementedRoleServiceHandler) ListRoles(context.Context, *connect.Request[v1.ListRolesRequest]) (*connect.Response[v1.ListRolesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("phemera.authority.v1.RoleService.ListRoles is not implemented"))
 }
