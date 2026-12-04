@@ -6,13 +6,16 @@ import "buf/validate/validate.proto";
 
 option go_package = "github.com/phemera-dev/phemera/gen/phemera/authority/v1;authorityv1";
 
-// RoleService creates roles. A role is a named list of permissions in one
-// project.
+// RoleService creates and lists roles. A role is a named list of permissions
+// in one project.
 service RoleService {
   // CreateRole creates a role in a project and returns it. A project that
   // doesn't exist fails with not_found. A name that another role of the
   // project has fails with already_exists.
   rpc CreateRole(CreateRoleRequest) returns (CreateRoleResponse);
+  // ListRoles returns every role of a project. It fails with not_found if the
+  // project doesn't exist.
+  rpc ListRoles(ListRolesRequest) returns (ListRolesResponse);
 }
 
 // ProjectPermissions says what the holders of a role may do with the roles
@@ -131,4 +134,55 @@ message CreateRoleResponse {
   // AssetRules say which assets of the project the users who have the new
   // role may reach.
   repeated AssetRule asset_rules = 5;
+}
+
+// ListRolesRequest is the input of RoleService.ListRoles.
+message ListRolesRequest {
+  // ProjectName is the name of the project whose roles are listed.
+  //
+  // Rules: Starts with a lowercase letter, goes on with lowercase letters,
+  // digits and dashes, and ends with a letter or digit. At most 63 characters.
+  string project_name = 1 [(buf.validate.field).cel = {
+    id: "role.project_name"
+    message: "must start with a lowercase letter, go on with lowercase letters, digits and dashes, end with a letter or digit, and have at most 63 characters"
+    expression: "this.matches('^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$')"
+  }];
+}
+
+// ListRolesResponse is the result of RoleService.ListRoles.
+message ListRolesResponse {
+  // LabelSelector selects assets of the role's project by their labels.
+  message LabelSelector {
+    // MatchLabels are the labels that an asset must have, each with the
+    // same value, for the selector to select it. A selector without them
+    // selects every asset of the project.
+    map<string, string> match_labels = 1;
+  }
+
+  // AssetRule lets the holders of the role reach the assets that it
+  // selects.
+  message AssetRule {
+    // LabelSelector selects the assets that the rule is about. It is always
+    // set. An empty selector selects every asset of the project.
+    LabelSelector label_selector = 1;
+  }
+
+  // Role is one role in the list.
+  message Role {
+    // ID identifies the role. It is a UUID.
+    string id = 1;
+    // ProjectID identifies the project that the role belongs to. It is a
+    // UUID.
+    string project_id = 2;
+    // Name is the role's name.
+    string name = 3;
+    // Permissions say what the users who have the role may do.
+    ProjectPermissions permissions = 4;
+    // AssetRules say which assets of the project the users who have the role
+    // may reach.
+    repeated AssetRule asset_rules = 5;
+  }
+
+  // Roles are all roles of the project, ordered by their name.
+  repeated Role roles = 1;
 }

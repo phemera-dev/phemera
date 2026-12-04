@@ -48,8 +48,40 @@ func (r *RoleReader) FindByProjectIDAndName(ctx context.Context, projectID model
 		return nil, fmt.Errorf("reading the role: %w", err)
 	}
 
-	role := &model.Role{
-		ID:        model.RoleID(row.ID.Bytes),
+	return roleFromRow(row)
+}
+
+// ListForProjectID orders the roles by name, without regard to letter case.
+// It fails if the stored asset rules of one of the roles are incomplete or
+// hold a key that it doesn't know.
+func (r *RoleReader) ListForProjectID(ctx context.Context, projectID model.ProjectID) ([]*model.Role, error) {
+	rows, err := r.queries.ListRolesOfProject(ctx, databaseID(projectID))
+	if err != nil {
+		return nil, fmt.Errorf("reading the roles: %w", err)
+	}
+
+	roles := make([]*model.Role, len(rows))
+
+	for i, row := range rows {
+		roles[i], err = roleFromRow(row)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	return roles, nil
+}
+
+func roleFromRow(row sqlc.Role) (*model.Role, error) {
+	id := model.RoleID(row.ID.Bytes)
+
+	assetRules, err := decodeAssetRules(row.AssetRules)
+	if err != nil {
+		return nil, fmt.Errorf("reading the asset rules of role %s: %w", id, err)
+	}
+
+	return &model.Role{
+		ID:        id,
 		ProjectID: model.ProjectID(row.ProjectID.Bytes),
 		Name:      row.Name,
 		Permissions: model.ProjectPermissions{
@@ -58,14 +90,8 @@ func (r *RoleReader) FindByProjectIDAndName(ctx context.Context, projectID model
 			CreateBindings: row.CreateBindings,
 			Bind:           row.Bind,
 		},
-	}
-
-	role.AssetRules, err = decodeAssetRules(row.AssetRules)
-	if err != nil {
-		return nil, fmt.Errorf("reading the asset rules of role %s: %w", role.ID, err)
-	}
-
-	return role, nil
+		AssetRules: assetRules,
+	}, nil
 }
 
 func decodeAssetRules(encoded []byte) ([]model.AssetRule, error) {

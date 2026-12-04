@@ -44,12 +44,13 @@ bindings.
 
 ## phemera.authority.v1.RoleService { #phemera.authority.v1.RoleService }
 
-RoleService creates roles. A role is a named list of permissions in one
-project.
+RoleService creates and lists roles. A role is a named list of permissions
+in one project.
 
 | Method | Request | Response | Description |
 | ------ | ------- | -------- | ----------- |
 | `CreateRole` | [phemera.authority.v1.CreateRoleRequest](#phemera.authority.v1.CreateRoleRequest) | [phemera.authority.v1.CreateRoleResponse](#phemera.authority.v1.CreateRoleResponse) | CreateRole creates a role in a project and returns it. A project that doesn't exist fails with not_found. A name that another role of the project has fails with already_exists. |
+| `ListRoles` | [phemera.authority.v1.ListRolesRequest](#phemera.authority.v1.ListRolesRequest) | [phemera.authority.v1.ListRolesResponse](#phemera.authority.v1.ListRolesResponse) | ListRoles returns every role of a project. It fails with not_found if the project doesn't exist. |
 
 ## phemera.authority.v1.TicketService { #phemera.authority.v1.TicketService }
 
@@ -390,6 +391,60 @@ LabelSelector selects assets of the role's project by their labels.
 | ----- | ---- | ----------- | ----- |
 | `key` | `string` |  |  |
 | `value` | `string` |  |  |
+
+### phemera.authority.v1.ListRolesRequest { #phemera.authority.v1.ListRolesRequest }
+
+ListRolesRequest is the input of RoleService.ListRoles.
+
+| Field | Type | Description | Rules |
+| ----- | ---- | ----------- | ----- |
+| `project_name` | `string` | ProjectName is the name of the project whose roles are listed. | Starts with a lowercase letter, goes on with lowercase letters, digits and dashes, and ends with a letter or digit. At most 63 characters. |
+
+### phemera.authority.v1.ListRolesResponse { #phemera.authority.v1.ListRolesResponse }
+
+ListRolesResponse is the result of RoleService.ListRoles.
+
+| Field | Type | Description | Rules |
+| ----- | ---- | ----------- | ----- |
+| `roles` | `repeated phemera.authority.v1.ListRolesResponse.Role` | Roles are all roles of the project, ordered by their name. |  |
+
+### phemera.authority.v1.ListRolesResponse.AssetRule { #phemera.authority.v1.ListRolesResponse.AssetRule }
+
+AssetRule lets the holders of the role reach the assets that it
+selects.
+
+| Field | Type | Description | Rules |
+| ----- | ---- | ----------- | ----- |
+| `label_selector` | `phemera.authority.v1.ListRolesResponse.LabelSelector` | LabelSelector selects the assets that the rule is about. It is always set. An empty selector selects every asset of the project. |  |
+
+### phemera.authority.v1.ListRolesResponse.LabelSelector { #phemera.authority.v1.ListRolesResponse.LabelSelector }
+
+LabelSelector selects assets of the role's project by their labels.
+
+| Field | Type | Description | Rules |
+| ----- | ---- | ----------- | ----- |
+| `match_labels` | `repeated phemera.authority.v1.ListRolesResponse.LabelSelector.MatchLabelsEntry` | MatchLabels are the labels that an asset must have, each with the same value, for the selector to select it. A selector without them selects every asset of the project. |  |
+
+### phemera.authority.v1.ListRolesResponse.LabelSelector.MatchLabelsEntry { #phemera.authority.v1.ListRolesResponse.LabelSelector.MatchLabelsEntry }
+
+
+
+| Field | Type | Description | Rules |
+| ----- | ---- | ----------- | ----- |
+| `key` | `string` |  |  |
+| `value` | `string` |  |  |
+
+### phemera.authority.v1.ListRolesResponse.Role { #phemera.authority.v1.ListRolesResponse.Role }
+
+Role is one role in the list.
+
+| Field | Type | Description | Rules |
+| ----- | ---- | ----------- | ----- |
+| `id` | `string` | ID identifies the role. It is a UUID. |  |
+| `project_id` | `string` | ProjectID identifies the project that the role belongs to. It is a UUID. |  |
+| `name` | `string` | Name is the role's name. |  |
+| `permissions` | `phemera.authority.v1.ProjectPermissions` | Permissions say what the users who have the role may do. |  |
+| `asset_rules` | `repeated phemera.authority.v1.ListRolesResponse.AssetRule` | AssetRules say which assets of the project the users who have the role may reach. |  |
 
 ### phemera.authority.v1.ProjectPermissions { #phemera.authority.v1.ProjectPermissions }
 
