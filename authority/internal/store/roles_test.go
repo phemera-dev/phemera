@@ -252,6 +252,65 @@ var _ = Describe("RoleReader", func() {
 			Expect(err).To(MatchError(model.ErrRoleNotFound))
 		})
 	})
+
+	Describe("ListForProjectID", func() {
+		It("returns the roles of the project with their permissions and asset rules", func(ctx SpecContext) {
+			role := &model.Role{
+				ID:          model.RoleID{2},
+				ProjectID:   model.ProjectID{1},
+				Name:        "operator",
+				Permissions: model.ProjectPermissions{CreateRoles: true, Escalate: true, CreateBindings: true, Bind: true},
+				AssetRules: []model.AssetRule{
+					{LabelSelector: &model.LabelSelector{MatchLabels: map[string]string{"env": "prod"}}},
+					{LabelSelector: &model.LabelSelector{MatchLabels: map[string]string{}}},
+				},
+			}
+
+			unit := data.NewUnit()
+			unit.Roles().Add(role)
+			Expect(unit.Commit(ctx)).To(Succeed())
+
+			Expect(data.Roles().ListForProjectID(ctx, model.ProjectID{1})).To(Equal([]*model.Role{role}))
+		})
+
+		It("leaves out the roles of other projects", func(ctx SpecContext) {
+			addProject(ctx, data, model.ProjectID{2}, "search")
+			addRole(ctx, data, model.RoleID{3}, model.ProjectID{2}, "operator")
+
+			Expect(data.Roles().ListForProjectID(ctx, model.ProjectID{1})).To(BeEmpty())
+		})
+
+		It("orders by the name, ignoring letter case", func(ctx SpecContext) {
+			addRole(ctx, data, model.RoleID{2}, model.ProjectID{1}, "viewer")
+			addRole(ctx, data, model.RoleID{3}, model.ProjectID{1}, "Operator")
+			addRole(ctx, data, model.RoleID{4}, model.ProjectID{1}, "auditor")
+
+			roles, err := data.Roles().ListForProjectID(ctx, model.ProjectID{1})
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(roles).To(HaveExactElements(
+				HaveField("Name", "auditor"),
+				HaveField("Name", "Operator"),
+				HaveField("Name", "viewer"),
+			))
+		})
+
+		It("fails if a role's stored asset rules hold a key that this version doesn't know", func(ctx SpecContext) {
+			addRole(ctx, data, model.RoleID{2}, model.ProjectID{1}, "auditor")
+
+			_, err := pool.Exec(ctx,
+				`INSERT INTO roles (id, project_id, name, create_roles, escalate, create_bindings, bind, asset_rules)
+				 VALUES ($1, $2, 'operator', false, false, false, false, $3)`,
+				databaseID(model.RoleID{3}), databaseID(model.ProjectID{1}),
+				`[{"label_selector": {"match_labels": {}, "match_expressions": []}}]`,
+			)
+			Expect(err).NotTo(HaveOccurred())
+
+			_, err = data.Roles().ListForProjectID(ctx, model.ProjectID{1})
+
+			Expect(err).To(MatchError(ContainSubstring(`unknown field "match_expressions"`)))
+		})
+	})
 })
 
 func addRole(ctx SpecContext, data *Store, id model.RoleID, projectID model.ProjectID, name string) {

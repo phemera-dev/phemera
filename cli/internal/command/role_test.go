@@ -105,6 +105,128 @@ func TestNewRoleResultGivesARoleWithoutAssetRulesAnEmptyList(t *testing.T) {
 	assert.Equal(t, []assetRuleResult{}, result.AssetRules)
 }
 
+func TestNewRolesResultHoldsEachRoleWithItsPermissionsAndAssetRules(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	roles := []*authorityv1.ListRolesResponse_Role{
+		{Id: "1", ProjectId: "9", Name: "auditor"},
+		{
+			Id:          "2",
+			ProjectId:   "9",
+			Name:        "operator",
+			Permissions: &authorityv1.ProjectPermissions{CreateRoles: true, Escalate: true, CreateBindings: true, Bind: true},
+			AssetRules: []*authorityv1.ListRolesResponse_AssetRule{
+				{LabelSelector: &authorityv1.ListRolesResponse_LabelSelector{MatchLabels: map[string]string{"env": "prod"}}},
+				{LabelSelector: &authorityv1.ListRolesResponse_LabelSelector{}},
+				{},
+			},
+		},
+	}
+
+	// act
+	result := newRolesResult(roles)
+
+	// assert
+	assert.Equal(t, rolesResult{Roles: []roleResult{
+		{ID: "1", ProjectID: "9", Name: "auditor", AssetRules: []assetRuleResult{}},
+		{
+			ID:          "2",
+			ProjectID:   "9",
+			Name:        "operator",
+			Permissions: permissionsResult{CreateRoles: true, Escalate: true, CreateBindings: true, Bind: true},
+			AssetRules: []assetRuleResult{
+				{LabelSelector: &labelSelectorResult{MatchLabels: map[string]string{"env": "prod"}}},
+				{LabelSelector: &labelSelectorResult{MatchLabels: map[string]string{}}},
+				{LabelSelector: nil},
+			},
+		},
+	}}, result)
+}
+
+func TestRolesResultTextShowsTheIDTheNameThePermissionsAndTheAssetRulesOfEachRole(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	result := rolesResult{Roles: []roleResult{
+		{ID: "1", Name: "auditor"},
+		{
+			ID:          "2",
+			Name:        "operator",
+			Permissions: permissionsResult{CreateRoles: true, Escalate: true, CreateBindings: true, Bind: true},
+			AssetRules: []assetRuleResult{
+				{LabelSelector: &labelSelectorResult{MatchLabels: map[string]string{"team": "payments", "env": "prod"}}},
+				{LabelSelector: &labelSelectorResult{MatchLabels: map[string]string{"canary": ""}}},
+			},
+		},
+		{ID: "3", Name: "viewer", Permissions: permissionsResult{Bind: true}},
+	}}
+
+	// act
+	text := result.String()
+
+	// assert
+	assert.Equal(t, "ID  NAME      PERMISSIONS                                 ASSET RULES\n"+
+		"1   auditor\n"+
+		"2   operator  create-roles,escalate,create-bindings,bind  env=prod,team=payments; canary=\n"+
+		"3   viewer    bind", text)
+}
+
+func TestRolesResultTextShowsAnAssetRuleWithAnEmptyLabelSelectorAsAllAssets(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	result := rolesResult{Roles: []roleResult{{
+		ID:         "1",
+		Name:       "operator",
+		AssetRules: []assetRuleResult{{LabelSelector: &labelSelectorResult{MatchLabels: map[string]string{}}}},
+	}}}
+
+	// act
+	text := result.String()
+
+	// assert
+	assert.Contains(t, text, "all-assets")
+}
+
+func TestRolesResultTextShowsAnAssetRuleWithoutALabelSelectorAsMissingSelector(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	result := rolesResult{Roles: []roleResult{{ID: "1", Name: "operator", AssetRules: []assetRuleResult{{}}}}}
+
+	// act
+	text := result.String()
+
+	// assert
+	assert.Equal(t, "ID  NAME      PERMISSIONS  ASSET RULES\n"+
+		"1   operator               missing-selector", text)
+}
+
+func TestRolesResultTextNamesTheCreateCommandWhenThereAreNoRoles(t *testing.T) {
+	t.Parallel()
+
+	// act
+	text := newRolesResult(nil).String()
+
+	// assert
+	assert.Contains(t, text, "phemera role create")
+}
+
+func TestRolesResultTextQuotesWhatATerminalWouldInterpret(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	result := rolesResult{Roles: []roleResult{{ID: "1", Name: "a\x1b[2Jb"}}}
+
+	// act
+	text := result.String()
+
+	// assert
+	assert.NotContains(t, text, "\x1b")
+	assert.Contains(t, text, `"a\x1b[2Jb"`)
+}
+
 func TestNewAssetRulesMakesOneRuleOfEachListOfLabels(t *testing.T) {
 	t.Parallel()
 

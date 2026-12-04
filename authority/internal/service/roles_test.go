@@ -21,7 +21,7 @@ var _ = Describe("Roles", func() {
 	BeforeEach(func(ctx SpecContext) {
 		_, data = storetest.New(ctx)
 		projects = NewProjects(data.Projects(), data)
-		roles = NewRoles(data.Projects(), data)
+		roles = NewRoles(data.Projects(), data.Roles(), data)
 	})
 
 	Describe("Create", func() {
@@ -99,6 +99,29 @@ var _ = Describe("Roles", func() {
 
 		It("returns ErrProjectNotFound for a project that doesn't exist", func(ctx SpecContext) {
 			_, err := roles.Create(ctx, "payments", "operator", model.ProjectPermissions{}, nil)
+
+			Expect(err).To(MatchError(model.ErrProjectNotFound))
+		})
+	})
+
+	Describe("List", func() {
+		It("returns the roles of the project, ordered by name", func(ctx SpecContext) {
+			_, err := projects.Create(ctx, "payments")
+			Expect(err).NotTo(HaveOccurred())
+
+			everyAsset := []model.AssetRule{{LabelSelector: &model.LabelSelector{MatchLabels: map[string]string{}}}}
+			prodAssets := []model.AssetRule{{LabelSelector: &model.LabelSelector{MatchLabels: map[string]string{"env": "prod"}}}}
+
+			operator, err := roles.Create(ctx, "payments", "operator", model.ProjectPermissions{CreateRoles: true}, prodAssets)
+			Expect(err).NotTo(HaveOccurred())
+			auditor, err := roles.Create(ctx, "payments", "auditor", model.ProjectPermissions{Bind: true}, everyAsset)
+			Expect(err).NotTo(HaveOccurred())
+
+			Expect(roles.List(ctx, "payments")).To(Equal([]*model.Role{auditor, operator}))
+		})
+
+		It("returns ErrProjectNotFound for a project that doesn't exist", func(ctx SpecContext) {
+			_, err := roles.List(ctx, "payments")
 
 			Expect(err).To(MatchError(model.ErrProjectNotFound))
 		})

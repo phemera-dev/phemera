@@ -22,7 +22,7 @@ var _ = Describe("Bindings", func() {
 		_, data := storetest.New(ctx)
 		units = data
 		projects = NewProjects(data.Projects(), data)
-		roles = NewRoles(data.Projects(), data)
+		roles = NewRoles(data.Projects(), data.Roles(), data)
 		bindings = NewBindings(data.Projects(), data.Roles(), data.Users(), data.Bindings(), data)
 	})
 

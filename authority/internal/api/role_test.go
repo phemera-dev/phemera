@@ -369,6 +369,86 @@ func TestNewCreateRoleResponseFailsForAnAssetRuleWithoutALabelSelector(t *testin
 	assert.ErrorContains(t, err, "has an asset rule without a label selector")
 }
 
+func TestListRolesRequestRefusesAProjectNameOfAnotherForm(t *testing.T) {
+	t.Parallel()
+
+	// act
+	err := validationError(t, &authorityv1.ListRolesRequest{ProjectName: "Payments"})
+
+	// assert
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	assert.ErrorContains(t, err, "project_name: must start with a lowercase letter")
+}
+
+func TestNewListedRoleHoldsTheRoleWithItsProjectIDNameAndPermissions(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	role := &model.Role{
+		ID:          model.RoleID{1},
+		ProjectID:   model.ProjectID{2},
+		Name:        "operator",
+		Permissions: model.ProjectPermissions{CreateRoles: true, Bind: true},
+	}
+
+	// act
+	message, err := newListedRole(role)
+
+	// assert
+	require.NoError(t, err)
+	assert.Equal(t, role.ID.String(), message.GetId())
+	assert.Equal(t, role.ProjectID.String(), message.GetProjectId())
+	assert.Equal(t, "operator", message.GetName())
+	assert.Equal(t, role.Permissions, permissions(message.GetPermissions()))
+}
+
+func TestNewListedRoleHoldsTheLabelsToMatchOfEachAssetRule(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	role := &model.Role{AssetRules: []model.AssetRule{
+		{LabelSelector: &model.LabelSelector{MatchLabels: map[string]string{"env": "prod"}}},
+		{LabelSelector: &model.LabelSelector{MatchLabels: map[string]string{"team": "payments", "canary": ""}}},
+	}}
+
+	// act
+	message, err := newListedRole(role)
+
+	// assert
+	require.NoError(t, err)
+	require.Len(t, message.GetAssetRules(), 2)
+	assert.Equal(t, map[string]string{"env": "prod"}, message.GetAssetRules()[0].GetLabelSelector().GetMatchLabels())
+	assert.Equal(t, map[string]string{"team": "payments", "canary": ""}, message.GetAssetRules()[1].GetLabelSelector().GetMatchLabels())
+}
+
+func TestNewListedRoleGivesAnAssetRuleWithAnEmptyLabelSelectorItsSelector(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	role := &model.Role{AssetRules: []model.AssetRule{{LabelSelector: &model.LabelSelector{}}}}
+
+	// act
+	message, err := newListedRole(role)
+
+	// assert
+	require.NoError(t, err)
+	require.Len(t, message.GetAssetRules(), 1)
+	assert.NotNil(t, message.GetAssetRules()[0].GetLabelSelector())
+}
+
+func TestNewListedRoleFailsForAnAssetRuleWithoutALabelSelector(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	role := &model.Role{AssetRules: []model.AssetRule{{}}}
+
+	// act
+	_, err := newListedRole(role)
+
+	// assert
+	assert.ErrorContains(t, err, "has an asset rule without a label selector")
+}
+
 // refusedNames holds one name for each way of breaking the rule that project,
 // role and asset names share.
 func refusedNames() map[string]string {

@@ -93,9 +93,13 @@ func (result assetResult) address() string {
 }
 
 func (result assetResult) labelsText() string {
-	pairs := make([]string, 0, len(result.Labels))
-	for _, key := range slices.Sorted(maps.Keys(result.Labels)) {
-		pairs = append(pairs, key+"="+result.Labels[key])
+	return labelsText(result.Labels)
+}
+
+func labelsText(labels map[string]string) string {
+	pairs := make([]string, 0, len(labels))
+	for _, key := range slices.Sorted(maps.Keys(labels)) {
+		pairs = append(pairs, key+"="+labels[key])
 	}
 
 	return strings.Join(pairs, ",")

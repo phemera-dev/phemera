@@ -19,6 +19,7 @@ Global flags work before or after the command.
 | `phemera project create <name>` | Creates a project and prints its ID and name |
 | `phemera project list` | Prints the ID and the name of every project |
 | `phemera role create --project-name <project> <name>` | Creates a role in the project and prints its ID and name |
+| `phemera role list --project-name <project>` | Prints the ID, the name, the permissions and the asset rules of every role of the project. In the `text` format, a permission has the name of its `role create` flag, and an asset rule is its labels, or `all-assets` if it selects every asset. Several asset rules are separated by `; `. |
 | `phemera asset create ssh --project-name <project> --address <address> --host-key <key> --user-name <user> (--password \| --private-key-file <file>) <name>` | Adds an SSH host to the project as an asset and prints the asset's ID and name |
 | `phemera asset list --project-name <project>` | Prints the ID, the name, the address and the labels of every asset of the project |
 | `phemera connect <asset-id>` | Requests a ticket for the asset and opens a shell through the ssh-proxy on `127.0.0.1:2022`. Issuance currently assumes the user has a binding whose role permits access. The ssh-proxy is a prototype that connects every session to the test SSH host of the development environment, whatever the asset is. |
@@ -33,7 +34,7 @@ Global flags work before or after the command.
 | `--connection <name>`, `-c <name>` | All | The name of a saved connection. With `phemera login <url>`, the name to save the connection under. |
 | `--output <format>`, `-o <format>` | All | `text`, `json` or `yaml`. The default is `text`. The `text` format escapes some characters for terminal display. To recover the original text you can use the `json` format and decode the text from there. |
 | `--print-token` | `login <url>` | Writes the session token to stdout and saves no connection. Can't be combined with `--connection`. |
-| `--project-name <project>` | `role create`, `asset create ssh`, `asset list`, `binding create`, `binding list`, `binding delete` | The name of the project that gets the role, the asset or the binding, whose assets or bindings are listed, or that the deleted binding belongs to. Required. |
+| `--project-name <project>` | `role create`, `role list`, `asset create ssh`, `asset list`, `binding create`, `binding list`, `binding delete` | The name of the project that gets the role, the asset or the binding, whose roles, assets or bindings are listed, or that the deleted binding belongs to. Required. |
 | `--create-roles` | `role create` | The holders of the role may create roles in the project. |
 | `--escalate` | `role create` | The holders of the role may create roles with permissions that they don't have themselves. |
 | `--create-bindings` | `role create` | The holders of the role may create bindings in the project. |
@@ -82,7 +83,7 @@ If several saved connections have this URL and no name is given, the command fai
 
 | Format | Result |
 |---|---|
-| `text` | The result's fields, separated by tabs, like the ID and the name that `project create` prints. `connections list`, `project list`, `asset list` and `binding list` print a table. |
+| `text` | The result's fields, separated by tabs, like the ID and the name that `project create` prints. `connections list`, `project list`, `role list`, `asset list` and `binding list` print a table. |
 | `json` | An object with the result's fields, like `{"id": "…", "name": "payments"}` |
 | `yaml` | A mapping with the result's fields, like `name: payments` |
 

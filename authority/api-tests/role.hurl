@@ -6,6 +6,14 @@ HTTP 401
 jsonpath "$.code" == "unauthenticated"
 jsonpath "$.message" == "not signed in"
 
+POST {{authority}}/phemera.authority.v1.RoleService/ListRoles
+Content-Type: application/json
+{"projectName": "api-tests-roles"}
+HTTP 401
+[Asserts]
+jsonpath "$.code" == "unauthenticated"
+jsonpath "$.message" == "not signed in"
+
 POST {{authority}}/phemera.authority.v1.LoginService/Login
 Content-Type: application/json
 {"userName": "{{user}}", "password": "{{password}}"}
@@ -22,6 +30,15 @@ HTTP 404
 jsonpath "$.code" == "not_found"
 jsonpath "$.message" == "project not found"
 
+POST {{authority}}/phemera.authority.v1.RoleService/ListRoles
+Content-Type: application/json
+Authorization: Bearer {{token}}
+{"projectName": "api-tests-roles"}
+HTTP 404
+[Asserts]
+jsonpath "$.code" == "not_found"
+jsonpath "$.message" == "project not found"
+
 POST {{authority}}/phemera.authority.v1.ProjectService/CreateProject
 Content-Type: application/json
 Authorization: Bearer {{token}}
@@ -29,6 +46,14 @@ Authorization: Bearer {{token}}
 HTTP 200
 [Captures]
 project_id: jsonpath "$.id"
+
+POST {{authority}}/phemera.authority.v1.RoleService/ListRoles
+Content-Type: application/json
+Authorization: Bearer {{token}}
+{"projectName": "api-tests-roles"}
+HTTP 200
+[Asserts]
+jsonpath "$.roles" not exists
 
 POST {{authority}}/phemera.authority.v1.RoleService/CreateRole
 Content-Type: application/json
@@ -53,6 +78,8 @@ Content-Type: application/json
 Authorization: Bearer {{token}}
 {"projectName": "api-tests-roles", "name": "operator", "permissions": {"createRoles": true, "bind": true}}
 HTTP 200
+[Captures]
+operator_id: jsonpath "$.id"
 [Asserts]
 jsonpath "$.id" matches "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 jsonpath "$.projectId" == "{{project_id}}"
@@ -128,3 +155,29 @@ HTTP 400
 [Asserts]
 jsonpath "$.code" == "invalid_argument"
 jsonpath "$.message" contains "asset_rules[0].label_selector.match_labels"
+
+POST {{authority}}/phemera.authority.v1.RoleService/ListRoles
+Content-Type: application/json
+Authorization: Bearer {{token}}
+{"projectName": "api-tests-roles"}
+HTTP 200
+[Asserts]
+jsonpath "$.roles" count == 4
+jsonpath "$.roles[0].name" == "every-asset"
+jsonpath "$.roles[0].assetRules" count == 1
+jsonpath "$.roles[0].assetRules[0].labelSelector" exists
+jsonpath "$.roles[0].assetRules[0].labelSelector.matchLabels" not exists
+jsonpath "$.roles[1].name" == "no-selector"
+jsonpath "$.roles[1].assetRules" not exists
+jsonpath "$.roles[2].id" == "{{operator_id}}"
+jsonpath "$.roles[2].projectId" == "{{project_id}}"
+jsonpath "$.roles[2].name" == "operator"
+jsonpath "$.roles[2].permissions.createRoles" == true
+jsonpath "$.roles[2].permissions.bind" == true
+jsonpath "$.roles[2].permissions.escalate" not exists
+jsonpath "$.roles[2].permissions.createBindings" not exists
+jsonpath "$.roles[3].name" == "prod-operator"
+jsonpath "$.roles[3].assetRules" count == 2
+jsonpath "$.roles[3].assetRules[0].labelSelector.matchLabels.env" == "prod"
+jsonpath "$.roles[3].assetRules[0].labelSelector.matchLabels.team" == "payments"
+jsonpath "$.roles[3].assetRules[1].labelSelector.matchLabels.canary" == ""

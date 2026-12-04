@@ -39,16 +39,11 @@ type roleResult struct {
 
 func newRoleResult(response *authorityv1.CreateRoleResponse) roleResult {
 	result := roleResult{
-		ID:        response.GetId(),
-		ProjectID: response.GetProjectId(),
-		Name:      response.GetName(),
-		Permissions: permissionsResult{
-			CreateRoles:    response.GetPermissions().GetCreateRoles(),
-			Escalate:       response.GetPermissions().GetEscalate(),
-			CreateBindings: response.GetPermissions().GetCreateBindings(),
-			Bind:           response.GetPermissions().GetBind(),
-		},
-		AssetRules: make([]assetRuleResult, 0, len(response.GetAssetRules())),
+		ID:          response.GetId(),
+		ProjectID:   response.GetProjectId(),
+		Name:        response.GetName(),
+		Permissions: newPermissionsResult(response.GetPermissions()),
+		AssetRules:  make([]assetRuleResult, 0, len(response.GetAssetRules())),
 	}
 
 	for _, rule := range response.GetAssetRules() {
@@ -58,26 +53,138 @@ func newRoleResult(response *authorityv1.CreateRoleResponse) roleResult {
 	return result
 }
 
+func newPermissionsResult(permissions *authorityv1.ProjectPermissions) permissionsResult {
+	return permissionsResult{
+		CreateRoles:    permissions.GetCreateRoles(),
+		Escalate:       permissions.GetEscalate(),
+		CreateBindings: permissions.GetCreateBindings(),
+		Bind:           permissions.GetBind(),
+	}
+}
+
 func newAssetRuleResult(rule *authorityv1.CreateRoleResponse_AssetRule) assetRuleResult {
 	labelSelector := rule.GetLabelSelector()
 	if labelSelector == nil {
 		return assetRuleResult{}
 	}
 
-	matchLabels := map[string]string{}
-	maps.Copy(matchLabels, labelSelector.GetMatchLabels())
+	return assetRuleResult{LabelSelector: newLabelSelectorResult(labelSelector.GetMatchLabels())}
+}
 
-	return assetRuleResult{LabelSelector: &labelSelectorResult{MatchLabels: matchLabels}}
+func newListedAssetRuleResult(rule *authorityv1.ListRolesResponse_AssetRule) assetRuleResult {
+	labelSelector := rule.GetLabelSelector()
+	if labelSelector == nil {
+		return assetRuleResult{}
+	}
+
+	return assetRuleResult{LabelSelector: newLabelSelectorResult(labelSelector.GetMatchLabels())}
+}
+
+func newLabelSelectorResult(labels map[string]string) *labelSelectorResult {
+	matchLabels := map[string]string{}
+	maps.Copy(matchLabels, labels)
+
+	return &labelSelectorResult{MatchLabels: matchLabels}
 }
 
 func (result roleResult) String() string {
 	return quoteIfUnprintable(result.ID) + "\t" + quoteIfUnprintable(result.Name)
 }
 
+func (result roleResult) tableRow() []string {
+	return []string{
+		quoteIfUnprintable(result.ID),
+		quoteIfUnprintable(result.Name),
+		result.Permissions.text(),
+		quoteIfUnprintable(result.assetRulesText()),
+	}
+}
+
+func (result permissionsResult) text() string {
+	granted := make([]string, 0, 4)
+
+	if result.CreateRoles {
+		granted = append(granted, "create-roles")
+	}
+
+	if result.Escalate {
+		granted = append(granted, "escalate")
+	}
+
+	if result.CreateBindings {
+		granted = append(granted, "create-bindings")
+	}
+
+	if result.Bind {
+		granted = append(granted, "bind")
+	}
+
+	return strings.Join(granted, ",")
+}
+
+func (result roleResult) assetRulesText() string {
+	rules := make([]string, 0, len(result.AssetRules))
+	for _, rule := range result.AssetRules {
+		rules = append(rules, rule.text())
+	}
+
+	return strings.Join(rules, "; ")
+}
+
+func (result assetRuleResult) text() string {
+	switch {
+	case result.LabelSelector == nil:
+		return "missing-selector"
+	case len(result.LabelSelector.MatchLabels) == 0:
+		return "all-assets"
+	default:
+		return labelsText(result.LabelSelector.MatchLabels)
+	}
+}
+
+type rolesResult struct {
+	Roles []roleResult `json:"roles" yaml:"roles"`
+}
+
+func newRolesResult(roles []*authorityv1.ListRolesResponse_Role) rolesResult {
+	result := rolesResult{Roles: make([]roleResult, 0, len(roles))}
+
+	for _, role := range roles {
+		listed := roleResult{
+			ID:          role.GetId(),
+			ProjectID:   role.GetProjectId(),
+			Name:        role.GetName(),
+			Permissions: newPermissionsResult(role.GetPermissions()),
+			AssetRules:  make([]assetRuleResult, 0, len(role.GetAssetRules())),
+		}
+
+		for _, rule := range role.GetAssetRules() {
+			listed.AssetRules = append(listed.AssetRules, newListedAssetRuleResult(rule))
+		}
+
+		result.Roles = append(result.Roles, listed)
+	}
+
+	return result
+}
+
+func (result rolesResult) String() string {
+	if len(result.Roles) == 0 {
+		return "No roles in the project. Run `phemera role create` to add one."
+	}
+
+	rows := make([][]string, 0, len(result.Roles))
+	for _, role := range result.Roles {
+		rows = append(rows, role.tableRow())
+	}
+
+	return tableText([]string{"ID", "NAME", "PERMISSIONS", "ASSET RULES"}, rows)
+}
+
 func roleCommand(store connections.Store) *cli.Command {
 	return &cli.Command{
 		Name:  "role",
-		Usage: "create roles",
+		Usage: "create roles in a project and list them",
 		Commands: []*cli.Command{
 			{
 				Name:      "create",
@@ -121,8 +228,42 @@ func roleCommand(store connections.Store) *cli.Command {
 					return roleCreate(ctx, cmd, store)
 				},
 			},
+			{
+				Name:  "list",
+				Usage: "print the ID, the name, the permissions and the asset rules of every role of the project",
+				Flags: []cli.Flag{
+					&cli.StringFlag{
+						Name:     "project-name",
+						Usage:    "name of the project whose roles are listed",
+						Required: true,
+					},
+				},
+				Action: func(ctx context.Context, cmd *cli.Command) error {
+					return roleList(ctx, cmd, store)
+				},
+			},
 		},
 	}
+}
+
+func roleList(ctx context.Context, cmd *cli.Command, store connections.Store) error {
+	if cmd.Args().Len() != 0 {
+		return errors.New("want no arguments")
+	}
+
+	clients, connection, err := connectToCurrent(cmd, store)
+	if err != nil {
+		return err
+	}
+
+	response, err := clients.Role().ListRoles(ctx, connect.NewRequest(&authorityv1.ListRolesRequest{
+		ProjectName: cmd.String("project-name"),
+	}))
+	if err != nil {
+		return callFailed("listing the roles", connection, err)
+	}
+
+	return printResult(cmd, newRolesResult(response.Msg.GetRoles()))
 }
 
 func roleCreate(ctx context.Context, cmd *cli.Command, store connections.Store) error {

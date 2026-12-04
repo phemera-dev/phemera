@@ -67,3 +67,39 @@ func (q *Queries) InsertRole(ctx context.Context, arg InsertRoleParams) error {
 	)
 	return err
 }
+
+const listRolesOfProject = `-- name: ListRolesOfProject :many
+SELECT id, project_id, name, create_roles, escalate, create_bindings, bind, asset_rules
+FROM roles
+WHERE project_id = $1
+ORDER BY lower(name)
+`
+
+func (q *Queries) ListRolesOfProject(ctx context.Context, projectID pgtype.UUID) ([]Role, error) {
+	rows, err := q.db.Query(ctx, listRolesOfProject, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Role
+	for rows.Next() {
+		var i Role
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectID,
+			&i.Name,
+			&i.CreateRoles,
+			&i.Escalate,
+			&i.CreateBindings,
+			&i.Bind,
+			&i.AssetRules,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

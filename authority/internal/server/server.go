@@ -134,7 +134,7 @@ func newAuthorityServers(
 	sessions := service.NewSessions(data.Sessions(), data, rnd, clk, cfg.Login.TokenLifetime)
 	logins := service.NewLogins(authenticator, sessions)
 	projects := service.NewProjects(data.Projects(), data)
-	roles := service.NewRoles(data.Projects(), data)
+	roles := service.NewRoles(data.Projects(), data.Roles(), data)
 	engines := secretengine.NewEngines(map[string]secretengine.Engine{builtInEngineName: postgres.New(pool)})
 	assets := service.NewAssets(data.Projects(), data.Assets(), data, engines, builtInEngineName)
 	bindings := service.NewBindings(data.Projects(), data.Roles(), data.Users(), data.Bindings(), data)
