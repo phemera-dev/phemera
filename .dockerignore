@@ -7,4 +7,5 @@
 !go.mod
 !go.sum
 !internal
+!session-gateway
 !ssh-proxy
