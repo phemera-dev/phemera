@@ -70,3 +70,61 @@ HTTP 409
 [Asserts]
 jsonpath "$.code" == "already_exists"
 jsonpath "$.message" == "the role name is taken"
+
+POST {{authority}}/phemera.authority.v1.RoleService/CreateRole
+Content-Type: application/json
+Authorization: Bearer {{token}}
+{"projectName": "api-tests-roles", "name": "prod-operator", "assetRules": [{"labelSelector": {"matchLabels": {"env": "prod", "team": "payments"}}}, {"labelSelector": {"matchLabels": {"canary": ""}}}]}
+HTTP 200
+[Asserts]
+jsonpath "$.assetRules" count == 2
+jsonpath "$.assetRules[0].labelSelector.matchLabels.env" == "prod"
+jsonpath "$.assetRules[0].labelSelector.matchLabels.team" == "payments"
+jsonpath "$.assetRules[1].labelSelector.matchLabels.canary" == ""
+
+# A rule with an empty label selector selects every asset of the project.
+POST {{authority}}/phemera.authority.v1.RoleService/CreateRole
+Content-Type: application/json
+Authorization: Bearer {{token}}
+{"projectName": "api-tests-roles", "name": "every-asset", "assetRules": [{"labelSelector": {}}]}
+HTTP 200
+[Asserts]
+jsonpath "$.assetRules" count == 1
+jsonpath "$.assetRules[0].labelSelector" exists
+jsonpath "$.assetRules[0].labelSelector.matchLabels" not exists
+
+POST {{authority}}/phemera.authority.v1.RoleService/CreateRole
+Content-Type: application/json
+Authorization: Bearer {{token}}
+{"projectName": "api-tests-roles", "name": "no-selector", "assetRules": [{}]}
+HTTP 400
+[Asserts]
+jsonpath "$.code" == "invalid_argument"
+jsonpath "$.message" contains "asset_rules[0].label_selector: value is required"
+
+POST {{authority}}/phemera.authority.v1.RoleService/CreateRole
+Content-Type: application/json
+Authorization: Bearer {{token}}
+{"projectName": "api-tests-roles", "name": "no-selector", "assetRules": [{"labelSelector": null}]}
+HTTP 400
+[Asserts]
+jsonpath "$.code" == "invalid_argument"
+jsonpath "$.message" contains "asset_rules[0].label_selector: value is required"
+
+# The refused requests created no role, so the name is still free.
+POST {{authority}}/phemera.authority.v1.RoleService/CreateRole
+Content-Type: application/json
+Authorization: Bearer {{token}}
+{"projectName": "api-tests-roles", "name": "no-selector"}
+HTTP 200
+[Asserts]
+jsonpath "$.assetRules" not exists
+
+POST {{authority}}/phemera.authority.v1.RoleService/CreateRole
+Content-Type: application/json
+Authorization: Bearer {{token}}
+{"projectName": "api-tests-roles", "name": "bad-label", "assetRules": [{"labelSelector": {"matchLabels": {"my env": "prod"}}}]}
+HTTP 400
+[Asserts]
+jsonpath "$.code" == "invalid_argument"
+jsonpath "$.message" contains "asset_rules[0].label_selector.match_labels"

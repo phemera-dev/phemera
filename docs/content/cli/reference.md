@@ -38,6 +38,8 @@ Global flags work before or after the command.
 | `--escalate` | `role create` | The holders of the role may create roles with permissions that they don't have themselves. |
 | `--create-bindings` | `role create` | The holders of the role may create bindings in the project. |
 | `--bind` | `role create` | The holders of the role may bind roles with permissions that they don't have themselves. |
+| `--asset-labels <key>=<value>[,<key>=<value>...]` | `role create` | Adds an asset rule to the role that selects the assets with all of these labels, like `env=prod,team=payments`. Can be given several times, and each one adds a rule of its own. An empty value is an error. phemera stores asset rules and doesn't check them yet when a user connects. |
+| `--all-assets` | `role create` | Adds an asset rule to the role that selects every asset of the project. phemera stores asset rules and doesn't check them yet when a user connects. |
 | `--address <address>` | `asset create ssh` | The host's DNS name or IP address, as `host` or `host:port`. Without a port, it's 22. An IPv6 address with a port needs brackets, like `[2001:db8::7]:2222`. Required. |
 | `--host-key <key>` | `asset create ssh` | The host's public key, like the content of `/etc/ssh/ssh_host_ed25519_key.pub`. A comment after the key is dropped. Required. |
 | `--label <key>=<value>` | `asset create ssh` | A label that roles select the asset by, like `env=prod`. Can be given several times. |

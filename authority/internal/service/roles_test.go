@@ -7,17 +7,19 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/phemera-dev/phemera/authority/internal/model"
+	"github.com/phemera-dev/phemera/authority/internal/store"
 	"github.com/phemera-dev/phemera/authority/internal/storetest"
 )
 
 var _ = Describe("Roles", func() {
 	var (
+		data     *store.Store
 		projects *Projects
 		roles    *Roles
 	)
 
 	BeforeEach(func(ctx SpecContext) {
-		_, data := storetest.New(ctx)
+		_, data = storetest.New(ctx)
 		projects = NewProjects(data.Projects(), data)
 		roles = NewRoles(data.Projects(), data)
 	})
@@ -29,7 +31,7 @@ var _ = Describe("Roles", func() {
 
 			permissions := model.ProjectPermissions{CreateRoles: true, Bind: true}
 
-			role, err := roles.Create(ctx, "payments", "operator", permissions)
+			role, err := roles.Create(ctx, "payments", "operator", permissions, nil)
 
 			Expect(err).NotTo(HaveOccurred())
 			Expect(role.ID).NotTo(BeZero())
@@ -38,19 +40,65 @@ var _ = Describe("Roles", func() {
 			Expect(role.Permissions).To(Equal(permissions))
 		})
 
+		It("returns the new role with its asset rules", func(ctx SpecContext) {
+			_, err := projects.Create(ctx, "payments")
+			Expect(err).NotTo(HaveOccurred())
+
+			assetRules := []model.AssetRule{
+				{LabelSelector: &model.LabelSelector{MatchLabels: map[string]string{"env": "prod"}}},
+				{LabelSelector: &model.LabelSelector{MatchLabels: map[string]string{}}},
+			}
+
+			role, err := roles.Create(ctx, "payments", "operator", model.ProjectPermissions{}, assetRules)
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(role.AssetRules).To(Equal(assetRules))
+		})
+
+		It("stores the asset rules of the new role", func(ctx SpecContext) {
+			project, err := projects.Create(ctx, "payments")
+			Expect(err).NotTo(HaveOccurred())
+
+			assetRules := []model.AssetRule{
+				{LabelSelector: &model.LabelSelector{MatchLabels: map[string]string{"env": "prod"}}},
+				{LabelSelector: &model.LabelSelector{MatchLabels: map[string]string{}}},
+			}
+
+			_, err = roles.Create(ctx, "payments", "operator", model.ProjectPermissions{}, assetRules)
+			Expect(err).NotTo(HaveOccurred())
+
+			stored, err := data.Roles().FindByProjectIDAndName(ctx, project.ID, "operator")
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(stored.AssetRules).To(Equal(assetRules))
+		})
+
+		It("creates no role for an asset rule without a label selector", func(ctx SpecContext) {
+			project, err := projects.Create(ctx, "payments")
+			Expect(err).NotTo(HaveOccurred())
+
+			_, err = roles.Create(ctx, "payments", "operator", model.ProjectPermissions{}, []model.AssetRule{{}})
+
+			Expect(err).To(MatchError(ContainSubstring("an asset rule needs a label selector")))
+
+			_, err = data.Roles().FindByProjectIDAndName(ctx, project.ID, "operator")
+
+			Expect(err).To(MatchError(model.ErrRoleNotFound))
+		})
+
 		It("returns ErrRoleNameTaken for a name that a role of the project has", func(ctx SpecContext) {
 			_, err := projects.Create(ctx, "payments")
 			Expect(err).NotTo(HaveOccurred())
-			_, err = roles.Create(ctx, "payments", "operator", model.ProjectPermissions{})
+			_, err = roles.Create(ctx, "payments", "operator", model.ProjectPermissions{}, nil)
 			Expect(err).NotTo(HaveOccurred())
 
-			_, err = roles.Create(ctx, "payments", "operator", model.ProjectPermissions{})
+			_, err = roles.Create(ctx, "payments", "operator", model.ProjectPermissions{}, nil)
 
 			Expect(err).To(MatchError(model.ErrRoleNameTaken))
 		})
 
 		It("returns ErrProjectNotFound for a project that doesn't exist", func(ctx SpecContext) {
-			_, err := roles.Create(ctx, "payments", "operator", model.ProjectPermissions{})
+			_, err := roles.Create(ctx, "payments", "operator", model.ProjectPermissions{}, nil)
 
 			Expect(err).To(MatchError(model.ErrProjectNotFound))
 		})
