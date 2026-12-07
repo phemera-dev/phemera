@@ -3,6 +3,7 @@
 package sshkey
 
 import (
+	"bytes"
 	"errors"
 
 	"golang.org/x/crypto/ssh"
@@ -31,6 +32,24 @@ func CheckHostKey(hostKey string) error {
 	}
 
 	return nil
+}
+
+// SameHostKey reports whether the host keys a and b are the same public key.
+// Each is the key type and the key in base64, like "ssh-ed25519 AAAAC3...". A
+// comment after the key doesn't count. A value that isn't a public key is the
+// same as no other.
+func SameHostKey(a, b string) bool {
+	keyA, _, _, _, err := ssh.ParseAuthorizedKey([]byte(a))
+	if err != nil {
+		return false
+	}
+
+	keyB, _, _, _, err := ssh.ParseAuthorizedKey([]byte(b))
+	if err != nil {
+		return false
+	}
+
+	return bytes.Equal(keyA.Marshal(), keyB.Marshal())
 }
 
 // CheckPrivateKey returns ErrPrivateKeyEncrypted for a private key that needs

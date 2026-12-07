@@ -2,7 +2,11 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/phemera-dev/phemera/authority/internal/db/sqlc"
 	"github.com/phemera-dev/phemera/authority/internal/model"
@@ -17,9 +21,11 @@ type TicketReadWriter struct {
 func (t *TicketReadWriter) Add(ticket *model.Ticket) {
 	t.unit.add(func(ctx context.Context, queries *sqlc.Queries) error {
 		version, err := queries.InsertTicket(ctx, sqlc.InsertTicketParams{
-			ID:      databaseID(ticket.ID),
-			AssetID: databaseID(ticket.AssetID),
-			UserID:  databaseID(ticket.UserID),
+			ID:        databaseID(ticket.ID),
+			AssetID:   databaseID(ticket.AssetID),
+			UserID:    databaseID(ticket.UserID),
+			CreatedAt: databaseTime(ticket.CreatedAt),
+			ExpiresAt: databaseTime(ticket.ExpiresAt),
 		})
 		switch {
 		case isForeignKeyViolationOf(err, "tickets_asset_fk"):
@@ -34,4 +40,71 @@ func (t *TicketReadWriter) Add(ticket *model.Ticket) {
 
 		return nil
 	})
+}
+
+// Redeem records that the ticket with the ID is redeemed at now for the
+// gateway session sessionID. At Commit it fills redeemed with the ticket.
+// Commit returns model.ErrTicketNotRedeemable if there is no such ticket, if
+// it expires at now or earlier, or if it was redeemed before.
+func (t *TicketReadWriter) Redeem(id model.TicketID, sessionID model.GatewaySessionID, now time.Time, redeemed *model.Ticket) {
+	t.unit.add(func(ctx context.Context, queries *sqlc.Queries) error {
+		row, err := queries.RedeemTicket(ctx, sqlc.RedeemTicketParams{
+			Now:       databaseTime(now),
+			SessionID: databaseID(sessionID),
+			ID:        databaseID(id),
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return model.ErrTicketNotRedeemable
+		}
+
+		if err != nil {
+			return fmt.Errorf("redeeming the ticket: %w", err)
+		}
+
+		*redeemed, err = ticketFromRow(sqlc.IssueSessionCredentialRow(row))
+
+		return err
+	})
+}
+
+// IssueCredential records that the credential for the gateway session
+// sessionID is issued at now. At Commit it fills ticket with the ticket that
+// opened the session. Commit returns model.ErrGatewaySessionNotFound if no
+// ticket was redeemed for the session, if the ticket expires at now or
+// earlier, or if the credential was issued before.
+func (t *TicketReadWriter) IssueCredential(sessionID model.GatewaySessionID, now time.Time, ticket *model.Ticket) {
+	t.unit.add(func(ctx context.Context, queries *sqlc.Queries) error {
+		row, err := queries.IssueSessionCredential(ctx, sqlc.IssueSessionCredentialParams{
+			Now:       databaseTime(now),
+			SessionID: databaseID(sessionID),
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return model.ErrGatewaySessionNotFound
+		}
+
+		if err != nil {
+			return fmt.Errorf("issuing the session's credential: %w", err)
+		}
+
+		*ticket, err = ticketFromRow(row)
+
+		return err
+	})
+}
+
+func ticketFromRow(row sqlc.IssueSessionCredentialRow) (model.Ticket, error) {
+	target, err := decodeSSHTarget(row.PreparedTarget)
+	if err != nil {
+		return model.Ticket{}, fmt.Errorf("reading prepared SSH target: %w", err)
+	}
+
+	return model.Ticket{
+		ID:             model.TicketID(row.ID.Bytes),
+		AssetID:        model.AssetID(row.AssetID.Bytes),
+		UserID:         model.UserID(row.UserID.Bytes),
+		CreatedAt:      row.CreatedAt.Time,
+		ExpiresAt:      row.ExpiresAt.Time,
+		Version:        row.Xmin.Uint32,
+		PreparedTarget: target,
+	}, nil
 }

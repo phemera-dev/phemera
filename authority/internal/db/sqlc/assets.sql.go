@@ -11,6 +11,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const getAsset = `-- name: GetAsset :one
+SELECT id, project_id, name, kind, labels, details FROM assets WHERE id = $1
+`
+
+func (q *Queries) GetAsset(ctx context.Context, id pgtype.UUID) (Asset, error) {
+	row := q.db.QueryRow(ctx, getAsset, id)
+	var i Asset
+	err := row.Scan(
+		&i.ID,
+		&i.ProjectID,
+		&i.Name,
+		&i.Kind,
+		&i.Labels,
+		&i.Details,
+	)
+	return i, err
+}
+
 const insertAsset = `-- name: InsertAsset :exec
 INSERT INTO assets (id, project_id, name, kind, labels, details)
 VALUES ($1, $2, $3, $4, $5, $6)
