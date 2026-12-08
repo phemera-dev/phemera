@@ -43,15 +43,15 @@ func (b *BindingReader) ListForProjectID(ctx context.Context, projectID model.Pr
 		return nil, fmt.Errorf("reading the bindings: %w", err)
 	}
 
-	bindings := make([]*model.BindingWithNames, len(rows))
+	bindings := make([]*model.BindingWithNames, 0, len(rows))
 
-	for i, row := range rows {
-		bindings[i] = &model.BindingWithNames{
+	for _, row := range rows {
+		bindings = append(bindings, &model.BindingWithNames{
 			ID:        model.BindingID(row.ID.Bytes),
 			ProjectID: model.ProjectID(row.ProjectID.Bytes),
 			RoleName:  row.RoleName,
 			UserName:  row.UserName,
-		}
+		})
 	}
 
 	return bindings, nil

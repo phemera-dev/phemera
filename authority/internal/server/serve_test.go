@@ -146,8 +146,9 @@ func receive(t *testing.T, socket net.PacketConn) string {
 
 	require.NoError(t, socket.SetReadDeadline(time.Now().Add(5*time.Second)))
 
-	buffer := make([]byte, 64)
-	n, _, err := socket.ReadFrom(buffer)
+	var buffer [64]byte
+
+	n, _, err := socket.ReadFrom(buffer[:])
 	require.NoError(t, err)
 
 	return string(buffer[:n])

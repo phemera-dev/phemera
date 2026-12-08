@@ -55,13 +55,15 @@ func (s *RoleService) ListRoles(
 		return nil, clientError(err)
 	}
 
-	messages := make([]*authorityv1.ListRolesResponse_Role, len(roles))
+	messages := make([]*authorityv1.ListRolesResponse_Role, 0, len(roles))
 
-	for i, role := range roles {
-		messages[i], err = newListedRole(role)
+	for _, role := range roles {
+		message, err := newListedRole(role)
 		if err != nil {
 			return nil, err
 		}
+
+		messages = append(messages, message)
 	}
 
 	return connect.NewResponse(&authorityv1.ListRolesResponse{Roles: messages}), nil
@@ -77,9 +79,9 @@ func permissions(message *authorityv1.ProjectPermissions) model.ProjectPermissio
 }
 
 func assetRules(messages []*authorityv1.CreateRoleRequest_AssetRule) ([]model.AssetRule, error) {
-	rules := make([]model.AssetRule, len(messages))
+	rules := make([]model.AssetRule, 0, len(messages))
 
-	for i, message := range messages {
+	for _, message := range messages {
 		labelSelector := message.GetLabelSelector()
 		if labelSelector == nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("an asset rule needs a label selector"))
@@ -93,7 +95,9 @@ func assetRules(messages []*authorityv1.CreateRoleRequest_AssetRule) ([]model.As
 			)
 		}
 
-		rules[i] = model.AssetRule{LabelSelector: &model.LabelSelector{MatchLabels: labelSelector.GetMatchLabels()}}
+		rules = append(rules, model.AssetRule{
+			LabelSelector: &model.LabelSelector{MatchLabels: labelSelector.GetMatchLabels()},
+		})
 	}
 
 	return rules, nil
@@ -105,12 +109,12 @@ func newCreateRoleResponse(role *model.Role) (*authorityv1.CreateRoleResponse, e
 		return nil, err
 	}
 
-	rules := make([]*authorityv1.CreateRoleResponse_AssetRule, len(matchLabelsOfRules))
+	rules := make([]*authorityv1.CreateRoleResponse_AssetRule, 0, len(matchLabelsOfRules))
 
-	for i, matchLabels := range matchLabelsOfRules {
-		rules[i] = &authorityv1.CreateRoleResponse_AssetRule{
+	for _, matchLabels := range matchLabelsOfRules {
+		rules = append(rules, &authorityv1.CreateRoleResponse_AssetRule{
 			LabelSelector: &authorityv1.CreateRoleResponse_LabelSelector{MatchLabels: matchLabels},
-		}
+		})
 	}
 
 	return &authorityv1.CreateRoleResponse{
@@ -128,12 +132,12 @@ func newListedRole(role *model.Role) (*authorityv1.ListRolesResponse_Role, error
 		return nil, err
 	}
 
-	rules := make([]*authorityv1.ListRolesResponse_AssetRule, len(matchLabelsOfRules))
+	rules := make([]*authorityv1.ListRolesResponse_AssetRule, 0, len(matchLabelsOfRules))
 
-	for i, matchLabels := range matchLabelsOfRules {
-		rules[i] = &authorityv1.ListRolesResponse_AssetRule{
+	for _, matchLabels := range matchLabelsOfRules {
+		rules = append(rules, &authorityv1.ListRolesResponse_AssetRule{
 			LabelSelector: &authorityv1.ListRolesResponse_LabelSelector{MatchLabels: matchLabels},
-		}
+		})
 	}
 
 	return &authorityv1.ListRolesResponse_Role{
@@ -146,14 +150,14 @@ func newListedRole(role *model.Role) (*authorityv1.ListRolesResponse_Role, error
 }
 
 func assetRuleMatchLabels(role *model.Role) ([]map[string]string, error) {
-	matchLabelsOfRules := make([]map[string]string, len(role.AssetRules))
+	matchLabelsOfRules := make([]map[string]string, 0, len(role.AssetRules))
 
-	for i, rule := range role.AssetRules {
+	for _, rule := range role.AssetRules {
 		if rule.LabelSelector == nil {
 			return nil, fmt.Errorf("role %s has an asset rule without a label selector", role.ID)
 		}
 
-		matchLabelsOfRules[i] = rule.LabelSelector.MatchLabels
+		matchLabelsOfRules = append(matchLabelsOfRules, rule.LabelSelector.MatchLabels)
 	}
 
 	return matchLabelsOfRules, nil

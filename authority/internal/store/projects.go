@@ -38,9 +38,9 @@ func (p *ProjectReader) ListAll(ctx context.Context) ([]*model.Project, error) {
 		return nil, fmt.Errorf("reading the projects: %w", err)
 	}
 
-	projects := make([]*model.Project, len(rows))
-	for i, row := range rows {
-		projects[i] = &model.Project{ID: model.ProjectID(row.ID.Bytes), Name: row.Name}
+	projects := make([]*model.Project, 0, len(rows))
+	for _, row := range rows {
+		projects = append(projects, &model.Project{ID: model.ProjectID(row.ID.Bytes), Name: row.Name})
 	}
 
 	return projects, nil

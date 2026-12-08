@@ -42,9 +42,12 @@ func (s *ProjectService) ListProjects(
 		return nil, err
 	}
 
-	messages := make([]*authorityv1.ListProjectsResponse_Project, len(projects))
-	for i, project := range projects {
-		messages[i] = &authorityv1.ListProjectsResponse_Project{Id: project.ID.String(), Name: project.Name}
+	messages := make([]*authorityv1.ListProjectsResponse_Project, 0, len(projects))
+	for _, project := range projects {
+		messages = append(messages, &authorityv1.ListProjectsResponse_Project{
+			Id:   project.ID.String(),
+			Name: project.Name,
+		})
 	}
 
 	return connect.NewResponse(&authorityv1.ListProjectsResponse{Projects: messages}), nil

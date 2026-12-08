@@ -45,9 +45,9 @@ func (s *BindingService) ListBindings(
 		return nil, clientError(err)
 	}
 
-	messages := make([]*authorityv1.ListBindingsResponse_Binding, len(bindings))
-	for i, binding := range bindings {
-		messages[i] = newListedBinding(binding)
+	messages := make([]*authorityv1.ListBindingsResponse_Binding, 0, len(bindings))
+	for _, binding := range bindings {
+		messages = append(messages, newListedBinding(binding))
 	}
 
 	return connect.NewResponse(&authorityv1.ListBindingsResponse{Bindings: messages}), nil

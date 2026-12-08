@@ -78,13 +78,15 @@ func (s *AssetService) ListAssets(
 		return nil, clientError(err)
 	}
 
-	messages := make([]*authorityv1.ListAssetsResponse_Asset, len(assets))
+	messages := make([]*authorityv1.ListAssetsResponse_Asset, 0, len(assets))
 
-	for i, asset := range assets {
-		messages[i], err = newListedAsset(asset)
+	for _, asset := range assets {
+		message, err := newListedAsset(asset)
 		if err != nil {
 			return nil, err
 		}
+
+		messages = append(messages, message)
 	}
 
 	return connect.NewResponse(&authorityv1.ListAssetsResponse{Assets: messages}), nil

@@ -87,10 +87,11 @@ func addSession(ctx context.Context, data *Store, userID model.UserID, token str
 // tokenHash returns 32 bytes that start with token, because the sessions
 // table refuses a hash of another length.
 func tokenHash(token string) secret.Bytes {
-	hash := make([]byte, 32)
-	copy(hash, token)
+	var hash [32]byte
 
-	return secret.NewBytes(hash)
+	copy(hash[:], token)
+
+	return secret.NewBytes(hash[:])
 }
 
 func count(ctx context.Context, pool *pgxpool.Pool, table string) int {

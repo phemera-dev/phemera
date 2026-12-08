@@ -38,13 +38,15 @@ func (a *AssetReader) ListForProjectID(ctx context.Context, projectID model.Proj
 		return nil, fmt.Errorf("reading the assets: %w", err)
 	}
 
-	assets := make([]*model.Asset, len(rows))
+	assets := make([]*model.Asset, 0, len(rows))
 
-	for i, row := range rows {
-		assets[i], err = assetFromRow(row)
+	for _, row := range rows {
+		asset, err := assetFromRow(row)
 		if err != nil {
 			return nil, err
 		}
+
+		assets = append(assets, asset)
 	}
 
 	return assets, nil

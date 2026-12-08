@@ -60,13 +60,15 @@ func (r *RoleReader) ListForProjectID(ctx context.Context, projectID model.Proje
 		return nil, fmt.Errorf("reading the roles: %w", err)
 	}
 
-	roles := make([]*model.Role, len(rows))
+	roles := make([]*model.Role, 0, len(rows))
 
-	for i, row := range rows {
-		roles[i], err = roleFromRow(row)
+	for _, row := range rows {
+		role, err := roleFromRow(row)
 		if err != nil {
 			return nil, err
 		}
+
+		roles = append(roles, role)
 	}
 
 	return roles, nil
@@ -106,9 +108,9 @@ func decodeAssetRules(encoded []byte) ([]model.AssetRule, error) {
 		return nil, err
 	}
 
-	rules := make([]model.AssetRule, len(stored))
+	rules := make([]model.AssetRule, 0, len(stored))
 
-	for i, rule := range stored {
+	for _, rule := range stored {
 		if rule.LabelSelector == nil {
 			return nil, errAssetRuleWithoutLabelSelector
 		}
@@ -117,16 +119,18 @@ func decodeAssetRules(encoded []byte) ([]model.AssetRule, error) {
 			return nil, errLabelSelectorWithoutMatchLabels
 		}
 
-		rules[i] = model.AssetRule{LabelSelector: &model.LabelSelector{MatchLabels: rule.LabelSelector.MatchLabels}}
+		rules = append(rules, model.AssetRule{
+			LabelSelector: &model.LabelSelector{MatchLabels: rule.LabelSelector.MatchLabels},
+		})
 	}
 
 	return rules, nil
 }
 
 func encodeAssetRules(rules []model.AssetRule) ([]byte, error) {
-	stored := make([]storedAssetRule, len(rules))
+	stored := make([]storedAssetRule, 0, len(rules))
 
-	for i, rule := range rules {
+	for _, rule := range rules {
 		if rule.LabelSelector == nil {
 			return nil, errAssetRuleWithoutLabelSelector
 		}
@@ -136,7 +140,7 @@ func encodeAssetRules(rules []model.AssetRule) ([]byte, error) {
 			matchLabels = map[string]string{}
 		}
 
-		stored[i] = storedAssetRule{LabelSelector: &storedLabelSelector{MatchLabels: matchLabels}}
+		stored = append(stored, storedAssetRule{LabelSelector: &storedLabelSelector{MatchLabels: matchLabels}})
 	}
 
 	return json.Marshal(stored)
