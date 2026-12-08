@@ -55,7 +55,8 @@ func NewAccessSessions(
 //
 // It returns model.ErrTicketNotRedeemable for a ticket that is unknown,
 // expired or redeemed, and ErrAssetAccessDenied if the user may no longer
-// access the asset. The ticket counts as redeemed in both cases.
+// access the asset. If authorization is denied after redemption, the ticket
+// remains consumed.
 func (a *AccessSessions) Prepare(ctx context.Context, ticketID model.TicketID) (PreparedSession, error) {
 	sessionID, err := model.NewAccessSessionID()
 	if err != nil {
@@ -88,11 +89,12 @@ func (a *AccessSessions) Prepare(ctx context.Context, ticketID model.TicketID) (
 // only before its ticket expires.
 //
 // It returns model.ErrAccessSessionNotFound if no session with the ID waits
-// for its credential, ErrAssetAccessDenied if the user may no longer access
-// the asset, ErrHostKeyMismatch if observedHostKey isn't the asset's host
-// key, and ErrCredentialUnsupported if the asset's user logs in with a
-// private key. Once claimed, the credential request remains consumed even
-// if authorization, host-key verification or credential retrieval fails.
+// for its credential or if the prepared endpoint revision is stale or missing,
+// ErrAssetAccessDenied if the user may no longer access the asset,
+// ErrHostKeyMismatch if observedHostKey isn't the asset's host key, and
+// ErrCredentialUnsupported if the asset's user logs in with a private key.
+// Once claimed, the credential request remains consumed even if
+// authorization, host-key verification or credential retrieval fails.
 func (a *AccessSessions) IssueCredential(
 	ctx context.Context,
 	sessionID model.AccessSessionID,

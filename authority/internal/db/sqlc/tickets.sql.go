@@ -43,6 +43,7 @@ UPDATE tickets AS t SET credential_issued_at = $1
 FROM assets AS a
 WHERE t.session_id = $2 AND t.credential_issued_at IS NULL AND t.expires_at > $1
   AND a.id = t.asset_id AND a.kind = 'ssh' AND a.details = t.prepared_target
+  AND a.endpoint_revision = t.prepared_endpoint_revision
 RETURNING t.id, t.asset_id, t.user_id, t.created_at, t.expires_at, t.xmin, t.prepared_target
 `
 
@@ -78,9 +79,39 @@ func (q *Queries) IssueSessionCredential(ctx context.Context, arg IssueSessionCr
 	return i, err
 }
 
+const lockSessionAsset = `-- name: LockSessionAsset :one
+SELECT a.id FROM assets AS a JOIN tickets AS t ON a.id = t.asset_id
+WHERE t.session_id = $1
+FOR SHARE OF a
+`
+
+func (q *Queries) LockSessionAsset(ctx context.Context, sessionID pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockSessionAsset, sessionID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const lockTicketAsset = `-- name: LockTicketAsset :one
+SELECT a.id FROM assets AS a JOIN tickets AS t ON a.id = t.asset_id
+WHERE t.id = $1
+FOR SHARE OF a
+`
+
+// LockTicketAsset and LockSessionAsset hold a shared row lock until the
+// unit commits. The following conditional write sees the latest committed
+// target and cannot race with a concurrent asset update.
+func (q *Queries) LockTicketAsset(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockTicketAsset, id)
+	var id_2 pgtype.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const redeemTicket = `-- name: RedeemTicket :one
 UPDATE tickets AS t
-SET redeemed_at = $1, session_id = $2, prepared_target = a.details
+SET redeemed_at = $1, session_id = $2, prepared_target = a.details,
+    prepared_endpoint_revision = a.endpoint_revision
 FROM assets AS a
 WHERE t.id = $3 AND t.redeemed_at IS NULL AND t.expires_at > $1
   AND a.id = t.asset_id AND a.kind = 'ssh'

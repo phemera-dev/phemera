@@ -9,12 +9,13 @@ import (
 )
 
 type Asset struct {
-	ID        pgtype.UUID
-	ProjectID pgtype.UUID
-	Name      string
-	Kind      string
-	Labels    []byte
-	Details   []byte
+	ID               pgtype.UUID
+	ProjectID        pgtype.UUID
+	Name             string
+	Kind             string
+	Labels           []byte
+	Details          []byte
+	EndpointRevision int64
 }
 
 type Binding struct {
@@ -49,15 +50,16 @@ type Session struct {
 }
 
 type Ticket struct {
-	ID                 pgtype.UUID
-	AssetID            pgtype.UUID
-	UserID             pgtype.UUID
-	CreatedAt          pgtype.Timestamptz
-	ExpiresAt          pgtype.Timestamptz
-	RedeemedAt         pgtype.Timestamptz
-	SessionID          pgtype.UUID
-	CredentialIssuedAt pgtype.Timestamptz
-	PreparedTarget     []byte
+	ID                       pgtype.UUID
+	AssetID                  pgtype.UUID
+	UserID                   pgtype.UUID
+	CreatedAt                pgtype.Timestamptz
+	ExpiresAt                pgtype.Timestamptz
+	RedeemedAt               pgtype.Timestamptz
+	SessionID                pgtype.UUID
+	CredentialIssuedAt       pgtype.Timestamptz
+	PreparedTarget           []byte
+	PreparedEndpointRevision pgtype.Int8
 }
 
 type User struct {

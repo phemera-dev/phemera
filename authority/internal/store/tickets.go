@@ -48,6 +48,15 @@ func (t *TicketReadWriter) Add(ticket *model.Ticket) {
 // it expires at now or earlier, or if it was redeemed before.
 func (t *TicketReadWriter) Redeem(id model.TicketID, sessionID model.AccessSessionID, now time.Time, redeemed *model.Ticket) {
 	t.unit.add(func(ctx context.Context, queries *sqlc.Queries) error {
+		_, err := queries.LockTicketAsset(ctx, databaseID(id))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return model.ErrTicketNotRedeemable
+		}
+
+		if err != nil {
+			return fmt.Errorf("locking the ticket's asset: %w", err)
+		}
+
 		row, err := queries.RedeemTicket(ctx, sqlc.RedeemTicketParams{
 			Now:       databaseTime(now),
 			SessionID: databaseID(sessionID),
@@ -71,9 +80,19 @@ func (t *TicketReadWriter) Redeem(id model.TicketID, sessionID model.AccessSessi
 // sessionID is issued at now. At Commit it fills ticket with the ticket that
 // opened the session. Commit returns model.ErrAccessSessionNotFound if no
 // ticket was redeemed for the session, if the ticket expires at now or
-// earlier, or if the credential was issued before.
+// earlier, if the credential was issued before, or if the endpoint revision
+// no longer matches the one captured at redemption.
 func (t *TicketReadWriter) IssueCredential(sessionID model.AccessSessionID, now time.Time, ticket *model.Ticket) {
 	t.unit.add(func(ctx context.Context, queries *sqlc.Queries) error {
+		_, err := queries.LockSessionAsset(ctx, databaseID(sessionID))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return model.ErrAccessSessionNotFound
+		}
+
+		if err != nil {
+			return fmt.Errorf("locking the session's asset: %w", err)
+		}
+
 		row, err := queries.IssueSessionCredential(ctx, sqlc.IssueSessionCredentialParams{
 			Now:       databaseTime(now),
 			SessionID: databaseID(sessionID),

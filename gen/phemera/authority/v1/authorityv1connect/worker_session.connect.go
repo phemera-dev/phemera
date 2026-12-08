@@ -47,16 +47,20 @@ type WorkerSessionServiceClient interface {
 	// asset. A ticket can be redeemed once, and only within a minute after it
 	// was issued. A ticket that is unknown, expired or already redeemed fails
 	// with permission_denied, and so does a ticket whose user may no longer
-	// access the asset. The ticket counts as redeemed in both cases.
+	// access the asset. If authorization is denied after redemption, the
+	// ticket remains consumed.
 	PrepareSession(context.Context, *connect.Request[v1.PrepareSessionRequest]) (*connect.Response[v1.PrepareSessionResponse], error)
 	// IssueSessionCredential returns the password for the prepared SSH target
 	// when the observed host key matches. The worker can request it immediately
 	// after PrepareSession succeeds, until the ticket expires one minute after
 	// issuance. An unknown session, an expired ticket, an already-issued
-	// credential, or a change to the prepared target returns not_found.
+	// credential, or a stale or missing prepared endpoint revision returns
+	// not_found. A change to the target after preparation permanently
+	// invalidates the session, even if its original configuration is restored.
 	// Revoked asset access or a host key mismatch returns permission_denied.
-	// A target that uses a private key returns failed_precondition. These
-	// errors consume the session's credential request.
+	// A target that uses a private key returns failed_precondition. Once the
+	// credential request is claimed, these failures and credential retrieval
+	// failures consume it.
 	IssueSessionCredential(context.Context, *connect.Request[v1.IssueSessionCredentialRequest]) (*connect.Response[v1.IssueSessionCredentialResponse], error)
 }
 
@@ -109,16 +113,20 @@ type WorkerSessionServiceHandler interface {
 	// asset. A ticket can be redeemed once, and only within a minute after it
 	// was issued. A ticket that is unknown, expired or already redeemed fails
 	// with permission_denied, and so does a ticket whose user may no longer
-	// access the asset. The ticket counts as redeemed in both cases.
+	// access the asset. If authorization is denied after redemption, the
+	// ticket remains consumed.
 	PrepareSession(context.Context, *connect.Request[v1.PrepareSessionRequest]) (*connect.Response[v1.PrepareSessionResponse], error)
 	// IssueSessionCredential returns the password for the prepared SSH target
 	// when the observed host key matches. The worker can request it immediately
 	// after PrepareSession succeeds, until the ticket expires one minute after
 	// issuance. An unknown session, an expired ticket, an already-issued
-	// credential, or a change to the prepared target returns not_found.
+	// credential, or a stale or missing prepared endpoint revision returns
+	// not_found. A change to the target after preparation permanently
+	// invalidates the session, even if its original configuration is restored.
 	// Revoked asset access or a host key mismatch returns permission_denied.
-	// A target that uses a private key returns failed_precondition. These
-	// errors consume the session's credential request.
+	// A target that uses a private key returns failed_precondition. Once the
+	// credential request is claimed, these failures and credential retrieval
+	// failures consume it.
 	IssueSessionCredential(context.Context, *connect.Request[v1.IssueSessionCredentialRequest]) (*connect.Response[v1.IssueSessionCredentialResponse], error)
 }
 

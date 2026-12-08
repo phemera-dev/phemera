@@ -1,8 +1,8 @@
 # ssh-proxy
 
-The ssh-proxy carries an SSH session from a user to a host. The user never holds the host's password, because the ssh-proxy logs in to the host itself and relays the session.
+The ssh-proxy is the SSH worker. It carries an SSH session from a user to a host. Unlike the [session-gateway](../session-gateway/index.md), which will validate admission tickets and route sessions, the worker connects to target hosts, verifies their identities and handles target credentials. The user never holds the host's password, because the ssh-proxy logs in to the host itself and relays the session.
 
-Note that the ssh-proxy is a prototype. It doesn't call the authority yet. It connects every session to the test SSH host of the development environment, and it accepts tickets that nobody signed. Only run it for development.
+Note that the ssh-proxy is a prototype. It doesn't call the authority's `WorkerSessionService` yet. It connects every session to the test SSH host of the development environment, and it accepts tickets that nobody signed. Only run it for development.
 
 ## Open a session
 
