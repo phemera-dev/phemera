@@ -13,7 +13,7 @@ import (
 // ErrAssetAccessDenied means the user may not access the requested asset.
 var ErrAssetAccessDenied = errors.New("access to the asset is denied")
 
-// TicketLifetime is how long a gateway can redeem a ticket after it was
+// TicketLifetime is how long a worker can redeem a ticket after it was
 // issued, and how long it can then fetch the session's credential.
 const TicketLifetime = time.Minute
 

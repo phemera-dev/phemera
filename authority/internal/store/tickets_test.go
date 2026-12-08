@@ -89,7 +89,7 @@ var _ = Describe("TicketReadWriter", func() {
 	})
 
 	When("the ticket is stored", func() {
-		sessionID := model.GatewaySessionID{7}
+		sessionID := model.AccessSessionID{7}
 
 		BeforeEach(func(ctx SpecContext) {
 			Expect(unit.Commit(ctx)).To(Succeed())
@@ -106,7 +106,7 @@ var _ = Describe("TicketReadWriter", func() {
 			return redeemed, err
 		}
 
-		issue := func(ctx SpecContext, id model.GatewaySessionID, now time.Time) (model.Ticket, error) {
+		issue := func(ctx SpecContext, id model.AccessSessionID, now time.Time) (model.Ticket, error) {
 			var issued model.Ticket
 
 			issuing := data.NewUnit()
@@ -161,14 +161,14 @@ var _ = Describe("TicketReadWriter", func() {
 				start := make(chan struct{})
 				results := make(chan error, 2)
 
-				for _, workerSession := range []model.GatewaySessionID{{7}, {8}} {
+				for _, accessSessionID := range []model.AccessSessionID{{7}, {8}} {
 					go func() {
 						<-start
 
 						var redeemed model.Ticket
 
 						unit := data.NewUnit()
-						unit.Tickets().Redeem(ticket.ID, workerSession, issuedAt, &redeemed)
+						unit.Tickets().Redeem(ticket.ID, accessSessionID, issuedAt, &redeemed)
 
 						results <- unit.Commit(ctx)
 					}()
@@ -202,7 +202,7 @@ var _ = Describe("TicketReadWriter", func() {
 			It("refuses a session before its ticket is redeemed", func(ctx SpecContext) {
 				_, err := issue(ctx, sessionID, issuedAt.Add(time.Second))
 
-				Expect(err).To(MatchError(model.ErrGatewaySessionNotFound))
+				Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
 			})
 
 			When("the ticket is redeemed", func() {
@@ -225,7 +225,7 @@ var _ = Describe("TicketReadWriter", func() {
 					Expect(err).NotTo(HaveOccurred())
 
 					_, err = issue(ctx, sessionID, issuedAt.Add(time.Second))
-					Expect(err).To(MatchError(model.ErrGatewaySessionNotFound))
+					Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
 				},
 					Entry("address", []string{"host"}, `"changed.example"`),
 					Entry("port", []string{"port"}, "2022"),
@@ -241,7 +241,7 @@ var _ = Describe("TicketReadWriter", func() {
 					Expect(err).NotTo(HaveOccurred())
 
 					_, err = issue(ctx, sessionID, issuedAt.Add(time.Second))
-					Expect(err).To(MatchError(model.ErrGatewaySessionNotFound))
+					Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
 				})
 
 				It("allows exactly one concurrent credential claim", func(ctx SpecContext) {
@@ -265,7 +265,7 @@ var _ = Describe("TicketReadWriter", func() {
 					}
 
 					Expect(first).To(Succeed())
-					Expect(second).To(MatchError(model.ErrGatewaySessionNotFound))
+					Expect(second).To(MatchError(model.ErrAccessSessionNotFound))
 				})
 
 				It("issues the credential once", func(ctx SpecContext) {
@@ -274,19 +274,19 @@ var _ = Describe("TicketReadWriter", func() {
 
 					_, err = issue(ctx, sessionID, issuedAt.Add(3*time.Second))
 
-					Expect(err).To(MatchError(model.ErrGatewaySessionNotFound))
+					Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
 				})
 
 				It("refuses a session whose ticket expired", func(ctx SpecContext) {
 					_, err := issue(ctx, sessionID, expiresAt)
 
-					Expect(err).To(MatchError(model.ErrGatewaySessionNotFound))
+					Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
 				})
 
 				It("refuses another session", func(ctx SpecContext) {
-					_, err := issue(ctx, model.GatewaySessionID{8}, issuedAt.Add(2*time.Second))
+					_, err := issue(ctx, model.AccessSessionID{8}, issuedAt.Add(2*time.Second))
 
-					Expect(err).To(MatchError(model.ErrGatewaySessionNotFound))
+					Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
 				})
 			})
 		})

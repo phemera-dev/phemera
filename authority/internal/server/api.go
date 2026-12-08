@@ -64,13 +64,14 @@ func externalAPIServer(
 	return newServer(address, tlsConfig, mux)
 }
 
-// internalAPIServer serves the calls of gateways and workers. It refuses
-// unauthenticated calls unless the development bypass is enabled.
+// internalAPIServer serves internal workload calls. WorkerSessionService is
+// intended only for workers. Until workload authentication and role checks
+// are implemented, the development bypass permits any caller.
 func internalAPIServer(
 	cfg config.InternalAPI,
 	certificate *certreload.Certificate,
 	clk clock.Service,
-	gatewaySessions *service.GatewaySessions,
+	accessSessions *service.AccessSessions,
 ) *http.Server {
 	options := connect.WithInterceptors(
 		requestlog.Interceptor(clk),
@@ -80,7 +81,7 @@ func internalAPIServer(
 	)
 
 	mux := http.NewServeMux()
-	mux.Handle(authorityv1connect.NewGatewaySessionServiceHandler(api.NewGatewaySessionService(gatewaySessions), options))
+	mux.Handle(authorityv1connect.NewWorkerSessionServiceHandler(api.NewWorkerSessionService(accessSessions), options))
 
 	return newServer(cfg.ListenAddress, &tls.Config{GetCertificate: certificate.Get}, mux)
 }

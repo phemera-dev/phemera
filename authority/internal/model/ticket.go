@@ -12,10 +12,10 @@ var (
 	// ErrTicketNotRedeemable means no ticket with the given ID can be
 	// redeemed: there is none, it expired or it was redeemed before.
 	ErrTicketNotRedeemable = errors.New("the ticket is unknown, expired or already redeemed")
-	// ErrGatewaySessionNotFound means no gateway session with the given ID
+	// ErrAccessSessionNotFound means no access session with the given ID
 	// waits for its credential: there is none, its ticket expired or the
 	// credential was issued before.
-	ErrGatewaySessionNotFound = errors.New("no session with this ID waits for its credential")
+	ErrAccessSessionNotFound = errors.New("no session with this ID waits for its credential")
 )
 
 // TicketID identifies a ticket.
@@ -36,26 +36,26 @@ func (id TicketID) String() string {
 	return uuid.UUID(id).String()
 }
 
-// GatewaySessionID identifies the session that a gateway opens with a
-// ticket.
-type GatewaySessionID uuid.UUID
+// AccessSessionID identifies an asset access session, independently of its
+// routing gateway or assigned worker. It is distinct from a login SessionID.
+type AccessSessionID uuid.UUID
 
-// NewGatewaySessionID returns the ID for a new gateway session.
-func NewGatewaySessionID() (GatewaySessionID, error) {
+// NewAccessSessionID returns the ID for a new access session.
+func NewAccessSessionID() (AccessSessionID, error) {
 	id, err := uuid.NewRandom()
 	if err != nil {
-		return GatewaySessionID{}, fmt.Errorf("creating a gateway session ID: %w", err)
+		return AccessSessionID{}, fmt.Errorf("creating an access session ID: %w", err)
 	}
 
-	return GatewaySessionID(id), nil
+	return AccessSessionID(id), nil
 }
 
 // String returns the ID in the form xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx.
-func (id GatewaySessionID) String() string {
+func (id AccessSessionID) String() string {
 	return uuid.UUID(id).String()
 }
 
-// Ticket records an approved asset access request. A gateway redeems it once,
+// Ticket records an approved asset access request. A worker redeems it once,
 // before it expires, and opens a session with it.
 type Ticket struct {
 	ID        TicketID
@@ -74,14 +74,14 @@ type TicketReadWriter interface {
 	// Add records the insert of ticket.
 	Add(ticket *Ticket)
 	// Redeem records that the ticket with the ID is redeemed at now for the
-	// gateway session sessionID. At Commit it fills redeemed with the
-	// ticket. Commit returns ErrTicketNotRedeemable if there is no such
+	// access session sessionID. At Commit it fills redeemed with the ticket.
+	// Commit returns ErrTicketNotRedeemable if there is no such
 	// ticket, if it expires at now or earlier, or if it was redeemed before.
-	Redeem(id TicketID, sessionID GatewaySessionID, now time.Time, redeemed *Ticket)
-	// IssueCredential records that the credential for the gateway session
+	Redeem(id TicketID, sessionID AccessSessionID, now time.Time, redeemed *Ticket)
+	// IssueCredential records that the credential for the access session
 	// sessionID is issued at now. At Commit it fills ticket with the ticket
-	// that opened the session. Commit returns ErrGatewaySessionNotFound if
+	// that opened the session. Commit returns ErrAccessSessionNotFound if
 	// no ticket was redeemed for the session, if the ticket expires at now
 	// or earlier, or if the credential was issued before.
-	IssueCredential(sessionID GatewaySessionID, now time.Time, ticket *Ticket)
+	IssueCredential(sessionID AccessSessionID, now time.Time, ticket *Ticket)
 }

@@ -6,12 +6,13 @@ import "buf/validate/validate.proto";
 
 option go_package = "github.com/phemera-dev/phemera/gen/phemera/authority/v1;authorityv1";
 
-// GatewaySessionService opens the session that a ticket allows, for a gateway
-// like the ssh-proxy. Only the authority's internal API serves it. The
+// WorkerSessionService opens the session that a ticket allows, for a worker
+// like the ssh-proxy. Only the authority's internal API serves it. Session
+// gateways route sessions and must not receive target credentials. The
 // internal API rejects unauthenticated calls unless the development-only
 // workload authentication bypass is enabled. The bypass does not establish
-// a workload identity.
-service GatewaySessionService {
+// a workload identity or enforce the worker role.
+service WorkerSessionService {
   // PrepareSession redeems a ticket and returns the SSH host of the ticket's
   // asset. A ticket can be redeemed once, and only within a minute after it
   // was issued. A ticket that is unknown, expired or already redeemed fails
@@ -19,7 +20,7 @@ service GatewaySessionService {
   // access the asset. The ticket counts as redeemed in both cases.
   rpc PrepareSession(PrepareSessionRequest) returns (PrepareSessionResponse);
   // IssueSessionCredential returns the password for the prepared SSH target
-  // when the observed host key matches. The gateway can request it immediately
+  // when the observed host key matches. The worker can request it immediately
   // after PrepareSession succeeds, until the ticket expires one minute after
   // issuance. An unknown session, an expired ticket, an already-issued
   // credential, or a change to the prepared target returns not_found.
@@ -29,9 +30,9 @@ service GatewaySessionService {
   rpc IssueSessionCredential(IssueSessionCredentialRequest) returns (IssueSessionCredentialResponse);
 }
 
-// PrepareSessionRequest is the input of GatewaySessionService.PrepareSession.
+// PrepareSessionRequest is the input of WorkerSessionService.PrepareSession.
 message PrepareSessionRequest {
-  // Ticket is the ticket that the client sent to the gateway. For now, it is
+  // Ticket is the admission ticket that the worker received. For now, it is
   // the ID that TicketService.CreateTicket returns. A value that is no ticket
   // fails like an unknown ticket.
   //
@@ -42,7 +43,7 @@ message PrepareSessionRequest {
   }];
 }
 
-// PrepareSessionResponse is the result of GatewaySessionService.PrepareSession.
+// PrepareSessionResponse is the result of WorkerSessionService.PrepareSession.
 message PrepareSessionResponse {
   // SessionID identifies the session in IssueSessionCredential. It is a UUID.
   string session_id = 1;
@@ -50,16 +51,16 @@ message PrepareSessionResponse {
   string host = 2;
   // Port is the TCP port that the host's SSH server listens on.
   uint32 port = 3;
-  // UserName is the user that the gateway logs in as on the host.
+  // UserName is the user that the worker logs in as on the host.
   string user_name = 4;
   // HostKey is the host's public key as the key type and the key in base64,
-  // like "ssh-ed25519 AAAAC3...". The gateway connects only to a host that
+  // like "ssh-ed25519 AAAAC3...". The worker connects only to a host that
   // presents this key.
   string host_key = 5;
 }
 
 // IssueSessionCredentialRequest is the input of
-// GatewaySessionService.IssueSessionCredential.
+// WorkerSessionService.IssueSessionCredential.
 message IssueSessionCredentialRequest {
   // SessionID is the session ID that PrepareSession returned. It is a UUID.
   string session_id = 1 [(buf.validate.field).string.uuid = true];
@@ -74,9 +75,9 @@ message IssueSessionCredentialRequest {
 }
 
 // IssueSessionCredentialResponse is the result of
-// GatewaySessionService.IssueSessionCredential.
+// WorkerSessionService.IssueSessionCredential.
 message IssueSessionCredentialResponse {
-  // Credential is what the gateway logs in to the host with.
+  // Credential is what the worker logs in to the host with.
   oneof credential {
     // Password is the password of the user on the host.
     string password = 1;

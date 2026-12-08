@@ -22,13 +22,13 @@ import (
 	"github.com/phemera-dev/phemera/internal/secretengine"
 )
 
-var _ = Describe("GatewaySessionService", func() {
+var _ = Describe("WorkerSessionService", func() {
 	const hostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0"
 
 	start := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
 
 	var (
-		client  authorityv1connect.GatewaySessionServiceClient
+		client  authorityv1connect.WorkerSessionServiceClient
 		tickets *service.Tickets
 		setNow  func(time.Time)
 		alice   model.UserID
@@ -55,12 +55,12 @@ var _ = Describe("GatewaySessionService", func() {
 			service.SSHSecretInput{Kind: model.SSHSecretKindPassword, Value: secret.NewBytes([]byte("test-password"))})
 		Expect(err).NotTo(HaveOccurred())
 
-		sessions := service.NewGatewaySessions(data, engines, clk)
-		_, handler := authorityv1connect.NewGatewaySessionServiceHandler(NewGatewaySessionService(sessions),
+		sessions := service.NewAccessSessions(data, engines, clk)
+		_, handler := authorityv1connect.NewWorkerSessionServiceHandler(NewWorkerSessionService(sessions),
 			connect.WithInterceptors(validate.NewInterceptor()))
 		server := httptest.NewServer(handler)
 		DeferCleanup(server.Close)
-		client = authorityv1connect.NewGatewaySessionServiceClient(server.Client(), server.URL)
+		client = authorityv1connect.NewWorkerSessionServiceClient(server.Client(), server.URL)
 	})
 
 	newTicket := func(ctx SpecContext) string {

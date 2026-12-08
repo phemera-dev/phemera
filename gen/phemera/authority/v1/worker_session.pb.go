@@ -2,7 +2,7 @@
 // versions:
 // 	protoc-gen-go v1.36.12
 // 	protoc        (unknown)
-// source: phemera/authority/v1/gateway_session.proto
+// source: phemera/authority/v1/worker_session.proto
 
 package authorityv1
 
@@ -22,10 +22,10 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// PrepareSessionRequest is the input of GatewaySessionService.PrepareSession.
+// PrepareSessionRequest is the input of WorkerSessionService.PrepareSession.
 type PrepareSessionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Ticket is the ticket that the client sent to the gateway. For now, it is
+	// Ticket is the admission ticket that the worker received. For now, it is
 	// the ID that TicketService.CreateTicket returns. A value that is no ticket
 	// fails like an unknown ticket.
 	//
@@ -37,7 +37,7 @@ type PrepareSessionRequest struct {
 
 func (x *PrepareSessionRequest) Reset() {
 	*x = PrepareSessionRequest{}
-	mi := &file_phemera_authority_v1_gateway_session_proto_msgTypes[0]
+	mi := &file_phemera_authority_v1_worker_session_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -49,7 +49,7 @@ func (x *PrepareSessionRequest) String() string {
 func (*PrepareSessionRequest) ProtoMessage() {}
 
 func (x *PrepareSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_phemera_authority_v1_gateway_session_proto_msgTypes[0]
+	mi := &file_phemera_authority_v1_worker_session_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -62,7 +62,7 @@ func (x *PrepareSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareSessionRequest.ProtoReflect.Descriptor instead.
 func (*PrepareSessionRequest) Descriptor() ([]byte, []int) {
-	return file_phemera_authority_v1_gateway_session_proto_rawDescGZIP(), []int{0}
+	return file_phemera_authority_v1_worker_session_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *PrepareSessionRequest) GetTicket() string {
@@ -72,7 +72,7 @@ func (x *PrepareSessionRequest) GetTicket() string {
 	return ""
 }
 
-// PrepareSessionResponse is the result of GatewaySessionService.PrepareSession.
+// PrepareSessionResponse is the result of WorkerSessionService.PrepareSession.
 type PrepareSessionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// SessionID identifies the session in IssueSessionCredential. It is a UUID.
@@ -81,10 +81,10 @@ type PrepareSessionResponse struct {
 	Host string `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
 	// Port is the TCP port that the host's SSH server listens on.
 	Port uint32 `protobuf:"varint,3,opt,name=port,proto3" json:"port,omitempty"`
-	// UserName is the user that the gateway logs in as on the host.
+	// UserName is the user that the worker logs in as on the host.
 	UserName string `protobuf:"bytes,4,opt,name=user_name,json=userName,proto3" json:"user_name,omitempty"`
 	// HostKey is the host's public key as the key type and the key in base64,
-	// like "ssh-ed25519 AAAAC3...". The gateway connects only to a host that
+	// like "ssh-ed25519 AAAAC3...". The worker connects only to a host that
 	// presents this key.
 	HostKey       string `protobuf:"bytes,5,opt,name=host_key,json=hostKey,proto3" json:"host_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -93,7 +93,7 @@ type PrepareSessionResponse struct {
 
 func (x *PrepareSessionResponse) Reset() {
 	*x = PrepareSessionResponse{}
-	mi := &file_phemera_authority_v1_gateway_session_proto_msgTypes[1]
+	mi := &file_phemera_authority_v1_worker_session_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -105,7 +105,7 @@ func (x *PrepareSessionResponse) String() string {
 func (*PrepareSessionResponse) ProtoMessage() {}
 
 func (x *PrepareSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_phemera_authority_v1_gateway_session_proto_msgTypes[1]
+	mi := &file_phemera_authority_v1_worker_session_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -118,7 +118,7 @@ func (x *PrepareSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareSessionResponse.ProtoReflect.Descriptor instead.
 func (*PrepareSessionResponse) Descriptor() ([]byte, []int) {
-	return file_phemera_authority_v1_gateway_session_proto_rawDescGZIP(), []int{1}
+	return file_phemera_authority_v1_worker_session_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *PrepareSessionResponse) GetSessionId() string {
@@ -157,7 +157,7 @@ func (x *PrepareSessionResponse) GetHostKey() string {
 }
 
 // IssueSessionCredentialRequest is the input of
-// GatewaySessionService.IssueSessionCredential.
+// WorkerSessionService.IssueSessionCredential.
 type IssueSessionCredentialRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// SessionID is the session ID that PrepareSession returned. It is a UUID.
@@ -173,7 +173,7 @@ type IssueSessionCredentialRequest struct {
 
 func (x *IssueSessionCredentialRequest) Reset() {
 	*x = IssueSessionCredentialRequest{}
-	mi := &file_phemera_authority_v1_gateway_session_proto_msgTypes[2]
+	mi := &file_phemera_authority_v1_worker_session_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -185,7 +185,7 @@ func (x *IssueSessionCredentialRequest) String() string {
 func (*IssueSessionCredentialRequest) ProtoMessage() {}
 
 func (x *IssueSessionCredentialRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_phemera_authority_v1_gateway_session_proto_msgTypes[2]
+	mi := &file_phemera_authority_v1_worker_session_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -198,7 +198,7 @@ func (x *IssueSessionCredentialRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IssueSessionCredentialRequest.ProtoReflect.Descriptor instead.
 func (*IssueSessionCredentialRequest) Descriptor() ([]byte, []int) {
-	return file_phemera_authority_v1_gateway_session_proto_rawDescGZIP(), []int{2}
+	return file_phemera_authority_v1_worker_session_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *IssueSessionCredentialRequest) GetSessionId() string {
@@ -216,10 +216,10 @@ func (x *IssueSessionCredentialRequest) GetObservedHostKey() string {
 }
 
 // IssueSessionCredentialResponse is the result of
-// GatewaySessionService.IssueSessionCredential.
+// WorkerSessionService.IssueSessionCredential.
 type IssueSessionCredentialResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Credential is what the gateway logs in to the host with.
+	// Credential is what the worker logs in to the host with.
 	//
 	// Types that are valid to be assigned to Credential:
 	//
@@ -231,7 +231,7 @@ type IssueSessionCredentialResponse struct {
 
 func (x *IssueSessionCredentialResponse) Reset() {
 	*x = IssueSessionCredentialResponse{}
-	mi := &file_phemera_authority_v1_gateway_session_proto_msgTypes[3]
+	mi := &file_phemera_authority_v1_worker_session_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -243,7 +243,7 @@ func (x *IssueSessionCredentialResponse) String() string {
 func (*IssueSessionCredentialResponse) ProtoMessage() {}
 
 func (x *IssueSessionCredentialResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_phemera_authority_v1_gateway_session_proto_msgTypes[3]
+	mi := &file_phemera_authority_v1_worker_session_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -256,7 +256,7 @@ func (x *IssueSessionCredentialResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IssueSessionCredentialResponse.ProtoReflect.Descriptor instead.
 func (*IssueSessionCredentialResponse) Descriptor() ([]byte, []int) {
-	return file_phemera_authority_v1_gateway_session_proto_rawDescGZIP(), []int{3}
+	return file_phemera_authority_v1_worker_session_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *IssueSessionCredentialResponse) GetCredential() isIssueSessionCredentialResponse_Credential {
@@ -286,11 +286,11 @@ type IssueSessionCredentialResponse_Password struct {
 
 func (*IssueSessionCredentialResponse_Password) isIssueSessionCredentialResponse_Credential() {}
 
-var File_phemera_authority_v1_gateway_session_proto protoreflect.FileDescriptor
+var File_phemera_authority_v1_worker_session_proto protoreflect.FileDescriptor
 
-const file_phemera_authority_v1_gateway_session_proto_rawDesc = "" +
+const file_phemera_authority_v1_worker_session_proto_rawDesc = "" +
 	"\n" +
-	"*phemera/authority/v1/gateway_session.proto\x12\x14phemera.authority.v1\x1a\x1bbuf/validate/validate.proto\";\n" +
+	")phemera/authority/v1/worker_session.proto\x12\x14phemera.authority.v1\x1a\x1bbuf/validate/validate.proto\";\n" +
 	"\x15PrepareSessionRequest\x12\"\n" +
 	"\x06ticket\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05 \x01(\x80 R\x06ticket\"\x97\x01\n" +
@@ -309,35 +309,35 @@ const file_phemera_authority_v1_gateway_session_proto_rawDesc = "" +
 	"\x1eIssueSessionCredentialResponse\x12\x1c\n" +
 	"\bpassword\x18\x01 \x01(\tH\x00R\bpasswordB\f\n" +
 	"\n" +
-	"credential2\x8a\x02\n" +
-	"\x15GatewaySessionService\x12k\n" +
+	"credential2\x89\x02\n" +
+	"\x14WorkerSessionService\x12k\n" +
 	"\x0ePrepareSession\x12+.phemera.authority.v1.PrepareSessionRequest\x1a,.phemera.authority.v1.PrepareSessionResponse\x12\x83\x01\n" +
 	"\x16IssueSessionCredential\x123.phemera.authority.v1.IssueSessionCredentialRequest\x1a4.phemera.authority.v1.IssueSessionCredentialResponseBEZCgithub.com/phemera-dev/phemera/gen/phemera/authority/v1;authorityv1b\x06proto3"
 
 var (
-	file_phemera_authority_v1_gateway_session_proto_rawDescOnce sync.Once
-	file_phemera_authority_v1_gateway_session_proto_rawDescData []byte
+	file_phemera_authority_v1_worker_session_proto_rawDescOnce sync.Once
+	file_phemera_authority_v1_worker_session_proto_rawDescData []byte
 )
 
-func file_phemera_authority_v1_gateway_session_proto_rawDescGZIP() []byte {
-	file_phemera_authority_v1_gateway_session_proto_rawDescOnce.Do(func() {
-		file_phemera_authority_v1_gateway_session_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_phemera_authority_v1_gateway_session_proto_rawDesc), len(file_phemera_authority_v1_gateway_session_proto_rawDesc)))
+func file_phemera_authority_v1_worker_session_proto_rawDescGZIP() []byte {
+	file_phemera_authority_v1_worker_session_proto_rawDescOnce.Do(func() {
+		file_phemera_authority_v1_worker_session_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_phemera_authority_v1_worker_session_proto_rawDesc), len(file_phemera_authority_v1_worker_session_proto_rawDesc)))
 	})
-	return file_phemera_authority_v1_gateway_session_proto_rawDescData
+	return file_phemera_authority_v1_worker_session_proto_rawDescData
 }
 
-var file_phemera_authority_v1_gateway_session_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
-var file_phemera_authority_v1_gateway_session_proto_goTypes = []any{
+var file_phemera_authority_v1_worker_session_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_phemera_authority_v1_worker_session_proto_goTypes = []any{
 	(*PrepareSessionRequest)(nil),          // 0: phemera.authority.v1.PrepareSessionRequest
 	(*PrepareSessionResponse)(nil),         // 1: phemera.authority.v1.PrepareSessionResponse
 	(*IssueSessionCredentialRequest)(nil),  // 2: phemera.authority.v1.IssueSessionCredentialRequest
 	(*IssueSessionCredentialResponse)(nil), // 3: phemera.authority.v1.IssueSessionCredentialResponse
 }
-var file_phemera_authority_v1_gateway_session_proto_depIdxs = []int32{
-	0, // 0: phemera.authority.v1.GatewaySessionService.PrepareSession:input_type -> phemera.authority.v1.PrepareSessionRequest
-	2, // 1: phemera.authority.v1.GatewaySessionService.IssueSessionCredential:input_type -> phemera.authority.v1.IssueSessionCredentialRequest
-	1, // 2: phemera.authority.v1.GatewaySessionService.PrepareSession:output_type -> phemera.authority.v1.PrepareSessionResponse
-	3, // 3: phemera.authority.v1.GatewaySessionService.IssueSessionCredential:output_type -> phemera.authority.v1.IssueSessionCredentialResponse
+var file_phemera_authority_v1_worker_session_proto_depIdxs = []int32{
+	0, // 0: phemera.authority.v1.WorkerSessionService.PrepareSession:input_type -> phemera.authority.v1.PrepareSessionRequest
+	2, // 1: phemera.authority.v1.WorkerSessionService.IssueSessionCredential:input_type -> phemera.authority.v1.IssueSessionCredentialRequest
+	1, // 2: phemera.authority.v1.WorkerSessionService.PrepareSession:output_type -> phemera.authority.v1.PrepareSessionResponse
+	3, // 3: phemera.authority.v1.WorkerSessionService.IssueSessionCredential:output_type -> phemera.authority.v1.IssueSessionCredentialResponse
 	2, // [2:4] is the sub-list for method output_type
 	0, // [0:2] is the sub-list for method input_type
 	0, // [0:0] is the sub-list for extension type_name
@@ -345,29 +345,29 @@ var file_phemera_authority_v1_gateway_session_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for field type_name
 }
 
-func init() { file_phemera_authority_v1_gateway_session_proto_init() }
-func file_phemera_authority_v1_gateway_session_proto_init() {
-	if File_phemera_authority_v1_gateway_session_proto != nil {
+func init() { file_phemera_authority_v1_worker_session_proto_init() }
+func file_phemera_authority_v1_worker_session_proto_init() {
+	if File_phemera_authority_v1_worker_session_proto != nil {
 		return
 	}
-	file_phemera_authority_v1_gateway_session_proto_msgTypes[3].OneofWrappers = []any{
+	file_phemera_authority_v1_worker_session_proto_msgTypes[3].OneofWrappers = []any{
 		(*IssueSessionCredentialResponse_Password)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_phemera_authority_v1_gateway_session_proto_rawDesc), len(file_phemera_authority_v1_gateway_session_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_phemera_authority_v1_worker_session_proto_rawDesc), len(file_phemera_authority_v1_worker_session_proto_rawDesc)),
 			NumEnums:      0,
 			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_phemera_authority_v1_gateway_session_proto_goTypes,
-		DependencyIndexes: file_phemera_authority_v1_gateway_session_proto_depIdxs,
-		MessageInfos:      file_phemera_authority_v1_gateway_session_proto_msgTypes,
+		GoTypes:           file_phemera_authority_v1_worker_session_proto_goTypes,
+		DependencyIndexes: file_phemera_authority_v1_worker_session_proto_depIdxs,
+		MessageInfos:      file_phemera_authority_v1_worker_session_proto_msgTypes,
 	}.Build()
-	File_phemera_authority_v1_gateway_session_proto = out.File
-	file_phemera_authority_v1_gateway_session_proto_goTypes = nil
-	file_phemera_authority_v1_gateway_session_proto_depIdxs = nil
+	File_phemera_authority_v1_worker_session_proto = out.File
+	file_phemera_authority_v1_worker_session_proto_goTypes = nil
+	file_phemera_authority_v1_worker_session_proto_depIdxs = nil
 }

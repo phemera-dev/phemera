@@ -16,7 +16,7 @@ import (
 	"github.com/phemera-dev/phemera/internal/secretengine"
 )
 
-var _ = Describe("GatewaySessions", func() {
+var _ = Describe("AccessSessions", func() {
 	const (
 		hostKey      = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0"
 		otherHostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE8o44L9g84+2d7Hm9VHYCBEaKHvrId0xV/jJBGV3qfb"
@@ -27,7 +27,7 @@ var _ = Describe("GatewaySessions", func() {
 	var (
 		assets   *Assets
 		tickets  *Tickets
-		sessions *GatewaySessions
+		sessions *AccessSessions
 		engine   *fakeEngine
 		setNow   func(time.Time)
 		alice    model.UserID
@@ -44,7 +44,7 @@ var _ = Describe("GatewaySessions", func() {
 		engines := secretengine.NewEngines(map[string]secretengine.Engine{"test-engine": engine})
 		assets = NewAssets(data.Projects(), data.Assets(), data, engines, "test-engine")
 		tickets = NewTickets(data, clk)
-		sessions = NewGatewaySessions(data, engines, clk)
+		sessions = NewAccessSessions(data, engines, clk)
 		alice = storetest.AddUser(ctx, data, "alice")
 
 		_, err := NewProjects(data.Projects(), data).Create(ctx, "payments")
@@ -137,7 +137,7 @@ var _ = Describe("GatewaySessions", func() {
 	})
 
 	Describe("IssueCredential", func() {
-		prepare := func(ctx SpecContext, assetID model.AssetID) model.GatewaySessionID {
+		prepare := func(ctx SpecContext, assetID model.AssetID) model.AccessSessionID {
 			GinkgoHelper()
 
 			prepared, err := sessions.Prepare(ctx, newTicket(ctx, assetID))
@@ -181,7 +181,7 @@ var _ = Describe("GatewaySessions", func() {
 			allowed = true
 			_, err = sessions.IssueCredential(ctx, sessionID, hostKey)
 
-			Expect(err).To(MatchError(model.ErrGatewaySessionNotFound))
+			Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
 			Expect(engine.fetches).To(BeZero())
 		})
 
@@ -192,7 +192,7 @@ var _ = Describe("GatewaySessions", func() {
 
 			_, err = sessions.IssueCredential(ctx, sessionID, hostKey)
 
-			Expect(err).To(MatchError(model.ErrGatewaySessionNotFound))
+			Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
 		})
 
 		It("refuses a host key that isn't the asset's, and ends the session", func(ctx SpecContext) {
@@ -202,7 +202,7 @@ var _ = Describe("GatewaySessions", func() {
 			Expect(err).To(MatchError(ErrHostKeyMismatch))
 
 			_, err = sessions.IssueCredential(ctx, sessionID, hostKey)
-			Expect(err).To(MatchError(model.ErrGatewaySessionNotFound))
+			Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
 		})
 
 		It("refuses a session whose ticket expired", func(ctx SpecContext) {
@@ -212,13 +212,13 @@ var _ = Describe("GatewaySessions", func() {
 
 			_, err := sessions.IssueCredential(ctx, sessionID, hostKey)
 
-			Expect(err).To(MatchError(model.ErrGatewaySessionNotFound))
+			Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
 		})
 
 		It("refuses a session that was never prepared", func(ctx SpecContext) {
-			_, err := sessions.IssueCredential(ctx, model.GatewaySessionID{9}, hostKey)
+			_, err := sessions.IssueCredential(ctx, model.AccessSessionID{9}, hostKey)
 
-			Expect(err).To(MatchError(model.ErrGatewaySessionNotFound))
+			Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
 		})
 
 		It("refuses an asset whose user logs in with a private key", func(ctx SpecContext) {

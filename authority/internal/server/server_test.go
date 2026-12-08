@@ -218,7 +218,7 @@ func TestNewAuthorityServersRequiresWorkloadAuthenticationUnlessDevelopmentBypas
 			server := httptest.NewTLSServer(servers.internalAPI.Handler)
 			t.Cleanup(server.Close)
 
-			client := authorityv1connect.NewGatewaySessionServiceClient(server.Client(), server.URL)
+			client := authorityv1connect.NewWorkerSessionServiceClient(server.Client(), server.URL)
 
 			// act and assert: invalid requests reach validation only with the bypass.
 			_, err = client.PrepareSession(t.Context(), connect.NewRequest(&authorityv1.PrepareSessionRequest{}))

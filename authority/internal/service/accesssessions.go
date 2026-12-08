@@ -14,94 +14,94 @@ import (
 )
 
 var (
-	// ErrHostKeyMismatch means the host that a gateway reached presented
+	// ErrHostKeyMismatch means the host that a worker reached presented
 	// another key than the asset's host key.
 	ErrHostKeyMismatch = errors.New("the host presented another key than the asset's host key")
 	// ErrCredentialUnsupported means the asset's user logs in with a kind of
-	// secret that a gateway can't get yet.
-	ErrCredentialUnsupported = errors.New("the asset's user logs in with a private key, which a gateway can't get yet")
+	// secret that a worker can't get yet.
+	ErrCredentialUnsupported = errors.New("the asset's user logs in with a private key, which a worker can't get yet")
 )
 
-// PreparedGatewaySession is a gateway session that a ticket opened, and the
-// SSH host it connects to. Its target holds no secret.
-type PreparedGatewaySession struct {
-	ID     model.GatewaySessionID
+// PreparedSession identifies a prepared access session and its SSH target.
+// Its target holds no secret.
+type PreparedSession struct {
+	ID     model.AccessSessionID
 	Target model.SSHTarget
 }
 
-// GatewaySessions redeems tickets for gateways and gives them what they log
-// in to a session's host with.
-type GatewaySessions struct {
+// AccessSessions manages the authority-side lifecycle of asset access
+// sessions. Workers redeem tickets and request target credentials through it.
+// Session gateways route access sessions without receiving target credentials.
+type AccessSessions struct {
 	units     model.UnitFactory
 	engines   *secretengine.Engines
 	clk       clock.Service
 	authorize func(context.Context, model.UserID, model.AssetID) bool
 }
 
-// NewGatewaySessions returns GatewaySessions that write in units of work from
-// units, fetch passwords from engines and take the
-// time from clk.
-func NewGatewaySessions(
+// NewAccessSessions returns AccessSessions that write in units of work from
+// units, fetch passwords from engines and take the time from clk.
+func NewAccessSessions(
 	units model.UnitFactory,
 	engines *secretengine.Engines,
 	clk clock.Service,
-) *GatewaySessions {
-	return &GatewaySessions{units: units, engines: engines, clk: clk, authorize: bindingsAllowAssetAccess}
+) *AccessSessions {
+	return &AccessSessions{units: units, engines: engines, clk: clk, authorize: bindingsAllowAssetAccess}
 }
 
-// Prepare redeems the ticket with the ID for a new gateway session and
+// Prepare redeems the ticket with the ID for a new session and
 // returns the session with the host of the ticket's asset. A ticket can be
 // redeemed once, and only before it expires.
 //
 // It returns model.ErrTicketNotRedeemable for a ticket that is unknown,
 // expired or redeemed, and ErrAssetAccessDenied if the user may no longer
 // access the asset. The ticket counts as redeemed in both cases.
-func (g *GatewaySessions) Prepare(ctx context.Context, ticketID model.TicketID) (PreparedGatewaySession, error) {
-	sessionID, err := model.NewGatewaySessionID()
+func (a *AccessSessions) Prepare(ctx context.Context, ticketID model.TicketID) (PreparedSession, error) {
+	sessionID, err := model.NewAccessSessionID()
 	if err != nil {
-		return PreparedGatewaySession{}, err
+		return PreparedSession{}, err
 	}
 
 	var ticket model.Ticket
 
-	unit := g.units.NewUnit()
-	unit.Tickets().Redeem(ticketID, sessionID, g.clk.Now(), &ticket)
+	unit := a.units.NewUnit()
+	unit.Tickets().Redeem(ticketID, sessionID, a.clk.Now(), &ticket)
 
 	err = unit.Commit(ctx)
 	if err != nil {
-		return PreparedGatewaySession{}, err
+		return PreparedSession{}, err
 	}
 
-	if !g.authorize(ctx, ticket.UserID, ticket.AssetID) {
-		return PreparedGatewaySession{}, ErrAssetAccessDenied
+	if !a.authorize(ctx, ticket.UserID, ticket.AssetID) {
+		return PreparedSession{}, ErrAssetAccessDenied
 	}
 
 	target := ticket.PreparedTarget
 	target.Secret = model.StoredSSHSecret{}
 
-	return PreparedGatewaySession{ID: sessionID, Target: target}, nil
+	return PreparedSession{ID: sessionID, Target: target}, nil
 }
 
-// IssueCredential returns the password that the gateway session logs in to
-// its host with. observedHostKey is the key that the host presented, in the
+// IssueCredential returns the password that the worker logs in to the
+// session's host with. observedHostKey is the key that the host presented, in the
 // form of model.SSHTarget.HostKey. A session gets its credential once, and
 // only before its ticket expires.
 //
-// It returns model.ErrGatewaySessionNotFound if no session with the ID waits
+// It returns model.ErrAccessSessionNotFound if no session with the ID waits
 // for its credential, ErrAssetAccessDenied if the user may no longer access
 // the asset, ErrHostKeyMismatch if observedHostKey isn't the asset's host
 // key, and ErrCredentialUnsupported if the asset's user logs in with a
 // private key. Once claimed, the credential request remains consumed even
 // if authorization, host-key verification or credential retrieval fails.
-func (g *GatewaySessions) IssueCredential(
+func (a *AccessSessions) IssueCredential(
 	ctx context.Context,
-	sessionID model.GatewaySessionID,
+	sessionID model.AccessSessionID,
 	observedHostKey string,
 ) (secret.Bytes, error) {
 	var ticket model.Ticket
 
-	unit := g.units.NewUnit()
-	unit.Tickets().IssueCredential(sessionID, g.clk.Now(), &ticket)
+	unit := a.units.NewUnit()
+	unit.Tickets().IssueCredential(sessionID, a.clk.Now(), &ticket)
 
 	err := unit.Commit(ctx)
 	if err != nil {
@@ -110,7 +110,7 @@ func (g *GatewaySessions) IssueCredential(
 
 	// Recheck the ticket owner's authorization before fetching the secret.
 	// Keep the claim consumed even if the user's access was revoked.
-	if !g.authorize(ctx, ticket.UserID, ticket.AssetID) {
+	if !a.authorize(ctx, ticket.UserID, ticket.AssetID) {
 		return secret.Bytes{}, ErrAssetAccessDenied
 	}
 
@@ -123,7 +123,7 @@ func (g *GatewaySessions) IssueCredential(
 		return secret.Bytes{}, ErrCredentialUnsupported
 	}
 
-	engine, err := g.engines.ByName(stored.EngineName)
+	engine, err := a.engines.ByName(stored.EngineName)
 	if err != nil {
 		return secret.Bytes{}, err
 	}

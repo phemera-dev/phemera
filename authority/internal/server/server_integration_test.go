@@ -90,7 +90,7 @@ var _ = Describe("the authority", func() {
 		}, SpecTimeout(30*time.Second))
 	})
 
-	When("a gateway calls the internal API", func() {
+	When("a worker calls the internal API", func() {
 		var authority runningAuthority
 
 		BeforeEach(func(ctx SpecContext) {
@@ -99,8 +99,8 @@ var _ = Describe("the authority", func() {
 			authority = serveAuthority(ctx, url)
 		}, NodeTimeout(30*time.Second))
 
-		It("refuses unauthenticated GatewaySessionService calls over TLS", func(ctx SpecContext) {
-			client := authorityv1connect.NewGatewaySessionServiceClient(
+		It("refuses unauthenticated WorkerSessionService calls over TLS", func(ctx SpecContext) {
+			client := authorityv1connect.NewWorkerSessionServiceClient(
 				clientTrusting(authority.internalCertFile), "https://"+authority.internalAddress)
 
 			_, err := client.PrepareSession(ctx, connect.NewRequest(&authorityv1.PrepareSessionRequest{
@@ -117,10 +117,10 @@ var _ = Describe("the authority", func() {
 			Expect(connect.CodeOf(err)).To(Equal(connect.CodeUnauthenticated))
 		}, SpecTimeout(30*time.Second))
 
-		It("doesn't find the GatewaySessionService on the external API", func(ctx SpecContext) {
+		It("doesn't find the WorkerSessionService on the external API", func(ctx SpecContext) {
 			procedures := []string{
-				authorityv1connect.GatewaySessionServicePrepareSessionProcedure,
-				authorityv1connect.GatewaySessionServiceIssueSessionCredentialProcedure,
+				authorityv1connect.WorkerSessionServicePrepareSessionProcedure,
+				authorityv1connect.WorkerSessionServiceIssueSessionCredentialProcedure,
 			}
 
 			for _, procedure := range procedures {

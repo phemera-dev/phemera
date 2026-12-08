@@ -3,7 +3,7 @@ INSERT INTO tickets (id, asset_id, user_id, created_at, expires_at)
 VALUES (@id, @asset_id, @user_id, @created_at, @expires_at)
 RETURNING xmin;
 
--- RedeemTicket redeems the ticket in one statement, so two gateways can't
+-- RedeemTicket redeems the ticket in one statement, so two workers can't
 -- both redeem it.
 -- name: RedeemTicket :one
 UPDATE tickets AS t

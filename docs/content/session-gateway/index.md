@@ -1,6 +1,6 @@
 # session-gateway
 
-The session-gateway is the planned public entry point for sessions. Today, `phemera connect` connects to the [ssh-proxy](../ssh-proxy/index.md) directly, so every user has to reach the ssh-proxy. Later, a user's client connects to the session-gateway instead, and the session-gateway passes the session on to the ssh-proxy.
+The session-gateway is the planned public entry point for sessions. Its role is admission-ticket validation and routing to an appropriate worker. It must not connect to target assets, retrieve target credentials or issue requests to `WorkerSessionService`. The [ssh-proxy](../ssh-proxy/index.md) is the SSH worker: it handles the SSH session, verifies the target host key and logs in to the target. Today, `phemera connect` connects directly to the ssh-proxy, so every user has to reach the worker. Later, clients connect to the session-gateway instead.
 
 Note that the session-gateway does nothing useful yet. It serves HTTPS and answers every request with `404`.
 

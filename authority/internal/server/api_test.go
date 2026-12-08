@@ -128,7 +128,7 @@ func externalAuthorityProcedures() []string {
 		services := file.Services()
 		for i := range services.Len() {
 			service := services.Get(i)
-			if service.FullName() == authorityv1connect.GatewaySessionServiceName {
+			if service.FullName() == authorityv1connect.WorkerSessionServiceName {
 				continue // Only the internal listener serves this service.
 			}
 

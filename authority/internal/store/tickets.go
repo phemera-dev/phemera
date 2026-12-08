@@ -43,10 +43,10 @@ func (t *TicketReadWriter) Add(ticket *model.Ticket) {
 }
 
 // Redeem records that the ticket with the ID is redeemed at now for the
-// gateway session sessionID. At Commit it fills redeemed with the ticket.
+// access session sessionID. At Commit it fills redeemed with the ticket.
 // Commit returns model.ErrTicketNotRedeemable if there is no such ticket, if
 // it expires at now or earlier, or if it was redeemed before.
-func (t *TicketReadWriter) Redeem(id model.TicketID, sessionID model.GatewaySessionID, now time.Time, redeemed *model.Ticket) {
+func (t *TicketReadWriter) Redeem(id model.TicketID, sessionID model.AccessSessionID, now time.Time, redeemed *model.Ticket) {
 	t.unit.add(func(ctx context.Context, queries *sqlc.Queries) error {
 		row, err := queries.RedeemTicket(ctx, sqlc.RedeemTicketParams{
 			Now:       databaseTime(now),
@@ -67,19 +67,19 @@ func (t *TicketReadWriter) Redeem(id model.TicketID, sessionID model.GatewaySess
 	})
 }
 
-// IssueCredential records that the credential for the gateway session
+// IssueCredential records that the credential for the access session
 // sessionID is issued at now. At Commit it fills ticket with the ticket that
-// opened the session. Commit returns model.ErrGatewaySessionNotFound if no
+// opened the session. Commit returns model.ErrAccessSessionNotFound if no
 // ticket was redeemed for the session, if the ticket expires at now or
 // earlier, or if the credential was issued before.
-func (t *TicketReadWriter) IssueCredential(sessionID model.GatewaySessionID, now time.Time, ticket *model.Ticket) {
+func (t *TicketReadWriter) IssueCredential(sessionID model.AccessSessionID, now time.Time, ticket *model.Ticket) {
 	t.unit.add(func(ctx context.Context, queries *sqlc.Queries) error {
 		row, err := queries.IssueSessionCredential(ctx, sqlc.IssueSessionCredentialParams{
 			Now:       databaseTime(now),
 			SessionID: databaseID(sessionID),
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return model.ErrGatewaySessionNotFound
+			return model.ErrAccessSessionNotFound
 		}
 
 		if err != nil {

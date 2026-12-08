@@ -103,7 +103,7 @@ type RedeemTicketRow struct {
 	PreparedTarget []byte
 }
 
-// RedeemTicket redeems the ticket in one statement, so two gateways can't
+// RedeemTicket redeems the ticket in one statement, so two workers can't
 // both redeem it.
 func (q *Queries) RedeemTicket(ctx context.Context, arg RedeemTicketParams) (RedeemTicketRow, error) {
 	row := q.db.QueryRow(ctx, redeemTicket, arg.Now, arg.SessionID, arg.ID)

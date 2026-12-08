@@ -12,19 +12,20 @@ import (
 	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
 )
 
-// GatewaySessionService opens the sessions that tickets allow, for gateways.
-// Only the internal API serves it.
-type GatewaySessionService struct {
-	sessions *service.GatewaySessions
+// WorkerSessionService is the worker-facing API for preparing access sessions
+// and releasing target credentials. Only the internal API serves it. Session
+// gateways must not call it.
+type WorkerSessionService struct {
+	sessions *service.AccessSessions
 }
 
-// NewGatewaySessionService returns a GatewaySessionService.
-func NewGatewaySessionService(sessions *service.GatewaySessions) *GatewaySessionService {
-	return &GatewaySessionService{sessions: sessions}
+// NewWorkerSessionService returns a WorkerSessionService.
+func NewWorkerSessionService(sessions *service.AccessSessions) *WorkerSessionService {
+	return &WorkerSessionService{sessions: sessions}
 }
 
 // PrepareSession redeems the ticket and returns the SSH host of its asset.
-func (s *GatewaySessionService) PrepareSession(
+func (s *WorkerSessionService) PrepareSession(
 	ctx context.Context,
 	req *connect.Request[authorityv1.PrepareSessionRequest],
 ) (*connect.Response[authorityv1.PrepareSessionResponse], error) {
@@ -50,7 +51,7 @@ func (s *GatewaySessionService) PrepareSession(
 
 // IssueSessionCredential returns the password that the session logs in to
 // its host with, if the host presented the asset's host key.
-func (s *GatewaySessionService) IssueSessionCredential(
+func (s *WorkerSessionService) IssueSessionCredential(
 	ctx context.Context,
 	req *connect.Request[authorityv1.IssueSessionCredentialRequest],
 ) (*connect.Response[authorityv1.IssueSessionCredentialResponse], error) {
@@ -59,7 +60,7 @@ func (s *GatewaySessionService) IssueSessionCredential(
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("session_id must be a UUID"))
 	}
 
-	password, err := s.sessions.IssueCredential(ctx, model.GatewaySessionID(sessionID), req.Msg.GetObservedHostKey())
+	password, err := s.sessions.IssueCredential(ctx, model.AccessSessionID(sessionID), req.Msg.GetObservedHostKey())
 	if err != nil {
 		return nil, clientError(err)
 	}
