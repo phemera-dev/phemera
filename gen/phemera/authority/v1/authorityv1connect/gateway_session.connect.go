@@ -50,14 +50,14 @@ type GatewaySessionServiceClient interface {
 	// with permission_denied, and so does a ticket whose user may no longer
 	// access the asset. The ticket counts as redeemed in both cases.
 	PrepareSession(context.Context, *connect.Request[v1.PrepareSessionRequest]) (*connect.Response[v1.PrepareSessionResponse], error)
-	// IssueSessionCredential returns what the gateway logs in to the session's
-	// host with, if the host presented the asset's host key. A session gets it
-	// once, and only within a minute after its ticket was issued. A session
-	// that doesn't wait for its credential fails with not_found. A host key
-	// that isn't the asset's fails with permission_denied, and an asset whose
-	// user logs in with a private key fails with failed_precondition. The
-	// credential counts as issued in both cases, so the session can't get it
-	// anymore.
+	// IssueSessionCredential returns the password for the prepared SSH target
+	// when the observed host key matches. The gateway can request it immediately
+	// after PrepareSession succeeds, until the ticket expires one minute after
+	// issuance. An unknown session, an expired ticket, an already-issued
+	// credential, or a change to the prepared target returns not_found.
+	// A host key mismatch returns permission_denied. A target that uses a
+	// private key returns failed_precondition. Both errors consume the
+	// session's credential request.
 	IssueSessionCredential(context.Context, *connect.Request[v1.IssueSessionCredentialRequest]) (*connect.Response[v1.IssueSessionCredentialResponse], error)
 }
 
@@ -112,14 +112,14 @@ type GatewaySessionServiceHandler interface {
 	// with permission_denied, and so does a ticket whose user may no longer
 	// access the asset. The ticket counts as redeemed in both cases.
 	PrepareSession(context.Context, *connect.Request[v1.PrepareSessionRequest]) (*connect.Response[v1.PrepareSessionResponse], error)
-	// IssueSessionCredential returns what the gateway logs in to the session's
-	// host with, if the host presented the asset's host key. A session gets it
-	// once, and only within a minute after its ticket was issued. A session
-	// that doesn't wait for its credential fails with not_found. A host key
-	// that isn't the asset's fails with permission_denied, and an asset whose
-	// user logs in with a private key fails with failed_precondition. The
-	// credential counts as issued in both cases, so the session can't get it
-	// anymore.
+	// IssueSessionCredential returns the password for the prepared SSH target
+	// when the observed host key matches. The gateway can request it immediately
+	// after PrepareSession succeeds, until the ticket expires one minute after
+	// issuance. An unknown session, an expired ticket, an already-issued
+	// credential, or a change to the prepared target returns not_found.
+	// A host key mismatch returns permission_denied. A target that uses a
+	// private key returns failed_precondition. Both errors consume the
+	// session's credential request.
 	IssueSessionCredential(context.Context, *connect.Request[v1.IssueSessionCredentialRequest]) (*connect.Response[v1.IssueSessionCredentialResponse], error)
 }
 

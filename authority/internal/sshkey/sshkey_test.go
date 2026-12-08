@@ -170,6 +170,7 @@ func TestSameHostKeyMatchesTheSameKey(t *testing.T) {
 		"the same text":   devHostKey,
 		"with a comment":  devHostKey + " root@host",
 		"with a new line": devHostKey + "\n",
+		"with whitespace": "\r\n\t" + devHostKey + " root@host \r\n",
 	} {
 		t.Run(description, func(t *testing.T) {
 			t.Parallel()
@@ -190,6 +191,9 @@ func TestSameHostKeyTellsKeysApart(t *testing.T) {
 		"another key":      newHostKey(t),
 		"no key":           "",
 		"not a public key": "ssh-ed25519 AAAA",
+		"two key lines":    devHostKey + "\n" + devHostKey,
+		"comment line":     "# comment\r\n" + devHostKey,
+		"embedded CR":      devHostKey + " comment\rmore",
 	} {
 		t.Run(description, func(t *testing.T) {
 			t.Parallel()
