@@ -51,6 +51,11 @@ func run(ctx context.Context, cfg config.Config, timeout time.Duration) error {
 		return err
 	}
 
+	if cfg.InternalAPI.DevAllowUnauthenticated {
+		slog.Warn("the internal API accepts unauthenticated calls, because PHEMERA_AUTHORITY__INTERNAL_API__DEV_ALLOW_UNAUTHENTICATED is true. " +
+			"Only use this for isolated development")
+	}
+
 	pool, err := openDatabase(ctx, cfg.Database)
 	if err != nil {
 		return err
@@ -144,7 +149,7 @@ func newAuthorityServers(
 
 	return authorityServers{
 		externalAPI: externalAPIServer(cfg.ExternalAPI.ListenAddress, externalCertificate, clk, logins, projects, roles, assets, bindings, tickets, sessions),
-		internalAPI: internalAPIServer(cfg.InternalAPI.ListenAddress, internalCertificate, clk, gatewaySessions),
+		internalAPI: internalAPIServer(cfg.InternalAPI, internalCertificate, clk, gatewaySessions),
 		metrics:     metricsServer(cfg.Metrics.ListenAddress, metricsHandler, pool),
 	}, nil
 }

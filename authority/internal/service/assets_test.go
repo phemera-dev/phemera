@@ -190,8 +190,9 @@ func newPrivateKey() []byte {
 }
 
 type fakeEngine struct {
-	values map[secretengine.Reference][]byte
-	stored int
+	values  map[secretengine.Reference][]byte
+	stored  int
+	fetches int
 }
 
 func (f *fakeEngine) Store(_ context.Context, value secret.Bytes) (secretengine.Reference, error) {
@@ -203,6 +204,8 @@ func (f *fakeEngine) Store(_ context.Context, value secret.Bytes) (secretengine.
 }
 
 func (f *fakeEngine) Fetch(_ context.Context, reference secretengine.Reference) (secret.Bytes, error) {
+	f.fetches++
+
 	value, ok := f.values[reference]
 	if !ok {
 		return secret.Bytes{}, secretengine.ErrNotFound

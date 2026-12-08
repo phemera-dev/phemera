@@ -32,9 +32,10 @@ type PreparedGatewaySession struct {
 // GatewaySessions redeems tickets for gateways and gives them what they log
 // in to a session's host with.
 type GatewaySessions struct {
-	units   model.UnitFactory
-	engines *secretengine.Engines
-	clk     clock.Service
+	units     model.UnitFactory
+	engines   *secretengine.Engines
+	clk       clock.Service
+	authorize func(context.Context, model.UserID, model.AssetID) bool
 }
 
 // NewGatewaySessions returns GatewaySessions that write in units of work from
@@ -45,7 +46,7 @@ func NewGatewaySessions(
 	engines *secretengine.Engines,
 	clk clock.Service,
 ) *GatewaySessions {
-	return &GatewaySessions{units: units, engines: engines, clk: clk}
+	return &GatewaySessions{units: units, engines: engines, clk: clk, authorize: bindingsAllowAssetAccess}
 }
 
 // Prepare redeems the ticket with the ID for a new gateway session and
@@ -71,7 +72,7 @@ func (g *GatewaySessions) Prepare(ctx context.Context, ticketID model.TicketID) 
 		return PreparedGatewaySession{}, err
 	}
 
-	if !bindingsAllowAssetAccess(ctx, ticket.UserID, ticket.AssetID) {
+	if !g.authorize(ctx, ticket.UserID, ticket.AssetID) {
 		return PreparedGatewaySession{}, ErrAssetAccessDenied
 	}
 
@@ -87,10 +88,11 @@ func (g *GatewaySessions) Prepare(ctx context.Context, ticketID model.TicketID) 
 // only before its ticket expires.
 //
 // It returns model.ErrGatewaySessionNotFound if no session with the ID waits
-// for its credential, ErrHostKeyMismatch if observedHostKey isn't the
-// asset's host key, and ErrCredentialUnsupported if the asset's user logs in
-// with a private key. The credential counts as issued in each case but the
-// first, so a host with the wrong key ends the session.
+// for its credential, ErrAssetAccessDenied if the user may no longer access
+// the asset, ErrHostKeyMismatch if observedHostKey isn't the asset's host
+// key, and ErrCredentialUnsupported if the asset's user logs in with a
+// private key. Once claimed, the credential request remains consumed even
+// if authorization, host-key verification or credential retrieval fails.
 func (g *GatewaySessions) IssueCredential(
 	ctx context.Context,
 	sessionID model.GatewaySessionID,
@@ -104,6 +106,12 @@ func (g *GatewaySessions) IssueCredential(
 	err := unit.Commit(ctx)
 	if err != nil {
 		return secret.Bytes{}, err
+	}
+
+	// Recheck the ticket owner's authorization before fetching the secret.
+	// Keep the claim consumed even if the user's access was revoked.
+	if !g.authorize(ctx, ticket.UserID, ticket.AssetID) {
+		return secret.Bytes{}, ErrAssetAccessDenied
 	}
 
 	if !sshkey.SameHostKey(ticket.PreparedTarget.HostKey, observedHostKey) {

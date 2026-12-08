@@ -99,7 +99,7 @@ var _ = Describe("the authority", func() {
 			authority = serveAuthority(ctx, url)
 		}, NodeTimeout(30*time.Second))
 
-		It("serves the GatewaySessionService over TLS", func(ctx SpecContext) {
+		It("refuses unauthenticated GatewaySessionService calls over TLS", func(ctx SpecContext) {
 			client := authorityv1connect.NewGatewaySessionServiceClient(
 				clientTrusting(authority.internalCertFile), "https://"+authority.internalAddress)
 
@@ -107,7 +107,14 @@ var _ = Describe("the authority", func() {
 				Ticket: "00000000-0000-4000-8000-000000000000",
 			}))
 
-			Expect(connect.CodeOf(err)).To(Equal(connect.CodePermissionDenied))
+			Expect(connect.CodeOf(err)).To(Equal(connect.CodeUnauthenticated))
+
+			_, err = client.IssueSessionCredential(ctx, connect.NewRequest(&authorityv1.IssueSessionCredentialRequest{
+				SessionId:       "00000000-0000-4000-8000-000000000000",
+				ObservedHostKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0",
+			}))
+
+			Expect(connect.CodeOf(err)).To(Equal(connect.CodeUnauthenticated))
 		}, SpecTimeout(30*time.Second))
 
 		It("doesn't find the GatewaySessionService on the external API", func(ctx SpecContext) {

@@ -55,9 +55,9 @@ type GatewaySessionServiceClient interface {
 	// after PrepareSession succeeds, until the ticket expires one minute after
 	// issuance. An unknown session, an expired ticket, an already-issued
 	// credential, or a change to the prepared target returns not_found.
-	// A host key mismatch returns permission_denied. A target that uses a
-	// private key returns failed_precondition. Both errors consume the
-	// session's credential request.
+	// Revoked asset access or a host key mismatch returns permission_denied.
+	// A target that uses a private key returns failed_precondition. These
+	// errors consume the session's credential request.
 	IssueSessionCredential(context.Context, *connect.Request[v1.IssueSessionCredentialRequest]) (*connect.Response[v1.IssueSessionCredentialResponse], error)
 }
 
@@ -117,9 +117,9 @@ type GatewaySessionServiceHandler interface {
 	// after PrepareSession succeeds, until the ticket expires one minute after
 	// issuance. An unknown session, an expired ticket, an already-issued
 	// credential, or a change to the prepared target returns not_found.
-	// A host key mismatch returns permission_denied. A target that uses a
-	// private key returns failed_precondition. Both errors consume the
-	// session's credential request.
+	// Revoked asset access or a host key mismatch returns permission_denied.
+	// A target that uses a private key returns failed_precondition. These
+	// errors consume the session's credential request.
 	IssueSessionCredential(context.Context, *connect.Request[v1.IssueSessionCredentialRequest]) (*connect.Response[v1.IssueSessionCredentialResponse], error)
 }
 

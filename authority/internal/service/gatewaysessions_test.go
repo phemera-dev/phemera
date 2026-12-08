@@ -3,6 +3,7 @@
 package service
 
 import (
+	"context"
 	"time"
 
 	"github.com/The127/go-clock"
@@ -27,6 +28,7 @@ var _ = Describe("GatewaySessions", func() {
 		assets   *Assets
 		tickets  *Tickets
 		sessions *GatewaySessions
+		engine   *fakeEngine
 		setNow   func(time.Time)
 		alice    model.UserID
 		asset    *model.Asset
@@ -38,7 +40,7 @@ var _ = Describe("GatewaySessions", func() {
 		var clk clock.Service
 
 		clk, setNow = clock.NewMockClock(start)
-		engine := &fakeEngine{values: map[secretengine.Reference][]byte{}}
+		engine = &fakeEngine{values: map[secretengine.Reference][]byte{}}
 		engines := secretengine.NewEngines(map[string]secretengine.Engine{"test-engine": engine})
 		assets = NewAssets(data.Projects(), data.Assets(), data, engines, "test-engine")
 		tickets = NewTickets(data, clk)
@@ -75,6 +77,26 @@ var _ = Describe("GatewaySessions", func() {
 				HostKey:  hostKey,
 				UserName: "deploy",
 			}))
+		})
+
+		It("consumes the ticket if its owner's access was revoked before preparation", func(ctx SpecContext) {
+			ticketID := newTicket(ctx, asset.ID)
+			sessions.authorize = func(_ context.Context, userID model.UserID, assetID model.AssetID) bool {
+				Expect(userID).To(Equal(alice))
+				Expect(assetID).To(Equal(asset.ID))
+
+				return false
+			}
+
+			prepared, err := sessions.Prepare(ctx, ticketID)
+
+			Expect(err).To(MatchError(ErrAssetAccessDenied))
+			Expect(prepared).To(BeZero())
+
+			sessions.authorize = bindingsAllowAssetAccess
+			_, err = sessions.Prepare(ctx, ticketID)
+
+			Expect(err).To(MatchError(model.ErrTicketNotRedeemable))
 		})
 
 		It("redeems a ticket once", func(ctx SpecContext) {
@@ -129,6 +151,38 @@ var _ = Describe("GatewaySessions", func() {
 
 			Expect(err).NotTo(HaveOccurred())
 			Expect(string(password.Reveal())).To(Equal("the password"))
+		})
+
+		It("refuses to issue a credential after the ticket owner's access is revoked", func(ctx SpecContext) {
+			allowed := true
+			checks := 0
+			sessions.authorize = func(_ context.Context, userID model.UserID, assetID model.AssetID) bool {
+				Expect(userID).To(Equal(alice))
+				Expect(assetID).To(Equal(asset.ID))
+
+				checks++
+
+				return allowed
+			}
+
+			sessionID := prepare(ctx, asset.ID)
+
+			Expect(checks).To(Equal(1))
+
+			allowed = false
+			password, err := sessions.IssueCredential(ctx, sessionID, hostKey)
+
+			Expect(err).To(MatchError(ErrAssetAccessDenied))
+			Expect(password.Reveal()).To(BeEmpty())
+			Expect(checks).To(Equal(2))
+			Expect(engine.fetches).To(BeZero())
+
+			// Restoring access must not revive the consumed credential claim.
+			allowed = true
+			_, err = sessions.IssueCredential(ctx, sessionID, hostKey)
+
+			Expect(err).To(MatchError(model.ErrGatewaySessionNotFound))
+			Expect(engine.fetches).To(BeZero())
 		})
 
 		It("issues the credential once", func(ctx SpecContext) {

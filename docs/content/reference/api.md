@@ -27,13 +27,14 @@ of one project to a user.
 
 GatewaySessionService opens the session that a ticket allows, for a gateway
 like the ssh-proxy. Only the authority's internal API serves it. The
-internal API doesn't check yet who calls it, so for now everyone who can
-reach it and holds a valid ticket gets the asset's password.
+internal API rejects unauthenticated calls unless the development-only
+workload authentication bypass is enabled. The bypass does not establish
+a workload identity.
 
 | Method | Request | Response | Description |
 | ------ | ------- | -------- | ----------- |
 | `PrepareSession` | [phemera.authority.v1.PrepareSessionRequest](#phemera.authority.v1.PrepareSessionRequest) | [phemera.authority.v1.PrepareSessionResponse](#phemera.authority.v1.PrepareSessionResponse) | PrepareSession redeems a ticket and returns the SSH host of the ticket's asset. A ticket can be redeemed once, and only within a minute after it was issued. A ticket that is unknown, expired or already redeemed fails with permission_denied, and so does a ticket whose user may no longer access the asset. The ticket counts as redeemed in both cases. |
-| `IssueSessionCredential` | [phemera.authority.v1.IssueSessionCredentialRequest](#phemera.authority.v1.IssueSessionCredentialRequest) | [phemera.authority.v1.IssueSessionCredentialResponse](#phemera.authority.v1.IssueSessionCredentialResponse) | IssueSessionCredential returns the password for the prepared SSH target when the observed host key matches. The gateway can request it immediately after PrepareSession succeeds, until the ticket expires one minute after issuance. An unknown session, an expired ticket, an already-issued credential, or a change to the prepared target returns not_found. A host key mismatch returns permission_denied. A target that uses a private key returns failed_precondition. Both errors consume the session's credential request. |
+| `IssueSessionCredential` | [phemera.authority.v1.IssueSessionCredentialRequest](#phemera.authority.v1.IssueSessionCredentialRequest) | [phemera.authority.v1.IssueSessionCredentialResponse](#phemera.authority.v1.IssueSessionCredentialResponse) | IssueSessionCredential returns the password for the prepared SSH target when the observed host key matches. The gateway can request it immediately after PrepareSession succeeds, until the ticket expires one minute after issuance. An unknown session, an expired ticket, an already-issued credential, or a change to the prepared target returns not_found. Revoked asset access or a host key mismatch returns permission_denied. A target that uses a private key returns failed_precondition. These errors consume the session's credential request. |
 
 ## phemera.authority.v1.LoginService { #phemera.authority.v1.LoginService }
 

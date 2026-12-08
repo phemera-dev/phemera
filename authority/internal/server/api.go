@@ -10,6 +10,7 @@ import (
 	"github.com/The127/go-clock"
 
 	"github.com/phemera-dev/phemera/authority/internal/api"
+	"github.com/phemera-dev/phemera/authority/internal/config"
 	"github.com/phemera-dev/phemera/authority/internal/service"
 	"github.com/phemera-dev/phemera/gen/phemera/authority/v1/authorityv1connect"
 	"github.com/phemera-dev/phemera/internal/certreload"
@@ -63,10 +64,10 @@ func externalAPIServer(
 	return newServer(address, tlsConfig, mux)
 }
 
-// internalAPIServer serves the calls of gateways and workers. It doesn't
-// check who calls yet.
+// internalAPIServer serves the calls of gateways and workers. It refuses
+// unauthenticated calls unless the development bypass is enabled.
 func internalAPIServer(
-	address string,
+	cfg config.InternalAPI,
 	certificate *certreload.Certificate,
 	clk clock.Service,
 	gatewaySessions *service.GatewaySessions,
@@ -74,13 +75,14 @@ func internalAPIServer(
 	options := connect.WithInterceptors(
 		requestlog.Interceptor(clk),
 		handlererrors.Interceptor(),
+		workloadAuthentication{devAllowUnauthenticated: cfg.DevAllowUnauthenticated},
 		validate.NewInterceptor(),
 	)
 
 	mux := http.NewServeMux()
 	mux.Handle(authorityv1connect.NewGatewaySessionServiceHandler(api.NewGatewaySessionService(gatewaySessions), options))
 
-	return newServer(address, &tls.Config{GetCertificate: certificate.Get}, mux)
+	return newServer(cfg.ListenAddress, &tls.Config{GetCertificate: certificate.Get}, mux)
 }
 
 func newServer(address string, tlsConfig *tls.Config, handler http.Handler) *http.Server {

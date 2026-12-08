@@ -24,7 +24,7 @@ PHEMERA_AUTHORITY__LOG__LEVEL: unknown log level "loud", want debug, info, warn 
 
 A setting keeps its default when its variable isn't set or is empty. `PHEMERA_AUTHORITY__DATABASE__URL` is the only setting without a default. The pages on the [database](database.md), [TLS](tls.md) and [metrics](metrics.md) explain their settings.
 
-The authority serves two APIs, each on its own address and with its own certificate. Besides the external API, there is an internal API for phemera's other components, like gateways. The ssh-proxy calls it to redeem tickets and to get the password of an asset. It doesn't check yet who calls it, so everyone who reaches it with a valid ticket gets that password. Don't make its address reachable for users.
+The authority serves two APIs, each on its own address and with its own certificate. Besides the external API, there is an internal API for phemera's other components, like gateways. The ssh-proxy calls it to redeem tickets and to get the password of an asset. Until workload authentication is implemented, it rejects calls with `unauthenticated` by default. For isolated development only, set `PHEMERA_AUTHORITY__INTERNAL_API__DEV_ALLOW_UNAUTHENTICATED=true`. The authority logs a warning on startup. The bypass does not authenticate callers, so anyone who reaches the internal API with a valid ticket can obtain the asset's password. Don't make its address reachable for users.
 
 | Variable | Default | Values |
 |---|---|---|
@@ -33,6 +33,7 @@ The authority serves two APIs, each on its own address and with its own certific
 | `PHEMERA_AUTHORITY__EXTERNAL_API__TLS__KEY_FILE` | `/etc/phemera/authority/external-api-tls/tls.key` | Path to the certificate's private key in PEM format |
 | `PHEMERA_AUTHORITY__EXTERNAL_API__TLS__DISABLED` | `false` | `true` serves plain HTTP, for a proxy that terminates TLS |
 | `PHEMERA_AUTHORITY__INTERNAL_API__LISTEN_ADDRESS` | `127.0.0.1:8081` | A host and port, like `:8081` |
+| `PHEMERA_AUTHORITY__INTERNAL_API__DEV_ALLOW_UNAUTHENTICATED` | `false` | `true` bypasses workload authentication for isolated development only |
 | `PHEMERA_AUTHORITY__INTERNAL_API__TLS__CERT_FILE` | `/etc/phemera/authority/internal-api-tls/tls.crt` | Path to the certificate in PEM format, followed by any intermediate certificates |
 | `PHEMERA_AUTHORITY__INTERNAL_API__TLS__KEY_FILE` | `/etc/phemera/authority/internal-api-tls/tls.key` | Path to the certificate's private key in PEM format |
 | `PHEMERA_AUTHORITY__DATABASE__URL` | None, required | A Postgres connection URL, like `postgres://phemera:phemera@host:5432/phemera?sslmode=verify-full` |
