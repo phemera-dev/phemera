@@ -10,6 +10,7 @@ linters:
     - errorlint
     - forbidigo
     - gosec
+    - makezero
     - revive
     - wsl_v5
   settings:
@@ -28,6 +29,8 @@ linters:
         - pattern: ^randomtest\.
           pkg: ^github\.com/The127/go-random/randomtest$
           msg: The mock only works in tests. Use random.NewCryptoRandom.
+    makezero:
+      always: true
     # Ginkgo and Gomega are written to be dot-imported.
     revive:
       # Configuring a rule turns off revive's default rules otherwise.
