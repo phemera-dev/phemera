@@ -33,7 +33,7 @@ The ssh-proxy relays shells and commands, with a terminal, changes of the termin
 
 If the ssh-proxy can't open the session, for example because the host doesn't answer, `ssh` reports that the channel failed to open. The reason is in the ssh-proxy's log.
 
-[TEP-0005](https://github.com/phemera-dev/enhancements/tree/main/teps/0005-gateway-sessions) describes the whole path of a session. It calls the ssh-proxy the SSH worker.
+[PEP-0005](https://github.com/phemera-dev/enhancements/tree/main/peps/0005-gateway-sessions) describes the whole path of a session and the ssh-proxy's part in it.
 
 ## Settings
 
