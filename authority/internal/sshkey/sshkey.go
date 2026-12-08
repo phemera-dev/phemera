@@ -23,41 +23,49 @@ var (
 	ErrHostKeyInvalid = errors.New("the SSH host key isn't a public key that phemera can read")
 )
 
-// CheckHostKey returns ErrHostKeyInvalid for a host key that isn't a public
-// key of the key type in front of it. hostKey is the key type and the key in
-// base64, like "ssh-ed25519 AAAAC3...".
+// CheckHostKey returns ErrHostKeyInvalid unless hostKey contains a single
+// public key as the key type and the key in base64, like "ssh-ed25519 AAAAC3...".
+// A trailing comment and surrounding whitespace are allowed.
 func CheckHostKey(hostKey string) error {
-	_, _, _, _, err := ssh.ParseAuthorizedKey([]byte(hostKey))
-	if err != nil {
-		return ErrHostKeyInvalid
-	}
+	_, err := parseHostKey(hostKey)
 
-	return nil
+	return err
 }
 
 // SameHostKey reports whether the host keys a and b are the same public key.
-// Each is the key type and the key in base64, like "ssh-ed25519 AAAAC3...". A
-// comment after the key and surrounding whitespace don't count. Each trimmed
-// value must be a single line containing a public key.
+// Both values must satisfy CheckHostKey. Comments and surrounding whitespace
+// do not count when comparing keys.
 func SameHostKey(a, b string) bool {
-	a = strings.TrimSpace(a)
-
-	b = strings.TrimSpace(b)
-	if strings.ContainsAny(a, "\r\n") || strings.ContainsAny(b, "\r\n") {
-		return false
-	}
-
-	keyA, _, _, _, err := ssh.ParseAuthorizedKey([]byte(a))
+	keyA, err := parseHostKey(a)
 	if err != nil {
 		return false
 	}
 
-	keyB, _, _, _, err := ssh.ParseAuthorizedKey([]byte(b))
+	keyB, err := parseHostKey(b)
 	if err != nil {
 		return false
 	}
 
 	return bytes.Equal(keyA.Marshal(), keyB.Marshal())
+}
+
+func parseHostKey(hostKey string) (ssh.PublicKey, error) {
+	hostKey = strings.TrimSpace(hostKey)
+	if strings.ContainsAny(hostKey, "\r\n") {
+		return nil, ErrHostKeyInvalid
+	}
+
+	fields := strings.Fields(hostKey)
+	if len(fields) < 2 {
+		return nil, ErrHostKeyInvalid
+	}
+
+	key, _, options, rest, err := ssh.ParseAuthorizedKey([]byte(hostKey))
+	if err != nil || len(options) != 0 || len(rest) != 0 || fields[0] != key.Type() {
+		return nil, ErrHostKeyInvalid
+	}
+
+	return key, nil
 }
 
 // CheckPrivateKey returns ErrPrivateKeyEncrypted for a private key that needs

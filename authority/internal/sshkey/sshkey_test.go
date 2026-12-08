@@ -132,54 +132,49 @@ func TestCheckPrivateKeyRefusesAnOpenSSHKeyWithAPassphrase(t *testing.T) {
 	}
 }
 
-func TestCheckHostKeyAcceptsAPublicKey(t *testing.T) {
-	t.Parallel()
+const devHostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0"
 
-	// act
-	err := CheckHostKey("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0")
-
-	// assert
-	assert.NoError(t, err)
-}
-
-func TestCheckHostKeyRefusesWhatIsNoPublicKey(t *testing.T) {
+func TestHostKeyAcceptsASinglePublicKey(t *testing.T) {
 	t.Parallel()
 
 	for description, hostKey := range map[string]string{
-		"base64 that holds no key": "ssh-ed25519 AAAA",
-		"a key that is cut off":    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGVtcHR5",
-	} {
-		t.Run(description, func(t *testing.T) {
-			t.Parallel()
-
-			// act
-			err := CheckHostKey(hostKey)
-
-			// assert
-			assert.ErrorIs(t, err, ErrHostKeyInvalid)
-		})
-	}
-}
-
-const devHostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0"
-
-func TestSameHostKeyMatchesTheSameKey(t *testing.T) {
-	t.Parallel()
-
-	for description, other := range map[string]string{
 		"the same text":   devHostKey,
 		"with a comment":  devHostKey + " root@host",
 		"with a new line": devHostKey + "\n",
 		"with whitespace": "\r\n\t" + devHostKey + " root@host \r\n",
+		"tab separator":   "ssh-ed25519\t" + devHostKey[len("ssh-ed25519 "):],
 	} {
 		t.Run(description, func(t *testing.T) {
 			t.Parallel()
 
-			// act
-			same := SameHostKey(devHostKey, other)
+			assert.NoError(t, CheckHostKey(hostKey))
+			assert.True(t, SameHostKey(devHostKey, hostKey))
+			assert.True(t, SameHostKey(hostKey, devHostKey))
+		})
+	}
+}
 
-			// assert
-			assert.True(t, same)
+func TestHostKeyRefusesInvalidOrAmbiguousValues(t *testing.T) {
+	t.Parallel()
+
+	for description, hostKey := range map[string]string{
+		"no key":                   "",
+		"base64 that holds no key": "ssh-ed25519 AAAA",
+		"a key that is cut off":    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGVtcHR5",
+		"two key lines":            devHostKey + "\n" + devHostKey,
+		"comment line before key":  "# comment\r\n" + devHostKey,
+		"comment line after key":   devHostKey + "\n# comment",
+		"embedded CR":              devHostKey + " comment\rmore",
+		"authorized keys options":  "no-port-forwarding " + devHostKey,
+		"incorrect key type":       "ssh-rsa " + devHostKey[len("ssh-ed25519 "):],
+	} {
+		t.Run(description, func(t *testing.T) {
+			t.Parallel()
+
+			assert.ErrorIs(t, CheckHostKey(hostKey), ErrHostKeyInvalid)
+			assert.False(t, SameHostKey(devHostKey, hostKey))
+			assert.False(t, SameHostKey(hostKey, devHostKey))
+			assert.False(t, SameHostKey(hostKey, hostKey))
 		})
 	}
 }
@@ -187,36 +182,10 @@ func TestSameHostKeyMatchesTheSameKey(t *testing.T) {
 func TestSameHostKeyTellsKeysApart(t *testing.T) {
 	t.Parallel()
 
-	for description, other := range map[string]string{
-		"another key":      newHostKey(t),
-		"no key":           "",
-		"not a public key": "ssh-ed25519 AAAA",
-		"two key lines":    devHostKey + "\n" + devHostKey,
-		"comment line":     "# comment\r\n" + devHostKey,
-		"embedded CR":      devHostKey + " comment\rmore",
-	} {
-		t.Run(description, func(t *testing.T) {
-			t.Parallel()
-
-			// act
-			same := SameHostKey(devHostKey, other)
-			reversed := SameHostKey(other, devHostKey)
-
-			// assert
-			assert.False(t, same)
-			assert.False(t, reversed)
-		})
-	}
-}
-
-func TestSameHostKeyMatchesNoValueThatIsNoKey(t *testing.T) {
-	t.Parallel()
-
-	// act
-	same := SameHostKey("ssh-ed25519 AAAA", "ssh-ed25519 AAAA")
-
-	// assert
-	assert.False(t, same)
+	other := newHostKey(t)
+	require.NoError(t, CheckHostKey(other))
+	assert.False(t, SameHostKey(devHostKey, other))
+	assert.False(t, SameHostKey(other, devHostKey))
 }
 
 func newHostKey(t *testing.T) string {

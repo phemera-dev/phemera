@@ -156,6 +156,16 @@ var _ = Describe("Assets", func() {
 				Expect(assets.List(ctx, "payments")).To(BeEmpty())
 			})
 
+			It("refuses a host key with a leading comment line and stores nothing", func(ctx SpecContext) {
+				target.HostKey = "# comment\n" + hostKey
+
+				_, err := assets.CreateSSH(ctx, "payments", "bastion", nil, target, secretInput)
+
+				Expect(err).To(MatchError(sshkey.ErrHostKeyInvalid))
+				Expect(engine.values).To(BeEmpty())
+				Expect(assets.List(ctx, "payments")).To(BeEmpty())
+			})
+
 			It("stores nothing for a password or private key of an unknown kind", func(ctx SpecContext) {
 				secretInput.Kind = "certificate"
 
