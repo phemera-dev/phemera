@@ -25,10 +25,10 @@ POST {{authority}}/phemera.authority.v1.AssetService/CreateAsset
 Content-Type: application/json
 Authorization: Bearer {{token}}
 {"projectName": "api-tests-assets", "name": "bastion", "ssh": {"target": {"host": "bastion.example", "port": 22, "hostKey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0"}, "login": {"userName": "deploy", "password": "the password of deploy"}}}
-HTTP 404
+HTTP 403
 [Asserts]
-jsonpath "$.code" == "not_found"
-jsonpath "$.message" == "project not found"
+jsonpath "$.code" == "permission_denied"
+jsonpath "$.message" == "permission denied"
 
 POST {{authority}}/phemera.authority.v1.AssetService/ListAssets
 Content-Type: application/json

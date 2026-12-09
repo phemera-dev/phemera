@@ -22,6 +22,7 @@ import (
 	"github.com/phemera-dev/phemera/authority/internal/storetest"
 	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
 	"github.com/phemera-dev/phemera/gen/phemera/authority/v1/authorityv1connect"
+	"github.com/phemera-dev/phemera/internal/secret"
 )
 
 const (
@@ -31,21 +32,26 @@ const (
 
 var _ = Describe("RoleService", func() {
 	var (
-		pool   *pgxpool.Pool
-		server *httptest.Server
+		pool       *pgxpool.Pool
+		server     *httptest.Server
+		aliceToken secret.String
 	)
 
 	BeforeEach(func(ctx SpecContext) {
 		dbPool, data := storetest.New(ctx)
 		pool = dbPool
 
-		carol := storetest.AddUser(ctx, data, "carol")
-		_, err := service.NewProjects(data.Projects(), data).Create(ctx, carol, "payments")
+		alice := storetest.AddUser(ctx, data, "alice")
+		_, err := service.NewProjects(data.Projects(), data).Create(ctx, alice, "payments")
 		Expect(err).NotTo(HaveOccurred())
 
-		roles := service.NewRoles(data.Projects(), data.Roles(), data)
+		sessions := newSessions(data)
+		aliceToken, err = sessions.Issue(ctx, alice)
+		Expect(err).NotTo(HaveOccurred())
+
+		roles := service.NewRoles(service.NewAuthorizer(data.Projects(), data.Roles()), data.Projects(), data.Roles(), data)
 		_, handler := authorityv1connect.NewRoleServiceHandler(NewRoleService(roles),
-			connect.WithInterceptors(validate.NewInterceptor()))
+			connect.WithInterceptors(NewSessionInterceptor(sessions), validate.NewInterceptor()))
 		server = httptest.NewServer(handler)
 		DeferCleanup(server.Close)
 	})
@@ -57,6 +63,7 @@ var _ = Describe("RoleService", func() {
 		request, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 		Expect(err).NotTo(HaveOccurred())
 		request.Header.Set("Content-Type", contentType)
+		request.Header.Set("Authorization", "Bearer "+aliceToken.Reveal())
 
 		response, err := server.Client().Do(request)
 		Expect(err).NotTo(HaveOccurred())

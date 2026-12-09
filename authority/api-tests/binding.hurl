@@ -33,10 +33,10 @@ POST {{authority}}/phemera.authority.v1.BindingService/CreateBinding
 Content-Type: application/json
 Authorization: Bearer {{token}}
 {"projectName": "api-tests-bindings", "roleName": "operator", "userName": "{{user}}"}
-HTTP 404
+HTTP 403
 [Asserts]
-jsonpath "$.code" == "not_found"
-jsonpath "$.message" == "project not found"
+jsonpath "$.code" == "permission_denied"
+jsonpath "$.message" == "permission denied"
 
 POST {{authority}}/phemera.authority.v1.BindingService/ListBindings
 Content-Type: application/json

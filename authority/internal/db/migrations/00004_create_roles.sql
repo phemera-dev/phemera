@@ -7,6 +7,8 @@ CREATE TABLE roles (
     escalate boolean NOT NULL,
     create_bindings boolean NOT NULL,
     bind boolean NOT NULL,
+    create_assets boolean NOT NULL,
+    update_asset_labels boolean NOT NULL,
     asset_rules jsonb NOT NULL CONSTRAINT roles_asset_rules_check_is_array CHECK (jsonb_typeof(asset_rules) = 'array')
 );
 

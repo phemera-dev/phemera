@@ -25,10 +25,10 @@ POST {{authority}}/phemera.authority.v1.RoleService/CreateRole
 Content-Type: application/json
 Authorization: Bearer {{token}}
 {"projectName": "api-tests-roles", "name": "operator"}
-HTTP 404
+HTTP 403
 [Asserts]
-jsonpath "$.code" == "not_found"
-jsonpath "$.message" == "project not found"
+jsonpath "$.code" == "permission_denied"
+jsonpath "$.message" == "permission denied"
 
 POST {{authority}}/phemera.authority.v1.RoleService/ListRoles
 Content-Type: application/json

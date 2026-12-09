@@ -23,33 +23,47 @@ type BindingReader interface {
 
 // Bindings creates, lists and deletes bindings.
 type Bindings struct {
-	projects ProjectFinder
-	roles    RoleFinder
-	users    UserFinder
-	bindings BindingReader
-	units    model.UnitFactory
+	authorizer *Authorizer
+	projects   ProjectFinder
+	roles      RoleFinder
+	users      UserFinder
+	bindings   BindingReader
+	units      model.UnitFactory
 }
 
 // NewBindings returns Bindings.
 func NewBindings(
+	authorizer *Authorizer,
 	projects ProjectFinder,
 	roles RoleFinder,
 	users UserFinder,
 	bindings BindingReader,
 	units model.UnitFactory,
 ) *Bindings {
-	return &Bindings{projects: projects, roles: roles, users: users, bindings: bindings, units: units}
+	return &Bindings{
+		authorizer: authorizer,
+		projects:   projects,
+		roles:      roles,
+		users:      users,
+		bindings:   bindings,
+		units:      units,
+	}
 }
 
-// Create gives a role of a project to a user. It doesn't check the form of the
-// names, because the API has done that.
+// Create gives a role of a project to the user named userName. The signed-in
+// user needs the permissions to create bindings and to bind in that project,
+// whatever the role grants. Create returns ErrPermissionDenied without them,
+// before it looks up the role or the user, and also if no project has that
+// name. It doesn't check the form of the names, because the API has done
+// that.
 func (b *Bindings) Create(
 	ctx context.Context,
+	signedInUserID model.UserID,
 	projectName string,
 	roleName string,
 	userName string,
 ) (*model.BindingWithNames, error) {
-	project, err := b.projects.FindByName(ctx, projectName)
+	project, err := b.authorizer.authorizeInProject(ctx, signedInUserID, projectName, canCreateBindings, canBind)
 	if err != nil {
 		return nil, err
 	}

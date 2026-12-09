@@ -30,6 +30,7 @@ type SSHSecretInput struct {
 
 // Assets creates and lists assets.
 type Assets struct {
+	authorizer *Authorizer
 	projects   ProjectFinder
 	assets     AssetLister
 	units      model.UnitFactory
@@ -37,49 +38,66 @@ type Assets struct {
 	engineName string
 }
 
-// NewAssets returns Assets that find projects in projects, read assets from
-// assets and write in units of work from units. They store the password or
-// private key for a new SSH asset in the engine that engines has under
-// engineName.
+// NewAssets returns Assets that check permissions with authorizer, find
+// projects in projects, read assets from assets and write in units of work
+// from units. They store the password or private key for a new SSH asset in
+// the engine that engines has under engineName.
 func NewAssets(
+	authorizer *Authorizer,
 	projects ProjectFinder,
 	assets AssetLister,
 	units model.UnitFactory,
 	engines *secretengine.Engines,
 	engineName string,
 ) *Assets {
-	return &Assets{projects: projects, assets: assets, units: units, engines: engines, engineName: engineName}
+	return &Assets{
+		authorizer: authorizer,
+		projects:   projects,
+		assets:     assets,
+		units:      units,
+		engines:    engines,
+		engineName: engineName,
+	}
 }
 
 // CreateSSH creates an asset for an SSH host in the project named
 // projectName and returns it. It stores the password or private key in the
 // secret engine first. The value stays there if storing the asset fails.
 //
-// It returns ErrSSHPasswordEmpty, sshkey.ErrPrivateKeyInvalid or
+// The signed-in user needs the permission to create assets in that project,
+// and for an asset with labels also the permission to change asset labels.
+// CreateSSH returns ErrPermissionDenied without them, before it checks or
+// stores anything, and also if no project has that name. It returns
+// ErrSSHPasswordEmpty, sshkey.ErrPrivateKeyInvalid or
 // sshkey.ErrPrivateKeyEncrypted for a password or private key that phemera
 // can't use, sshkey.ErrHostKeyInvalid for a host key that isn't a public key,
-// model.ErrProjectNotFound if no project has that name, and
-// model.ErrAssetNameTaken if another asset of the project has the name. The
-// API checks the form of every other value before it calls CreateSSH.
+// and model.ErrAssetNameTaken if another asset of the project has the name.
+// The API checks the form of every other value before it calls CreateSSH.
 func (a *Assets) CreateSSH(
 	ctx context.Context,
+	signedInUserID model.UserID,
 	projectName string,
 	name string,
 	labels map[string]string,
 	target model.SSHTarget,
 	secretInput SSHSecretInput,
 ) (*model.Asset, error) {
-	err := checkSSHSecretInput(secretInput)
+	var neededForLabels []permission
+	if len(labels) > 0 {
+		neededForLabels = append(neededForLabels, canUpdateAssetLabels)
+	}
+
+	project, err := a.authorizer.authorizeInProject(ctx, signedInUserID, projectName, canCreateAssets, neededForLabels...)
+	if err != nil {
+		return nil, err
+	}
+
+	err = checkSSHSecretInput(secretInput)
 	if err != nil {
 		return nil, err
 	}
 
 	err = sshkey.CheckHostKey(target.HostKey)
-	if err != nil {
-		return nil, err
-	}
-
-	project, err := a.projects.FindByName(ctx, projectName)
 	if err != nil {
 		return nil, err
 	}

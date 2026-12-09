@@ -23,11 +23,24 @@ func NewBindingService(bindings *service.Bindings) *BindingService {
 }
 
 // CreateBinding gives a role of a project to a user and returns the binding.
+// The signed-in user needs the permissions to create bindings and to bind in
+// the project.
 func (s *BindingService) CreateBinding(
 	ctx context.Context,
 	req *connect.Request[authorityv1.CreateBindingRequest],
 ) (*connect.Response[authorityv1.CreateBindingResponse], error) {
-	binding, err := s.bindings.Create(ctx, req.Msg.GetProjectName(), req.Msg.GetRoleName(), req.Msg.GetUserName())
+	session, err := sessionFromContext(ctx)
+	if err != nil {
+		return nil, clientError(service.ErrNotSignedIn)
+	}
+
+	binding, err := s.bindings.Create(
+		ctx,
+		session.UserID,
+		req.Msg.GetProjectName(),
+		req.Msg.GetRoleName(),
+		req.Msg.GetUserName(),
+	)
 	if err != nil {
 		return nil, clientError(err)
 	}

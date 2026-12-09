@@ -44,10 +44,7 @@ var _ = Describe("ProjectService", func() {
 		token, err := sessions.Issue(ctx, storetest.AddUser(ctx, data, "bob"))
 		Expect(err).NotTo(HaveOccurred())
 
-		request := connect.NewRequest(&authorityv1.CreateProjectRequest{Name: "payments"})
-		request.Header().Set("Authorization", "Bearer "+token.Reveal())
-
-		_, err = client.CreateProject(ctx, request)
+		_, err = client.CreateProject(ctx, withToken(&authorityv1.CreateProjectRequest{Name: "payments"}, token))
 		Expect(err).NotTo(HaveOccurred())
 
 		project, err := data.Projects().FindByName(ctx, "payments")

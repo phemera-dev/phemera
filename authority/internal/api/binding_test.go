@@ -139,3 +139,17 @@ func TestDeleteBindingRequestRefusesABindingIDThatIsNoUUID(t *testing.T) {
 	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 	assert.ErrorContains(t, err, "binding_id")
 }
+
+func TestCreateBindingRefusesACallWithoutASession(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	service := NewBindingService(nil)
+	request := connect.NewRequest(&authorityv1.CreateBindingRequest{ProjectName: "payments", RoleName: "operator", UserName: "alice"})
+
+	// act
+	_, err := service.CreateBinding(t.Context(), request)
+
+	// assert
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+}

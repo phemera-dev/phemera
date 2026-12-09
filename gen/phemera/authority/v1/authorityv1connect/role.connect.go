@@ -41,8 +41,10 @@ const (
 
 // RoleServiceClient is a client for the phemera.authority.v1.RoleService service.
 type RoleServiceClient interface {
-	// CreateRole creates a role in a project and returns it. A project that
-	// doesn't exist fails with not_found. A name that another role of the
+	// CreateRole creates a role in a project and returns it. The caller needs
+	// the permissions create_roles and escalate in the project, whatever the
+	// new role grants. Without them the call fails with permission_denied,
+	// also for a project that doesn't exist. A name that another role of the
 	// project has fails with already_exists.
 	CreateRole(context.Context, *connect.Request[v1.CreateRoleRequest]) (*connect.Response[v1.CreateRoleResponse], error)
 	// ListRoles returns every role of a project. It fails with not_found if the
@@ -94,8 +96,10 @@ func (c *roleServiceClient) ListRoles(ctx context.Context, req *connect.Request[
 
 // RoleServiceHandler is an implementation of the phemera.authority.v1.RoleService service.
 type RoleServiceHandler interface {
-	// CreateRole creates a role in a project and returns it. A project that
-	// doesn't exist fails with not_found. A name that another role of the
+	// CreateRole creates a role in a project and returns it. The caller needs
+	// the permissions create_roles and escalate in the project, whatever the
+	// new role grants. Without them the call fails with permission_denied,
+	// also for a project that doesn't exist. A name that another role of the
 	// project has fails with already_exists.
 	CreateRole(context.Context, *connect.Request[v1.CreateRoleRequest]) (*connect.Response[v1.CreateRoleResponse], error)
 	// ListRoles returns every role of a project. It fails with not_found if the

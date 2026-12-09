@@ -22,22 +22,32 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// ProjectPermissions says what the holders of a role may do with the roles
-// and bindings of its project.
+// ProjectPermissions says what the holders of a role may do with the roles,
+// bindings and assets of its project. A user holds a permission in a project
+// if a binding gives them a role of that project that has it.
 type ProjectPermissions struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// CreateRoles means the holders may create roles in the project.
+	// RoleService.CreateRole needs it together with Escalate.
 	CreateRoles bool `protobuf:"varint,1,opt,name=create_roles,json=createRoles,proto3" json:"create_roles,omitempty"`
 	// Escalate means the holders may create roles with permissions that they
 	// don't have themselves.
 	Escalate bool `protobuf:"varint,2,opt,name=escalate,proto3" json:"escalate,omitempty"`
 	// CreateBindings means the holders may create bindings in the project.
+	// BindingService.CreateBinding needs it together with Bind.
 	CreateBindings bool `protobuf:"varint,3,opt,name=create_bindings,json=createBindings,proto3" json:"create_bindings,omitempty"`
 	// Bind means the holders may bind roles with permissions that they don't
 	// have themselves.
-	Bind          bool `protobuf:"varint,4,opt,name=bind,proto3" json:"bind,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Bind bool `protobuf:"varint,4,opt,name=bind,proto3" json:"bind,omitempty"`
+	// CreateAssets means the holders may create assets in the project.
+	// AssetService.CreateAsset needs it.
+	CreateAssets bool `protobuf:"varint,5,opt,name=create_assets,json=createAssets,proto3" json:"create_assets,omitempty"`
+	// UpdateAssetLabels means the holders may set and change the labels of the
+	// project's assets. AssetService.CreateAsset needs it for an asset with
+	// labels.
+	UpdateAssetLabels bool `protobuf:"varint,6,opt,name=update_asset_labels,json=updateAssetLabels,proto3" json:"update_asset_labels,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ProjectPermissions) Reset() {
@@ -94,6 +104,20 @@ func (x *ProjectPermissions) GetCreateBindings() bool {
 func (x *ProjectPermissions) GetBind() bool {
 	if x != nil {
 		return x.Bind
+	}
+	return false
+}
+
+func (x *ProjectPermissions) GetCreateAssets() bool {
+	if x != nil {
+		return x.CreateAssets
+	}
+	return false
+}
+
+func (x *ProjectPermissions) GetUpdateAssetLabels() bool {
+	if x != nil {
+		return x.UpdateAssetLabels
 	}
 	return false
 }
@@ -748,12 +772,14 @@ var File_phemera_authority_v1_role_proto protoreflect.FileDescriptor
 
 const file_phemera_authority_v1_role_proto_rawDesc = "" +
 	"\n" +
-	"\x1fphemera/authority/v1/role.proto\x12\x14phemera.authority.v1\x1a\x1bbuf/validate/validate.proto\"\x90\x01\n" +
+	"\x1fphemera/authority/v1/role.proto\x12\x14phemera.authority.v1\x1a\x1bbuf/validate/validate.proto\"\xe5\x01\n" +
 	"\x12ProjectPermissions\x12!\n" +
 	"\fcreate_roles\x18\x01 \x01(\bR\vcreateRoles\x12\x1a\n" +
 	"\bescalate\x18\x02 \x01(\bR\bescalate\x12'\n" +
 	"\x0fcreate_bindings\x18\x03 \x01(\bR\x0ecreateBindings\x12\x12\n" +
-	"\x04bind\x18\x04 \x01(\bR\x04bind\"\xaf\n" +
+	"\x04bind\x18\x04 \x01(\bR\x04bind\x12#\n" +
+	"\rcreate_assets\x18\x05 \x01(\bR\fcreateAssets\x12.\n" +
+	"\x13update_asset_labels\x18\x06 \x01(\bR\x11updateAssetLabels\"\xaf\n" +
 	"\n" +
 	"\x11CreateRoleRequest\x12\x84\x02\n" +
 	"\fproject_name\x18\x01 \x01(\tB\xe0\x01\xbaH\xdc\x01\xba\x01\xd8\x01\n" +

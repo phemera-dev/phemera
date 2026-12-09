@@ -42,7 +42,7 @@ setup() {
     [ "$status" -eq 0 ]
     [ "$(jq -r '.roles | length' <<<"$output")" = 1 ]
     [ "$(jq -r '.roles[0].name' <<<"$output")" = project-administrator ]
-    [ "$(jq -c '.roles[0].permissions' <<<"$output")" = '{"createRoles":true,"escalate":true,"createBindings":true,"bind":true}' ]
+    [ "$(jq -c '.roles[0].permissions' <<<"$output")" = '{"createRoles":true,"escalate":true,"createBindings":true,"bind":true,"createAssets":true,"updateAssetLabels":true}' ]
     [ "$(jq -c '.roles[0].assetRules' <<<"$output")" = '[]' ]
 
     run phemera -o json binding list --project-name "$name"

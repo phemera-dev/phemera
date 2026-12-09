@@ -255,3 +255,13 @@ func requestWithToken(token string) *connect.Request[emptypb.Empty] {
 
 	return request
 }
+
+// signedInContext returns a context with a session, like the one that the session
+// interceptor gives a handler.
+func signedInContext(t *testing.T) context.Context {
+	t.Helper()
+
+	session := model.Session{ID: model.SessionID{1}, UserID: model.UserID{2}}
+
+	return context.WithValue(t.Context(), sessionKey{}, session)
+}

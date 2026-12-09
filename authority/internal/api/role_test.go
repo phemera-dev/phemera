@@ -183,6 +183,11 @@ func TestPermissionsTakesEachPermissionFromItsOwnField(t *testing.T) {
 		"escalate":        {&authorityv1.ProjectPermissions{Escalate: true}, model.ProjectPermissions{Escalate: true}},
 		"create bindings": {&authorityv1.ProjectPermissions{CreateBindings: true}, model.ProjectPermissions{CreateBindings: true}},
 		"bind":            {&authorityv1.ProjectPermissions{Bind: true}, model.ProjectPermissions{Bind: true}},
+		"create assets":   {&authorityv1.ProjectPermissions{CreateAssets: true}, model.ProjectPermissions{CreateAssets: true}},
+		"update asset labels": {
+			&authorityv1.ProjectPermissions{UpdateAssetLabels: true},
+			model.ProjectPermissions{UpdateAssetLabels: true},
+		},
 	} {
 		t.Run(description, func(t *testing.T) {
 			t.Parallel()
@@ -200,10 +205,12 @@ func TestNewCreateRoleResponseGivesEachPermissionItsOwnField(t *testing.T) {
 	t.Parallel()
 
 	for description, granted := range map[string]model.ProjectPermissions{
-		"create roles":    {CreateRoles: true},
-		"escalate":        {Escalate: true},
-		"create bindings": {CreateBindings: true},
-		"bind":            {Bind: true},
+		"create roles":        {CreateRoles: true},
+		"escalate":            {Escalate: true},
+		"create bindings":     {CreateBindings: true},
+		"bind":                {Bind: true},
+		"create assets":       {CreateAssets: true},
+		"update asset labels": {UpdateAssetLabels: true},
 	} {
 		t.Run(description, func(t *testing.T) {
 			t.Parallel()
@@ -316,10 +323,24 @@ func TestCreateRoleRefusesAnAssetRuleWithoutALabelSelectorThatNoInterceptorCheck
 	request := connect.NewRequest(createRoleRequestWithLabelSelector(nil))
 
 	// act
-	_, err := service.CreateRole(t.Context(), request)
+	_, err := service.CreateRole(signedInContext(t), request)
 
 	// assert
 	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+}
+
+func TestCreateRoleRefusesACallWithoutASession(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	service := NewRoleService(nil)
+	request := connect.NewRequest(&authorityv1.CreateRoleRequest{ProjectName: "payments", Name: "operator"})
+
+	// act
+	_, err := service.CreateRole(t.Context(), request)
+
+	// assert
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
 }
 
 func TestNewCreateRoleResponseHoldsTheLabelsToMatchOfEachAssetRule(t *testing.T) {

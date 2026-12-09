@@ -23,15 +23,19 @@ func NewAssetService(assets *service.Assets) *AssetService {
 	return &AssetService{assets: assets}
 }
 
-// CreateAsset creates an asset in a project and returns it.
+// CreateAsset creates an asset in a project and returns it. The signed-in
+// user needs the permission to create assets in the project, and for an asset
+// with labels also the permission to change asset labels.
 func (s *AssetService) CreateAsset(
 	ctx context.Context,
 	req *connect.Request[authorityv1.CreateAssetRequest],
 ) (*connect.Response[authorityv1.CreateAssetResponse], error) {
-	var (
-		asset *model.Asset
-		err   error
-	)
+	session, err := sessionFromContext(ctx)
+	if err != nil {
+		return nil, clientError(service.ErrNotSignedIn)
+	}
+
+	var asset *model.Asset
 
 	switch target := req.Msg.GetTarget().(type) {
 	case *authorityv1.CreateAssetRequest_Ssh:
@@ -46,12 +50,20 @@ func (s *AssetService) CreateAsset(
 
 		sshTarget := sshAsset.GetTarget()
 
-		asset, err = s.assets.CreateSSH(ctx, req.Msg.GetProjectName(), req.Msg.GetName(), req.Msg.GetLabels(), model.SSHTarget{
-			Host:     sshTarget.GetHost(),
-			Port:     uint16(sshTarget.GetPort()), //nolint:gosec // The API definition allows 1 to 65535.
-			HostKey:  sshTarget.GetHostKey(),
-			UserName: sshLogin.GetUserName(),
-		}, secretInput)
+		asset, err = s.assets.CreateSSH(
+			ctx,
+			session.UserID,
+			req.Msg.GetProjectName(),
+			req.Msg.GetName(),
+			req.Msg.GetLabels(),
+			model.SSHTarget{
+				Host:     sshTarget.GetHost(),
+				Port:     uint16(sshTarget.GetPort()), //nolint:gosec // The API definition allows 1 to 65535.
+				HostKey:  sshTarget.GetHostKey(),
+				UserName: sshLogin.GetUserName(),
+			},
+			secretInput,
+		)
 	default:
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("the asset needs a target of a known kind"))
 	}

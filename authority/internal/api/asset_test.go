@@ -663,8 +663,22 @@ func TestCreateAssetRefusesARequestWhoseTargetTheHandlerDoesNotKnow(t *testing.T
 	request := connect.NewRequest(&authorityv1.CreateAssetRequest{ProjectName: "payments", Name: "bastion"})
 
 	// act
-	_, err := service.CreateAsset(t.Context(), request)
+	_, err := service.CreateAsset(signedInContext(t), request)
 
 	// assert
 	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+}
+
+func TestCreateAssetRefusesACallWithoutASession(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	service := NewAssetService(nil)
+	request := connect.NewRequest(&authorityv1.CreateAssetRequest{ProjectName: "payments", Name: "bastion"})
+
+	// act
+	_, err := service.CreateAsset(t.Context(), request)
+
+	// assert
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
 }

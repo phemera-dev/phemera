@@ -58,10 +58,12 @@ func (p *Projects) Create(ctx context.Context, creatorUserID model.UserID, name 
 		ProjectID: projectID,
 		Name:      projectAdministratorRoleName,
 		Permissions: model.ProjectPermissions{
-			CreateRoles:    true,
-			Escalate:       true,
-			CreateBindings: true,
-			Bind:           true,
+			CreateRoles:       true,
+			Escalate:          true,
+			CreateBindings:    true,
+			Bind:              true,
+			CreateAssets:      true,
+			UpdateAssetLabels: true,
 		},
 	})
 	unit.Bindings().Add(&model.Binding{ID: bindingID, ProjectID: projectID, RoleID: roleID, UserID: creatorUserID})

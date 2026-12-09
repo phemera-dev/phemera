@@ -52,6 +52,8 @@ jsonpath "$.roles[0].permissions.createRoles" == true
 jsonpath "$.roles[0].permissions.escalate" == true
 jsonpath "$.roles[0].permissions.createBindings" == true
 jsonpath "$.roles[0].permissions.bind" == true
+jsonpath "$.roles[0].permissions.createAssets" == true
+jsonpath "$.roles[0].permissions.updateAssetLabels" == true
 jsonpath "$.roles[0].assetRules" not exists
 
 POST {{authority}}/phemera.authority.v1.BindingService/ListBindings

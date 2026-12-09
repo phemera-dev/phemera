@@ -41,7 +41,8 @@ var _ = Describe("TicketService", func() {
 		Expect(postgres.CreateSchema(ctx, pool)).To(Succeed())
 
 		engines := secretengine.NewEngines(map[string]secretengine.Engine{"test-engine": postgres.New(pool)})
-		assets := service.NewAssets(data.Projects(), data.Assets(), data, engines, "test-engine")
+		authorizer := service.NewAuthorizer(data.Projects(), data.Roles())
+		assets := service.NewAssets(authorizer, data.Projects(), data.Assets(), data, engines, "test-engine")
 		sessions := newSessions(data)
 		alice = storetest.AddUser(ctx, data, "alice")
 		aliceToken, err = sessions.Issue(ctx, alice)
@@ -58,7 +59,7 @@ var _ = Describe("TicketService", func() {
 			HostKey:  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0",
 			UserName: "deploy",
 		}
-		asset, err = assets.CreateSSH(ctx, "payments", "host", nil, target, service.SSHSecretInput{
+		asset, err = assets.CreateSSH(ctx, alice, "payments", "host", nil, target, service.SSHSecretInput{
 			Kind:  model.SSHSecretKindPassword,
 			Value: secret.NewBytes([]byte("test-password")),
 		})

@@ -56,10 +56,12 @@ var _ = Describe("Projects", func() {
 			Expect(roles).To(HaveLen(1))
 			Expect(roles[0].Name).To(Equal("project-administrator"))
 			Expect(roles[0].Permissions).To(Equal(model.ProjectPermissions{
-				CreateRoles:    true,
-				Escalate:       true,
-				CreateBindings: true,
-				Bind:           true,
+				CreateRoles:       true,
+				Escalate:          true,
+				CreateBindings:    true,
+				Bind:              true,
+				CreateAssets:      true,
+				UpdateAssetLabels: true,
 			}))
 			Expect(roles[0].AssetRules).To(BeEmpty())
 		})

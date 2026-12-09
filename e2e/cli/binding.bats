@@ -86,7 +86,7 @@ setup() {
     run --separate-stderr phemera binding create --project-name "$project" --role-name operator --user-name "$PHEMERA_TEST_USER"
     [ "$status" -eq 1 ]
     [ -z "$output" ]
-    [[ $stderr == *"project not found"* ]]
+    [[ $stderr == *"permission_denied: permission denied"* ]]
 
     phemera project create "$project"
 

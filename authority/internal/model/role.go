@@ -62,8 +62,8 @@ type LabelSelector struct {
 	MatchLabels map[string]string
 }
 
-// ProjectPermissions says what the holders of a role may do with the roles
-// and bindings of its project.
+// ProjectPermissions says what the holders of a role may do with the roles,
+// bindings and assets of its project.
 type ProjectPermissions struct {
 	// CreateRoles means the holders may create roles in the project.
 	CreateRoles bool
@@ -75,6 +75,11 @@ type ProjectPermissions struct {
 	// Bind means the holders may bind roles with permissions that they don't
 	// have themselves.
 	Bind bool
+	// CreateAssets means the holders may create assets in the project.
+	CreateAssets bool
+	// UpdateAssetLabels means the holders may set and change the labels of
+	// the project's assets.
+	UpdateAssetLabels bool
 }
 
 // RoleReadWriter belongs to a Unit. It records writes, which the unit runs at

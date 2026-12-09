@@ -81,7 +81,7 @@ setup() {
     run --separate-stderr phemera asset create ssh "${login[@]}" --project-name "$project" --address bastion.example --host-key "$host_key" bastion
     [ "$status" -eq 1 ]
     [ -z "$output" ]
-    [[ $stderr == *"project not found"* ]]
+    [[ $stderr == *"permission_denied: permission denied"* ]]
 
     run --separate-stderr phemera asset list --project-name "$project"
     [ "$status" -eq 1 ]
