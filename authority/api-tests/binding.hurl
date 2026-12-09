@@ -51,10 +51,10 @@ POST {{authority}}/phemera.authority.v1.BindingService/DeleteBinding
 Content-Type: application/json
 Authorization: Bearer {{token}}
 {"projectName": "api-tests-bindings", "bindingId": "5b0e7c1a-3f52-4d0c-9a41-6f2d8c7e9b13"}
-HTTP 404
+HTTP 403
 [Asserts]
-jsonpath "$.code" == "not_found"
-jsonpath "$.message" == "project not found"
+jsonpath "$.code" == "permission_denied"
+jsonpath "$.message" == "permission denied"
 
 POST {{authority}}/phemera.authority.v1.ProjectService/CreateProject
 Content-Type: application/json

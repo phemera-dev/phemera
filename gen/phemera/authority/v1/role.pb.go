@@ -34,7 +34,8 @@ type ProjectPermissions struct {
 	// don't have themselves.
 	Escalate bool `protobuf:"varint,2,opt,name=escalate,proto3" json:"escalate,omitempty"`
 	// CreateBindings means the holders may create bindings in the project.
-	// BindingService.CreateBinding needs it together with Bind.
+	// BindingService.CreateBinding and BindingService.DeleteBinding need it
+	// together with Bind.
 	CreateBindings bool `protobuf:"varint,3,opt,name=create_bindings,json=createBindings,proto3" json:"create_bindings,omitempty"`
 	// Bind means the holders may bind roles with permissions that they don't
 	// have themselves.

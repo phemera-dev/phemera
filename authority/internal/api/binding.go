@@ -66,17 +66,23 @@ func (s *BindingService) ListBindings(
 	return connect.NewResponse(&authorityv1.ListBindingsResponse{Bindings: messages}), nil
 }
 
-// DeleteBinding deletes a binding of a project.
+// DeleteBinding deletes a binding of a project. The signed-in user needs the
+// permissions to create bindings and to bind in the project.
 func (s *BindingService) DeleteBinding(
 	ctx context.Context,
 	req *connect.Request[authorityv1.DeleteBindingRequest],
 ) (*connect.Response[authorityv1.DeleteBindingResponse], error) {
+	session, err := sessionFromContext(ctx)
+	if err != nil {
+		return nil, clientError(service.ErrNotSignedIn)
+	}
+
 	bindingID, err := uuid.Parse(req.Msg.GetBindingId())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("binding_id must be a UUID"))
 	}
 
-	err = s.bindings.Delete(ctx, req.Msg.GetProjectName(), model.BindingID(bindingID))
+	err = s.bindings.Delete(ctx, session.UserID, req.Msg.GetProjectName(), model.BindingID(bindingID))
 	if err != nil {
 		return nil, clientError(err)
 	}

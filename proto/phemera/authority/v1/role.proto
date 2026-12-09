@@ -31,7 +31,8 @@ message ProjectPermissions {
   // don't have themselves.
   bool escalate = 2;
   // CreateBindings means the holders may create bindings in the project.
-  // BindingService.CreateBinding needs it together with Bind.
+  // BindingService.CreateBinding and BindingService.DeleteBinding need it
+  // together with Bind.
   bool create_bindings = 3;
   // Bind means the holders may bind roles with permissions that they don't
   // have themselves.

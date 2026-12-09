@@ -153,3 +153,20 @@ func TestCreateBindingRefusesACallWithoutASession(t *testing.T) {
 	// assert
 	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
 }
+
+func TestDeleteBindingRefusesACallWithoutASession(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	service := NewBindingService(nil)
+	request := connect.NewRequest(&authorityv1.DeleteBindingRequest{
+		ProjectName: "payments",
+		BindingId:   "5b0e7c1a-3f52-4d0c-9a41-6f2d8c7e9b13",
+	})
+
+	// act
+	_, err := service.DeleteBinding(t.Context(), request)
+
+	// assert
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+}

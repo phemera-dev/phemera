@@ -161,7 +161,7 @@ setup() {
     run --separate-stderr phemera binding delete --project-name "$project" 5b0e7c1a-3f52-4d0c-9a41-6f2d8c7e9b13
     [ "$status" -eq 1 ]
     [ -z "$output" ]
-    [[ $stderr == *"project not found"* ]]
+    [[ $stderr == *"permission_denied: permission denied"* ]]
 
     phemera project create "$project"
 

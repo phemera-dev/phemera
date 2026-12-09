@@ -175,22 +175,113 @@ var _ = Describe("Bindings", func() {
 			binding, err := bindings.Create(ctx, alice, "payments", "operator", "alice")
 			Expect(err).NotTo(HaveOccurred())
 
-			err = bindings.Delete(ctx, "payments", binding.ID)
+			err = bindings.Delete(ctx, alice, "payments", binding.ID)
 
 			Expect(err).NotTo(HaveOccurred())
 			Expect(bindings.List(ctx, "payments")).NotTo(ContainElement(binding))
 		})
 
-		It("returns ErrProjectNotFound for a project that doesn't exist", func(ctx SpecContext) {
-			err := bindings.Delete(ctx, "payments", model.BindingID{1})
+		It("lets a user whose only role has create bindings and bind delete the binding of another user", func(ctx SpecContext) {
+			project := newProjectOfAliceWithOperator(ctx, "payments")
+			bob := storetest.AddUser(ctx, units, "bob")
+			storetest.Grant(ctx, units, project.ID, bob, "binder", model.ProjectPermissions{CreateBindings: true, Bind: true})
 
-			Expect(err).To(MatchError(model.ErrProjectNotFound))
+			binding, err := bindings.Create(ctx, alice, "payments", "operator", "alice")
+			Expect(err).NotTo(HaveOccurred())
+
+			err = bindings.Delete(ctx, bob, "payments", binding.ID)
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(bindings.List(ctx, "payments")).NotTo(ContainElement(binding))
+		})
+
+		It("lets the creator of a project delete their own binding to the role project-administrator", func(ctx SpecContext) {
+			newProjectOfAliceWithOperator(ctx, "payments")
+
+			listed, err := bindings.List(ctx, "payments")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(listed).To(HaveExactElements(HaveField("RoleName", "project-administrator")))
+
+			err = bindings.Delete(ctx, alice, "payments", listed[0].ID)
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(bindings.List(ctx, "payments")).To(BeEmpty())
+		})
+
+		DescribeTable("returns ErrPermissionDenied and keeps the binding for a user who deletes their own binding",
+			func(ctx SpecContext, held model.ProjectPermissions) {
+				project := newProjectOfAliceWithOperator(ctx, "payments")
+				bob := storetest.AddUser(ctx, units, "bob")
+				storetest.Grant(ctx, units, project.ID, bob, "held", held)
+
+				binding, err := bindings.Create(ctx, alice, "payments", "operator", "bob")
+				Expect(err).NotTo(HaveOccurred())
+
+				err = bindings.Delete(ctx, bob, "payments", binding.ID)
+
+				Expect(err).To(MatchError(ErrPermissionDenied))
+				Expect(bindings.List(ctx, "payments")).To(ContainElement(binding))
+			},
+			Entry("without a permission", model.ProjectPermissions{}),
+			Entry("who may create bindings but not bind", model.ProjectPermissions{CreateBindings: true}),
+			Entry("who may bind but not create bindings", model.ProjectPermissions{Bind: true}),
+			Entry("who holds every permission but these two", model.ProjectPermissions{
+				CreateRoles:       true,
+				Escalate:          true,
+				CreateAssets:      true,
+				UpdateAssetLabels: true,
+			}),
+		)
+
+		It("returns ErrPermissionDenied and keeps the binding for a user without a role in the project", func(ctx SpecContext) {
+			newProjectOfAliceWithOperator(ctx, "payments")
+			bob := storetest.AddUser(ctx, units, "bob")
+
+			binding, err := bindings.Create(ctx, alice, "payments", "operator", "alice")
+			Expect(err).NotTo(HaveOccurred())
+
+			err = bindings.Delete(ctx, bob, "payments", binding.ID)
+
+			Expect(err).To(MatchError(ErrPermissionDenied))
+			Expect(bindings.List(ctx, "payments")).To(ContainElement(binding))
+		})
+
+		It("returns ErrPermissionDenied, not ErrBindingNotFound, to a user without the permissions", func(ctx SpecContext) {
+			newProjectOfAliceWithOperator(ctx, "payments")
+			bob := storetest.AddUser(ctx, units, "bob")
+
+			err := bindings.Delete(ctx, bob, "payments", model.BindingID{1})
+
+			Expect(err).To(MatchError(ErrPermissionDenied))
+		})
+
+		It("returns ErrPermissionDenied to a user who may delete bindings only in another project", func(ctx SpecContext) {
+			newProjectOfAliceWithOperator(ctx, "payments")
+
+			billing, err := projects.Create(ctx, storetest.AddUser(ctx, units, "bob"), "billing")
+			Expect(err).NotTo(HaveOccurred())
+
+			listed, err := bindings.List(ctx, "billing")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(listed).To(HaveLen(1))
+			Expect(listed[0].ProjectID).To(Equal(billing.ID))
+
+			err = bindings.Delete(ctx, alice, "billing", listed[0].ID)
+
+			Expect(err).To(MatchError(ErrPermissionDenied))
+			Expect(bindings.List(ctx, "billing")).To(HaveLen(1))
+		})
+
+		It("returns ErrPermissionDenied for a project that doesn't exist", func(ctx SpecContext) {
+			err := bindings.Delete(ctx, alice, "payments", model.BindingID{1})
+
+			Expect(err).To(MatchError(ErrPermissionDenied))
 		})
 
 		It("returns ErrBindingNotFound for an ID that no binding has", func(ctx SpecContext) {
 			newProjectOfAliceWithOperator(ctx, "payments")
 
-			err := bindings.Delete(ctx, "payments", model.BindingID{1})
+			err := bindings.Delete(ctx, alice, "payments", model.BindingID{1})
 
 			Expect(err).To(MatchError(model.ErrBindingNotFound))
 		})
@@ -202,7 +293,7 @@ var _ = Describe("Bindings", func() {
 			binding, err := bindings.Create(ctx, alice, "billing", "operator", "alice")
 			Expect(err).NotTo(HaveOccurred())
 
-			err = bindings.Delete(ctx, "payments", binding.ID)
+			err = bindings.Delete(ctx, alice, "payments", binding.ID)
 
 			Expect(err).To(MatchError(model.ErrBindingNotFound))
 		})
@@ -214,7 +305,7 @@ var _ = Describe("Bindings", func() {
 			binding, err := bindings.Create(ctx, alice, "billing", "operator", "alice")
 			Expect(err).NotTo(HaveOccurred())
 
-			_ = bindings.Delete(ctx, "payments", binding.ID)
+			_ = bindings.Delete(ctx, alice, "payments", binding.ID)
 
 			Expect(bindings.List(ctx, "billing")).To(ContainElement(binding))
 		})

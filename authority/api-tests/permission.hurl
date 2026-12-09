@@ -84,17 +84,58 @@ HTTP 403
 jsonpath "$.code" == "permission_denied"
 jsonpath "$.message" == "permission denied"
 
-# From here on the user holds no role in the project.
 POST {{authority}}/phemera.authority.v1.BindingService/DeleteBinding
 Content-Type: application/json
 Authorization: Bearer {{token}}
 {"projectName": "api-tests-permissions", "bindingId": "{{author_binding_id}}"}
+HTTP 403
+[Asserts]
+jsonpath "$.code" == "permission_denied"
+jsonpath "$.message" == "permission denied"
+
+POST {{authority}}/phemera.authority.v1.BindingService/DeleteBinding
+Content-Type: application/json
+Authorization: Bearer {{token}}
+{"projectName": "api-tests-permissions", "bindingId": "5b0e7c1a-3f52-4d0c-9a41-6f2d8c7e9b13"}
+HTTP 403
+[Asserts]
+jsonpath "$.code" == "permission_denied"
+jsonpath "$.message" == "permission denied"
+
+POST {{authority}}/phemera.authority.v1.BindingService/ListBindings
+Content-Type: application/json
+Authorization: Bearer {{token}}
+{"projectName": "api-tests-permissions"}
+HTTP 200
+[Asserts]
+jsonpath "$.bindings" count == 1
+jsonpath "$.bindings[0].id" == "{{author_binding_id}}"
+
+POST {{authority}}/phemera.authority.v1.ProjectService/CreateProject
+Content-Type: application/json
+Authorization: Bearer {{token}}
+{"name": "api-tests-permissions-none"}
+HTTP 200
+
+POST {{authority}}/phemera.authority.v1.BindingService/ListBindings
+Content-Type: application/json
+Authorization: Bearer {{token}}
+{"projectName": "api-tests-permissions-none"}
+HTTP 200
+[Captures]
+only_binding_id: jsonpath "$.bindings[0].id"
+
+# From here on the user holds no role in the second project.
+POST {{authority}}/phemera.authority.v1.BindingService/DeleteBinding
+Content-Type: application/json
+Authorization: Bearer {{token}}
+{"projectName": "api-tests-permissions-none", "bindingId": "{{only_binding_id}}"}
 HTTP 200
 
 POST {{authority}}/phemera.authority.v1.AssetService/CreateAsset
 Content-Type: application/json
 Authorization: Bearer {{token}}
-{"projectName": "api-tests-permissions", "name": "second-bastion", "ssh": {"target": {"host": "bastion.example", "port": 22, "hostKey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0"}, "login": {"userName": "deploy", "password": "the password of deploy"}}}
+{"projectName": "api-tests-permissions-none", "name": "bastion", "ssh": {"target": {"host": "bastion.example", "port": 22, "hostKey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0"}, "login": {"userName": "deploy", "password": "the password of deploy"}}}
 HTTP 403
 [Asserts]
 jsonpath "$.code" == "permission_denied"
@@ -103,7 +144,16 @@ jsonpath "$.message" == "permission denied"
 POST {{authority}}/phemera.authority.v1.AssetService/ListAssets
 Content-Type: application/json
 Authorization: Bearer {{token}}
-{"projectName": "api-tests-permissions"}
+{"projectName": "api-tests-permissions-none"}
 HTTP 200
 [Asserts]
-jsonpath "$.assets" count == 1
+jsonpath "$.assets" not exists
+
+POST {{authority}}/phemera.authority.v1.BindingService/DeleteBinding
+Content-Type: application/json
+Authorization: Bearer {{token}}
+{"projectName": "api-tests-permissions-none", "bindingId": "{{only_binding_id}}"}
+HTTP 403
+[Asserts]
+jsonpath "$.code" == "permission_denied"
+jsonpath "$.message" == "permission denied"

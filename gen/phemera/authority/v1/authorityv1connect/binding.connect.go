@@ -57,8 +57,11 @@ type BindingServiceClient interface {
 	// if the project doesn't exist.
 	ListBindings(context.Context, *connect.Request[v1.ListBindingsRequest]) (*connect.Response[v1.ListBindingsResponse], error)
 	// DeleteBinding deletes a binding of a project, so the user no longer has
-	// the role. It fails with not_found if the project doesn't exist or has no
-	// binding with the ID.
+	// the role. The caller needs the permissions create_bindings and bind in
+	// the project, also for a binding of their own. Without them the call fails
+	// with permission_denied, also for a project or a binding that doesn't
+	// exist. With them it fails with not_found if the project has no binding
+	// with the ID.
 	DeleteBinding(context.Context, *connect.Request[v1.DeleteBindingRequest]) (*connect.Response[v1.DeleteBindingResponse], error)
 }
 
@@ -129,8 +132,11 @@ type BindingServiceHandler interface {
 	// if the project doesn't exist.
 	ListBindings(context.Context, *connect.Request[v1.ListBindingsRequest]) (*connect.Response[v1.ListBindingsResponse], error)
 	// DeleteBinding deletes a binding of a project, so the user no longer has
-	// the role. It fails with not_found if the project doesn't exist or has no
-	// binding with the ID.
+	// the role. The caller needs the permissions create_bindings and bind in
+	// the project, also for a binding of their own. Without them the call fails
+	// with permission_denied, also for a project or a binding that doesn't
+	// exist. With them it fails with not_found if the project has no binding
+	// with the ID.
 	DeleteBinding(context.Context, *connect.Request[v1.DeleteBindingRequest]) (*connect.Response[v1.DeleteBindingResponse], error)
 }
 

@@ -10,8 +10,9 @@ setup() {
 }
 
 delete_own_project_administrator_binding() {
-    id=$(phemera -o json binding list --project-name "$project" | jq -r '.bindings[] | select(.roleName == "project-administrator") | .id')
-    phemera binding delete --project-name "$project" "$id"
+    local administrator_binding_id
+    administrator_binding_id=$(phemera -o json binding list --project-name "$project" | jq -r '.bindings[] | select(.roleName == "project-administrator") | .id')
+    phemera binding delete --project-name "$project" "$administrator_binding_id"
 }
 
 @test "role create, asset create ssh and binding create fail with permission_denied for a user without a role in the project" {
@@ -125,4 +126,41 @@ delete_own_project_administrator_binding() {
     run --separate-stderr phemera asset create ssh "${asset[@]}" bastion <<<"the password"
     [ "$status" -eq 1 ]
     [[ $stderr == *"permission_denied: permission denied"* ]]
+}
+
+@test "binding delete fails with permission_denied for a user whose only role has create-bindings, also for a binding that doesn't exist" {
+    sign_in login "$PHEMERA_TEST_AUTHORITY"
+    phemera project create "$project"
+    phemera role create --project-name "$project" --create-bindings binding-author
+    id=$(phemera -o json binding create --project-name "$project" --role-name binding-author --user-name "$PHEMERA_TEST_USER" | jq -r .id)
+    delete_own_project_administrator_binding
+
+    run --separate-stderr phemera binding delete --project-name "$project" "$id"
+    [ "$status" -eq 1 ]
+    [ -z "$output" ]
+    [[ $stderr == *"permission_denied: permission denied"* ]]
+
+    run --separate-stderr phemera binding delete --project-name "$project" 5b0e7c1a-3f52-4d0c-9a41-6f2d8c7e9b13
+    [ "$status" -eq 1 ]
+    [ -z "$output" ]
+    [[ $stderr == *"permission_denied: permission denied"* ]]
+
+    run phemera -o json binding list --project-name "$project"
+    [ "$(jq -r '.bindings | length' <<<"$output")" = 1 ]
+    [ "$(jq -r '.bindings[0].id' <<<"$output")" = "$id" ]
+}
+
+@test "binding delete works for a user whose only role has create-bindings and bind" {
+    sign_in login "$PHEMERA_TEST_AUTHORITY"
+    phemera project create "$project"
+    phemera role create --project-name "$project" --create-bindings --bind binder
+    id=$(phemera -o json binding create --project-name "$project" --role-name binder --user-name "$PHEMERA_TEST_USER" | jq -r .id)
+    delete_own_project_administrator_binding
+
+    run phemera binding delete --project-name "$project" "$id"
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+
+    run phemera -o json binding list --project-name "$project"
+    [ "$(jq -r '.bindings | length' <<<"$output")" = 0 ]
 }

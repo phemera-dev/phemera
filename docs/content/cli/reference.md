@@ -37,15 +37,16 @@ phemera role create --project-name payments operator
 Error: creating the role at https://phemera.example: permission_denied: permission denied
 ```
 
-A command that creates something in a project needs permissions in that project. You hold a permission in a project if a binding gives you a role of that project that has it. Two permissions can come from two roles. The role `project-administrator`, which you get in a project that you create, has every permission.
+A command that creates something in a project or deletes a binding needs permissions in that project. You hold a permission in a project if a binding gives you a role of that project that has it. Two permissions can come from two roles. The role `project-administrator`, which you get in a project that you create, has every permission.
 
-Without the permissions, the command fails as above, whether or not the role and the user that `binding create` names exist. It fails the same way for a project that doesn't exist.
+Without the permissions, the command fails as above, whether or not the role and the user that `binding create` names or the binding that `binding delete` names exist. It fails the same way for a project that doesn't exist.
 
 | Command | Permissions that it needs |
 |---|---|
 | `role create` | `create-roles` and `escalate`, whatever the new role grants |
 | `asset create ssh` | `create-assets`, and with `--label` also `update-asset-labels` |
 | `binding create` | `create-bindings` and `bind`, whatever the role grants |
+| `binding delete` | `create-bindings` and `bind`, also for a binding of your own |
 
 ## Flags
 

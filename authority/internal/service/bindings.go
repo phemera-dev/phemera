@@ -105,10 +105,18 @@ func (b *Bindings) List(ctx context.Context, projectName string) ([]*model.Bindi
 	return b.bindings.ListForProjectID(ctx, project.ID)
 }
 
-// Delete removes a binding from a project. It returns
+// Delete removes a binding from a project. The signed-in user needs the
+// permissions to create bindings and to bind in that project, also for their
+// own binding. Delete returns ErrPermissionDenied without them, before it
+// looks up the binding, and also if no project has that name. It returns
 // model.ErrBindingNotFound if the project has no binding with the ID.
-func (b *Bindings) Delete(ctx context.Context, projectName string, bindingID model.BindingID) error {
-	project, err := b.projects.FindByName(ctx, projectName)
+func (b *Bindings) Delete(
+	ctx context.Context,
+	signedInUserID model.UserID,
+	projectName string,
+	bindingID model.BindingID,
+) error {
+	project, err := b.authorizer.authorizeInProject(ctx, signedInUserID, projectName, canCreateBindings, canBind)
 	if err != nil {
 		return err
 	}

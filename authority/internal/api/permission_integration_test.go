@@ -94,6 +94,15 @@ var _ = Describe("The permissions of the signed-in user", func() {
 		return response.Msg, nil
 	}
 
+	deleteBinding := func(ctx context.Context, projectName string, bindingID string) error {
+		_, err := bindings.DeleteBinding(ctx, withToken(&authorityv1.DeleteBindingRequest{
+			ProjectName: projectName,
+			BindingId:   bindingID,
+		}, aliceToken))
+
+		return err
+	}
+
 	createAsset := func(ctx context.Context, labels map[string]string) (*authorityv1.CreateAssetResponse, error) {
 		message := validCreateAssetRequest()
 		message.Labels = labels
@@ -194,6 +203,63 @@ var _ = Describe("The permissions of the signed-in user", func() {
 			storetest.Grant(ctx, data, payments.ID, alice, "binder", model.ProjectPermissions{CreateBindings: true, Bind: true})
 
 			_, err := createBinding(ctx, "binder", "dave")
+
+			Expect(connect.CodeOf(err)).To(Equal(connect.CodeNotFound))
+		}, SpecTimeout(30*time.Second))
+	})
+
+	Describe("DeleteBinding", func() {
+		var administratorBindingID string
+
+		BeforeEach(func(ctx SpecContext) {
+			listed, err := data.Bindings().ListForProjectID(ctx, payments.ID)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(listed).To(HaveExactElements(HaveField("RoleName", "project-administrator")))
+
+			administratorBindingID = listed[0].ID.String()
+		})
+
+		It("answers permission_denied to a user without a role in the project and keeps the binding", func(ctx SpecContext) {
+			err := deleteBinding(ctx, "payments", administratorBindingID)
+
+			Expect(connect.CodeOf(err)).To(Equal(connect.CodePermissionDenied))
+			Expect(data.Bindings().ListForProjectID(ctx, payments.ID)).To(HaveLen(1))
+		}, SpecTimeout(30*time.Second))
+
+		It("answers permission_denied to a user who may only create bindings and keeps the binding", func(ctx SpecContext) {
+			storetest.Grant(ctx, data, payments.ID, alice, "binding-author", model.ProjectPermissions{CreateBindings: true})
+
+			err := deleteBinding(ctx, "payments", administratorBindingID)
+
+			Expect(connect.CodeOf(err)).To(Equal(connect.CodePermissionDenied))
+			Expect(data.Bindings().ListForProjectID(ctx, payments.ID)).To(HaveLen(2))
+		}, SpecTimeout(30*time.Second))
+
+		It("answers permission_denied, not not_found, for a binding ID that no binding has", func(ctx SpecContext) {
+			err := deleteBinding(ctx, "payments", "5b0e7c1a-3f52-4d0c-9a41-6f2d8c7e9b13")
+
+			Expect(connect.CodeOf(err)).To(Equal(connect.CodePermissionDenied))
+		}, SpecTimeout(30*time.Second))
+
+		It("answers permission_denied for a project that doesn't exist", func(ctx SpecContext) {
+			err := deleteBinding(ctx, "billing", administratorBindingID)
+
+			Expect(connect.CodeOf(err)).To(Equal(connect.CodePermissionDenied))
+		}, SpecTimeout(30*time.Second))
+
+		It("deletes the binding for a user who may create bindings and bind", func(ctx SpecContext) {
+			storetest.Grant(ctx, data, payments.ID, alice, "binder", model.ProjectPermissions{CreateBindings: true, Bind: true})
+
+			err := deleteBinding(ctx, "payments", administratorBindingID)
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(data.Bindings().ListForProjectID(ctx, payments.ID)).To(HaveExactElements(HaveField("RoleName", "binder")))
+		}, SpecTimeout(30*time.Second))
+
+		It("answers not_found to a user who may create bindings and bind, for a binding ID that no binding has", func(ctx SpecContext) {
+			storetest.Grant(ctx, data, payments.ID, alice, "binder", model.ProjectPermissions{CreateBindings: true, Bind: true})
+
+			err := deleteBinding(ctx, "payments", "5b0e7c1a-3f52-4d0c-9a41-6f2d8c7e9b13")
 
 			Expect(connect.CodeOf(err)).To(Equal(connect.CodeNotFound))
 		}, SpecTimeout(30*time.Second))
