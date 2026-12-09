@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/phemera-dev/phemera/authority/internal/db/sqlc"
 	"github.com/phemera-dev/phemera/authority/internal/model"
@@ -50,6 +51,36 @@ func (a *AssetReader) ListForProjectID(ctx context.Context, projectID model.Proj
 	}
 
 	return assets, nil
+}
+
+// ListSecretReferences returns the references that the assets of every
+// project hold, by the name of their secret engine, and the database's time
+// when it read them. It fails if an asset lacks the engine name or the
+// reference of its stored secret.
+func (a *AssetReader) ListSecretReferences(ctx context.Context) (map[string][]string, time.Time, error) {
+	row, err := a.queries.ListStoredSecretsOfAssets(ctx)
+	if err != nil {
+		return nil, time.Time{}, fmt.Errorf("reading the stored secrets of the assets: %w", err)
+	}
+
+	var stored []sshSecretDetails
+
+	err = json.Unmarshal(row.Secrets, &stored)
+	if err != nil {
+		return nil, time.Time{}, fmt.Errorf("reading the stored secrets of the assets: %w", err)
+	}
+
+	referencesByEngineName := map[string][]string{}
+
+	for _, details := range stored {
+		if details.EngineName == "" || details.Reference == "" {
+			return nil, time.Time{}, errors.New("an asset lacks the engine name or the reference of its stored secret")
+		}
+
+		referencesByEngineName[details.EngineName] = append(referencesByEngineName[details.EngineName], details.Reference)
+	}
+
+	return referencesByEngineName, row.ListedAt.Time, nil
 }
 
 func assetFromRow(row sqlc.Asset) (*model.Asset, error) {

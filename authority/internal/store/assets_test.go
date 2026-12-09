@@ -3,6 +3,9 @@
 package store
 
 import (
+	"context"
+	"time"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -200,6 +203,81 @@ var _ = Describe("AssetReadWriter", func() {
 		Expect(err).To(MatchError(ContainSubstring("an SSH asset needs the engine name and the reference of its stored secret")))
 	})
 })
+
+var _ = Describe("AssetReader", func() {
+	var (
+		pool *pgxpool.Pool
+		data *Store
+	)
+
+	BeforeEach(func(ctx SpecContext) {
+		pool, data = newStore(ctx)
+		addProject(ctx, data, model.ProjectID{1}, "payments")
+	})
+
+	Describe("ListSecretReferences", func() {
+		It("returns the references that the assets of every project hold, by the name of their engine", func(ctx SpecContext) {
+			addProject(ctx, data, model.ProjectID{2}, "search")
+			addAsset(ctx, data, newSSHAssetWithSecret(model.AssetID{3}, model.ProjectID{1}, "bastion", "phemera", "reference-1"))
+			addAsset(ctx, data, newSSHAssetWithSecret(model.AssetID{4}, model.ProjectID{2}, "index", "phemera", "reference-2"))
+			addAsset(ctx, data, newSSHAssetWithSecret(model.AssetID{5}, model.ProjectID{1}, "database", "vault", "reference-3"))
+
+			referencesByEngineName, _, err := data.Assets().ListSecretReferences(ctx)
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(referencesByEngineName).To(HaveLen(2))
+			Expect(referencesByEngineName).To(HaveKeyWithValue("phemera", ConsistOf("reference-1", "reference-2")))
+			Expect(referencesByEngineName).To(HaveKeyWithValue("vault", ConsistOf("reference-3")))
+		})
+
+		It("returns no references and the database's time when there are no assets", func(ctx SpecContext) {
+			earliest := timeOfDatabase(ctx, pool)
+
+			referencesByEngineName, listedAt, err := data.Assets().ListSecretReferences(ctx)
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(referencesByEngineName).To(BeEmpty())
+			Expect(listedAt).To(BeTemporally(">=", earliest))
+			Expect(listedAt).To(BeTemporally("<=", timeOfDatabase(ctx, pool)))
+		})
+
+		DescribeTable("fails for an asset",
+			func(ctx SpecContext, details string) {
+				addAsset(ctx, data, newSSHAssetWithSecret(model.AssetID{3}, model.ProjectID{1}, "bastion", "phemera", "reference-1"))
+				_, err := pool.Exec(ctx,
+					`INSERT INTO assets (id, project_id, name, kind, labels, details) VALUES ($1, $2, 'database', 'ssh', '{}', $3)`,
+					databaseID(model.AssetID{2}), databaseID(model.ProjectID{1}), details,
+				)
+				Expect(err).NotTo(HaveOccurred())
+
+				_, _, err = data.Assets().ListSecretReferences(ctx)
+
+				Expect(err).To(MatchError(ContainSubstring("an asset lacks the engine name or the reference of its stored secret")))
+			},
+			Entry("whose stored secret has no reference", `{"secret": {"engine_name": "phemera", "kind": "password"}}`),
+			Entry("whose stored secret has no engine name", `{"secret": {"reference": "reference-2", "kind": "password"}}`),
+			Entry("that has no stored secret", `{"host": "bastion.example"}`),
+		)
+	})
+})
+
+func timeOfDatabase(ctx context.Context, pool *pgxpool.Pool) time.Time {
+	GinkgoHelper()
+
+	var now time.Time
+
+	Expect(pool.QueryRow(ctx, "SELECT now()").Scan(&now)).To(Succeed())
+
+	return now
+}
+
+func newSSHAssetWithSecret(id model.AssetID, projectID model.ProjectID, name, engineName, reference string) *model.Asset {
+	asset := newSSHAsset(id, projectID, name)
+	asset.SSH.Secret.EngineName = engineName
+	asset.SSH.Secret.Reference = reference
+
+	return asset
+}
 
 func newSSHAsset(id model.AssetID, projectID model.ProjectID, name string) *model.Asset {
 	return &model.Asset{

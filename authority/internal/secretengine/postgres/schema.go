@@ -18,7 +18,8 @@ const createSchema = `CREATE SCHEMA IF NOT EXISTS secret_engine`
 const createSecretsTable = `
 CREATE TABLE IF NOT EXISTS secret_engine.secrets (
     id uuid CONSTRAINT secrets_pk PRIMARY KEY,
-    value bytea NOT NULL
+    value bytea NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
 )`
 
 // CreateSchema creates the engine's Postgres schema and its table if the

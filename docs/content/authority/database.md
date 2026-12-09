@@ -23,4 +23,6 @@ Any other error stops the authority at once, like an invalid URL, a wrong passwo
 
 When the authority migrates, it also creates the schema `secret_engine` with the table `secrets`. The authority stores the password or private key of every SSH asset in that table. The asset itself only holds a reference to its row.
 
+The authority stores the value before it stores the asset. If it can't store the asset, for example because another asset in the project already has that name, the value stays in the table and no asset refers to it. When the authority starts, and then every 15 minutes, it deletes the values that no asset refers to. It only deletes a value that is older than one hour, because a newer one may belong to an asset that the authority is still creating. Creating an asset fails if storing the value and the asset takes longer than one minute.
+
 Note that the authority doesn't encrypt these values. Anyone who can read the database or a backup of it can read them, so limit who can.

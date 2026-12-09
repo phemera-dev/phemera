@@ -16,12 +16,15 @@ import (
 	"github.com/The127/go-clock"
 	"github.com/The127/go-random"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
 	"github.com/phemera-dev/phemera/authority/internal/config"
 	"github.com/phemera-dev/phemera/authority/internal/db"
 	"github.com/phemera-dev/phemera/authority/internal/dbtest"
+	"github.com/phemera-dev/phemera/authority/internal/model"
+	"github.com/phemera-dev/phemera/authority/internal/secretengine/postgres"
 	"github.com/phemera-dev/phemera/authority/internal/service"
 	"github.com/phemera-dev/phemera/authority/internal/store"
 	"github.com/phemera-dev/phemera/authority/internal/storetest"
@@ -29,6 +32,7 @@ import (
 	"github.com/phemera-dev/phemera/gen/phemera/authority/v1/authorityv1connect"
 	"github.com/phemera-dev/phemera/internal/certreload"
 	"github.com/phemera-dev/phemera/internal/secret"
+	"github.com/phemera-dev/phemera/internal/secretengine"
 )
 
 var _ = Describe("the authority", func() {
@@ -142,6 +146,57 @@ var _ = Describe("run", func() {
 	})
 })
 
+var _ = Describe("run", func() {
+	When("the secret engine holds values that no asset refers to", func() {
+		It("removes the one that is older than an hour, and keeps the new one and the value of an asset", func(ctx SpecContext) {
+			url := dbtest.NewDatabase()
+			Expect(MigrateDatabase(ctx, url)).To(Succeed())
+
+			pool, err := db.Open(ctx, url)
+			Expect(err).NotTo(HaveOccurred())
+			DeferCleanup(pool.Close)
+
+			engine := postgres.New(pool)
+			referenced := storeSecretBefore(ctx, pool, engine, 2*time.Hour)
+			unreferenced := storeSecretBefore(ctx, pool, engine, 2*time.Hour)
+			unreferencedAndNew := storeSecretBefore(ctx, pool, engine, 0)
+			addSSHAsset(ctx, store.New(pool), referenced)
+
+			certFile, keyFile := writeKeyPair(GinkgoTB())
+			cfg := config.Config{
+				ExternalAPI: config.ExternalAPI{ListenAddress: "127.0.0.1:0", TLS: config.ExternalTLS{Disabled: true}},
+				InternalAPI: config.InternalAPI{
+					ListenAddress: "127.0.0.1:0",
+					TLS:           config.InternalTLS{CertFile: certFile, KeyFile: keyFile},
+				},
+				Metrics:  config.Metrics{ListenAddress: "127.0.0.1:0"},
+				Database: config.Database{URL: url},
+			}
+
+			runCtx, stop := context.WithCancel(ctx)
+			runErrorChan := make(chan error, 1)
+
+			go func() {
+				runErrorChan <- run(runCtx, cfg, 100*time.Millisecond)
+			}()
+
+			Eventually(ctx, func() error {
+				_, err := engine.Fetch(ctx, unreferenced)
+
+				return err
+			}).Should(MatchError(secretengine.ErrNotFound), "the value that no asset refers to stayed")
+
+			stop()
+			Eventually(ctx, runErrorChan).Should(Receive(BeNil()))
+
+			_, err = engine.Fetch(ctx, referenced)
+			Expect(err).NotTo(HaveOccurred())
+			_, err = engine.Fetch(ctx, unreferencedAndNew)
+			Expect(err).NotTo(HaveOccurred())
+		}, SpecTimeout(30*time.Second))
+	})
+})
+
 var _ = Describe("openDatabase", func() {
 	When("the authority migrates on start", func() {
 		It("creates the table of the Postgres secret engine", func(ctx SpecContext) {
@@ -185,6 +240,49 @@ func secretsTableExists(ctx context.Context, url string) bool {
 	Expect(err).NotTo(HaveOccurred())
 
 	return exists
+}
+
+func storeSecretBefore(ctx context.Context, pool *pgxpool.Pool, engine *postgres.Engine, age time.Duration) secretengine.Reference {
+	GinkgoHelper()
+
+	reference, err := engine.Store(ctx, secret.NewBytes([]byte("a stored value")))
+	Expect(err).NotTo(HaveOccurred())
+
+	_, err = pool.Exec(ctx,
+		"UPDATE secret_engine.secrets SET created_at = now() - $1::interval WHERE id = $2", age, string(reference))
+	Expect(err).NotTo(HaveOccurred())
+
+	return reference
+}
+
+func addSSHAsset(ctx context.Context, data *store.Store, reference secretengine.Reference) {
+	GinkgoHelper()
+
+	projectID, err := model.NewProjectID()
+	Expect(err).NotTo(HaveOccurred())
+	assetID, err := model.NewAssetID()
+	Expect(err).NotTo(HaveOccurred())
+
+	unit := data.NewUnit()
+	unit.Projects().Add(&model.Project{ID: projectID, Name: "payments"})
+	unit.Assets().Add(&model.Asset{
+		ID:        assetID,
+		ProjectID: projectID,
+		Name:      "bastion",
+		Kind:      model.AssetKindSSH,
+		SSH: &model.SSHTarget{
+			Host:     "bastion.example",
+			Port:     22,
+			HostKey:  "ssh-ed25519 AAAA",
+			UserName: "deploy",
+			Secret: model.StoredSSHSecret{
+				EngineName: builtInEngineName,
+				Reference:  string(reference),
+				Kind:       model.SSHSecretKindPassword,
+			},
+		},
+	})
+	Expect(unit.Commit(ctx)).To(Succeed())
 }
 
 // runningAuthority is an authority that serves in the background.

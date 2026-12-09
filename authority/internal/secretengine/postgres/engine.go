@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -19,6 +20,11 @@ const insertValue = `INSERT INTO secret_engine.secrets (id, value) VALUES ($1, $
 const selectValue = `SELECT value FROM secret_engine.secrets WHERE id = $1`
 
 const deleteValue = `DELETE FROM secret_engine.secrets WHERE id = $1`
+
+const deleteStoredBefore = `
+DELETE FROM secret_engine.secrets AS stored
+WHERE stored.created_at < $1
+    AND NOT EXISTS (SELECT 1 FROM unnest($2::uuid[]) AS kept (id) WHERE kept.id = stored.id)`
 
 // Engine stores secret values in the table that CreateSchema creates. A
 // reference is the ID of a value's row.
@@ -87,6 +93,30 @@ func (e *Engine) Delete(ctx context.Context, reference secretengine.Reference) e
 	}
 
 	return nil
+}
+
+// DeleteStoredBefore removes every row that was stored before the time,
+// except the rows that the references in keep name, and returns how many it
+// removed. The database's clock says when a row was stored. A reference in
+// keep that names no row is skipped.
+func (e *Engine) DeleteStoredBefore(ctx context.Context, before time.Time, keep []secretengine.Reference) (int, error) {
+	keptIDs := make([]pgtype.UUID, 0, len(keep))
+
+	for _, reference := range keep {
+		id, err := rowID(reference)
+		if err != nil {
+			continue
+		}
+
+		keptIDs = append(keptIDs, id)
+	}
+
+	deleted, err := e.pool.Exec(ctx, deleteStoredBefore, before, keptIDs)
+	if err != nil {
+		return 0, fmt.Errorf("deleting old values from the Postgres secret engine: %w", err)
+	}
+
+	return int(deleted.RowsAffected()), nil
 }
 
 func rowID(reference secretengine.Reference) (pgtype.UUID, error) {

@@ -3,6 +3,7 @@ package secretengine_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -25,6 +26,10 @@ func (*fakeEngine) Fetch(context.Context, secretengine.Reference) (secret.Bytes,
 
 func (*fakeEngine) Delete(context.Context, secretengine.Reference) error {
 	return nil
+}
+
+func (*fakeEngine) DeleteStoredBefore(context.Context, time.Time, []secretengine.Reference) (int, error) {
+	return 0, nil
 }
 
 func TestByNameReturnsTheEngineWithThatName(t *testing.T) {

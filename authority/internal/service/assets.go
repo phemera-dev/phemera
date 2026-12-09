@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/phemera-dev/phemera/authority/internal/model"
 	"github.com/phemera-dev/phemera/authority/internal/sshkey"
@@ -28,13 +29,17 @@ type SSHSecretInput struct {
 	Value secret.Bytes
 }
 
+// UnreferencedSecrets removes a stored value that stays without an asset for too long.
+const maxCreateSSHTime = time.Minute
+
 // Assets creates and lists assets.
 type Assets struct {
-	projects   ProjectFinder
-	assets     AssetLister
-	units      model.UnitFactory
-	engines    *secretengine.Engines
-	engineName string
+	projects      ProjectFinder
+	assets        AssetLister
+	units         model.UnitFactory
+	engines       *secretengine.Engines
+	engineName    string
+	createSSHTime time.Duration
 }
 
 // NewAssets returns Assets that find projects in projects, read assets from
@@ -48,12 +53,22 @@ func NewAssets(
 	engines *secretengine.Engines,
 	engineName string,
 ) *Assets {
-	return &Assets{projects: projects, assets: assets, units: units, engines: engines, engineName: engineName}
+	return &Assets{
+		projects:      projects,
+		assets:        assets,
+		units:         units,
+		engines:       engines,
+		engineName:    engineName,
+		createSSHTime: maxCreateSSHTime,
+	}
 }
 
 // CreateSSH creates an asset for an SSH host in the project named
 // projectName and returns it. It stores the password or private key in the
-// secret engine first. The value stays there if storing the asset fails.
+// secret engine first. The value stays there if storing the asset fails,
+// until UnreferencedSecrets removes it. CreateSSH stops and returns
+// context.DeadlineExceeded if storing the value and the asset takes longer
+// than one minute.
 //
 // It returns ErrSSHPasswordEmpty, sshkey.ErrPrivateKeyInvalid or
 // sshkey.ErrPrivateKeyEncrypted for a password or private key that phemera
@@ -93,6 +108,9 @@ func (a *Assets) CreateSSH(
 	if err != nil {
 		return nil, err
 	}
+
+	ctx, cancel := context.WithTimeout(ctx, a.createSSHTime)
+	defer cancel()
 
 	reference, err := engine.Store(ctx, secretInput.Value)
 	if err != nil {

@@ -158,7 +158,7 @@ To change the database schema, add a migration to `authority/internal/db/migrati
 
 Note that phemera has no release yet. Until the first one, a change may edit an existing migration instead of adding one. A database that already ran that migration doesn't get the change, so delete the data of your development environment with `just dev-reset`.
 
-The secret engine is the exception. It's the part of the authority that stores secrets, and it keeps them in a schema of its own, `secret_engine`, which has no migrations. `authority/internal/secretengine/postgres/schema.go` creates the schema and its table if they don't exist, each time the authority migrates. Note that this never changes a table that already exists, so the first change to that table needs migrations for it.
+The secret engine is the exception. It's the part of the authority that stores secrets, and it keeps them in a schema of its own, `secret_engine`, which has no migrations. `authority/internal/secretengine/postgres/schema.go` creates the schema and its table if they don't exist, each time the authority migrates. Note that this never changes a table that already exists. Until the first release, a change edits the table's definition in that file, so delete the data of your development environment with `just dev-reset`. After the first release, a change to the table needs migrations for the schema.
 
 ## Tests
 

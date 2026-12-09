@@ -70,3 +70,22 @@ func (q *Queries) ListAssetsOfProject(ctx context.Context, projectID pgtype.UUID
 	}
 	return items, nil
 }
+
+const listStoredSecretsOfAssets = `-- name: ListStoredSecretsOfAssets :one
+SELECT
+    now()::timestamptz AS listed_at,
+    coalesce(jsonb_agg(details -> 'secret'), '[]')::jsonb AS secrets
+FROM assets
+`
+
+type ListStoredSecretsOfAssetsRow struct {
+	ListedAt pgtype.Timestamptz
+	Secrets  []byte
+}
+
+func (q *Queries) ListStoredSecretsOfAssets(ctx context.Context) (ListStoredSecretsOfAssetsRow, error) {
+	row := q.db.QueryRow(ctx, listStoredSecretsOfAssets)
+	var i ListStoredSecretsOfAssetsRow
+	err := row.Scan(&i.ListedAt, &i.Secrets)
+	return i, err
+}

@@ -100,9 +100,20 @@ func run(ctx context.Context, cfg config.Config, timeout time.Duration) error {
 		return errors.Join(err, shutdownMetrics(context.Background()))
 	}
 
+	stopRemoving := removeUnreferencedSecrets(ctx, newUnreferencedSecrets(pool), unreferencedSecretsInterval)
+	defer stopRemoving()
+
 	err = serve(ctx, notifier, listening, timeout)
 
 	return errors.Join(err, shutdownMetrics(context.Background()))
+}
+
+func newSecretEngines(pool *pgxpool.Pool) *secretengine.Engines {
+	return secretengine.NewEngines(map[string]secretengine.Engine{builtInEngineName: postgres.New(pool)})
+}
+
+func newUnreferencedSecrets(pool *pgxpool.Pool) *service.UnreferencedSecrets {
+	return service.NewUnreferencedSecrets(store.New(pool).Assets(), newSecretEngines(pool), builtInEngineName)
 }
 
 // authorityServers are the three servers that the authority runs.
@@ -135,8 +146,7 @@ func newAuthorityServers(
 	logins := service.NewLogins(authenticator, sessions)
 	projects := service.NewProjects(data.Projects(), data)
 	roles := service.NewRoles(data.Projects(), data.Roles(), data)
-	engines := secretengine.NewEngines(map[string]secretengine.Engine{builtInEngineName: postgres.New(pool)})
-	assets := service.NewAssets(data.Projects(), data.Assets(), data, engines, builtInEngineName)
+	assets := service.NewAssets(data.Projects(), data.Assets(), data, newSecretEngines(pool), builtInEngineName)
 	bindings := service.NewBindings(data.Projects(), data.Roles(), data.Users(), data.Bindings(), data)
 
 	tickets := service.NewTickets(data)

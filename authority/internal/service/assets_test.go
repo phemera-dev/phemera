@@ -7,6 +7,8 @@ import (
 	"crypto/ed25519"
 	"encoding/pem"
 	"fmt"
+	"slices"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -156,6 +158,17 @@ var _ = Describe("Assets", func() {
 				Expect(assets.List(ctx, "payments")).To(BeEmpty())
 			})
 
+			It("returns context.DeadlineExceeded and stores no asset when the engine stores the value too slowly", func(ctx SpecContext) {
+				assets.createSSHTime = 10 * time.Millisecond
+				engine.storeWaitsForDeadline = true
+
+				_, err := assets.CreateSSH(ctx, "payments", "bastion", nil, target, secretInput)
+
+				Expect(err).To(MatchError(context.DeadlineExceeded))
+				Expect(engine.values).To(HaveLen(1))
+				Expect(assets.List(ctx, "payments")).To(BeEmpty())
+			}, NodeTimeout(2*time.Second))
+
 			It("stores nothing for a password or private key of an unknown kind", func(ctx SpecContext) {
 				secretInput.Kind = "certificate"
 
@@ -190,11 +203,18 @@ func newPrivateKey() []byte {
 }
 
 type fakeEngine struct {
-	values map[secretengine.Reference][]byte
-	stored int
+	values                map[secretengine.Reference][]byte
+	stored                int
+	storeWaitsForDeadline bool
+	deletedStoredBefore   []time.Time
+	deleteStoredBeforeErr error
 }
 
-func (f *fakeEngine) Store(_ context.Context, value secret.Bytes) (secretengine.Reference, error) {
+func (f *fakeEngine) Store(ctx context.Context, value secret.Bytes) (secretengine.Reference, error) {
+	if f.storeWaitsForDeadline {
+		<-ctx.Done()
+	}
+
 	f.stored++
 	reference := secretengine.Reference(fmt.Sprintf("reference-%d", f.stored))
 	f.values[reference] = value.Reveal()
@@ -220,4 +240,24 @@ func (f *fakeEngine) Delete(_ context.Context, reference secretengine.Reference)
 	delete(f.values, reference)
 
 	return nil
+}
+
+func (f *fakeEngine) DeleteStoredBefore(_ context.Context, before time.Time, keep []secretengine.Reference) (int, error) {
+	if f.deleteStoredBeforeErr != nil {
+		return 0, f.deleteStoredBeforeErr
+	}
+
+	f.deletedStoredBefore = append(f.deletedStoredBefore, before)
+
+	removed := 0
+
+	for reference := range f.values {
+		if !slices.Contains(keep, reference) {
+			delete(f.values, reference)
+
+			removed++
+		}
+	}
+
+	return removed, nil
 }

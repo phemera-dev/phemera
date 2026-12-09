@@ -5,6 +5,7 @@ package secretengine
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/phemera-dev/phemera/internal/secret"
 )
@@ -28,4 +29,11 @@ type Engine interface {
 	// Delete removes the value that was stored under the reference. If there
 	// is none, the error wraps ErrNotFound.
 	Delete(ctx context.Context, reference Reference) error
+
+	// DeleteStoredBefore removes every value that was stored before the
+	// time, except the values under the references in keep, and returns how
+	// many it removed. It removes every value that keep doesn't name, so
+	// keep has to name every value from Store that is still in use. The
+	// engine's clock says when a value was stored.
+	DeleteStoredBefore(ctx context.Context, before time.Time, keep []Reference) (int, error)
 }
