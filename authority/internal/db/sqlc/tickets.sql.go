@@ -60,9 +60,7 @@ type IssueSessionCredentialRow struct {
 	PreparedTarget []byte
 }
 
-// IssueSessionCredential marks the credential as issued in one statement, so
-// a session gets it once. It uses the target captured at redemption without
-// comparing it to the current asset configuration.
+// Claim the credential once, using the target captured at redemption.
 func (q *Queries) IssueSessionCredential(ctx context.Context, arg IssueSessionCredentialParams) (IssueSessionCredentialRow, error) {
 	row := q.db.QueryRow(ctx, issueSessionCredential, arg.Now, arg.SessionID)
 	var i IssueSessionCredentialRow
@@ -103,8 +101,7 @@ type RedeemTicketRow struct {
 	PreparedTarget []byte
 }
 
-// RedeemTicket redeems the ticket in one statement, so two workers can't
-// both redeem it.
+// Redeem the ticket atomically and capture the target.
 func (q *Queries) RedeemTicket(ctx context.Context, arg RedeemTicketParams) (RedeemTicketRow, error) {
 	row := q.db.QueryRow(ctx, redeemTicket, arg.Now, arg.SessionID, arg.ID)
 	var i RedeemTicketRow

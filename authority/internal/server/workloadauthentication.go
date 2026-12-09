@@ -7,8 +7,8 @@ import (
 	"connectrpc.com/connect"
 )
 
-// workloadAuthentication is a fail-closed stub until workload authentication
-// is implemented (#190). The development bypass does not identify a caller.
+// workloadAuthentication denies calls until #190, unless the development
+// bypass is enabled. The bypass does not authenticate callers.
 type workloadAuthentication struct {
 	devAllowUnauthenticated bool
 }

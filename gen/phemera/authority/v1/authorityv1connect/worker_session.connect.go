@@ -43,24 +43,16 @@ const (
 
 // WorkerSessionServiceClient is a client for the phemera.authority.v1.WorkerSessionService service.
 type WorkerSessionServiceClient interface {
-	// PrepareSession redeems a ticket and returns the SSH host of the ticket's
-	// asset. A ticket can be redeemed once, and only within a minute after it
-	// was issued. A ticket that is unknown, expired or already redeemed fails
-	// with permission_denied, and so does a ticket whose user may no longer
-	// access the asset. If authorization is denied after redemption, the
-	// ticket remains consumed.
+	// PrepareSession redeems a ticket once within one minute of issuance and
+	// returns the SSH target. Invalid tickets and denied access return
+	// permission_denied. Denied access after redemption consumes the ticket.
 	PrepareSession(context.Context, *connect.Request[v1.PrepareSessionRequest]) (*connect.Response[v1.PrepareSessionResponse], error)
-	// IssueSessionCredential returns the password for the prepared SSH target
-	// when the observed host key matches. The worker can request it immediately
-	// after PrepareSession succeeds, until the ticket expires one minute after
-	// issuance. An unknown session, an expired ticket, an already-issued
-	// credential, or a missing prepared target returns not_found. The target
-	// captured during preparation is used without checking for subsequent
-	// changes to the asset.
-	// Revoked asset access or a host key mismatch returns permission_denied.
-	// A target that uses a private key returns failed_precondition. Once the
-	// credential request is claimed, these failures and credential retrieval
-	// failures consume it.
+	// IssueSessionCredential returns the prepared target's password after
+	// authorization and host-key checks, once before the ticket expires.
+	// Unknown sessions, expired tickets, missing prepared targets and repeated claims
+	// return not_found. Denied access or a key mismatch returns
+	// permission_denied; private keys return failed_precondition.
+	// Asset changes are not checked. A successful claim remains consumed on failure.
 	IssueSessionCredential(context.Context, *connect.Request[v1.IssueSessionCredentialRequest]) (*connect.Response[v1.IssueSessionCredentialResponse], error)
 }
 
@@ -109,24 +101,16 @@ func (c *workerSessionServiceClient) IssueSessionCredential(ctx context.Context,
 // WorkerSessionServiceHandler is an implementation of the phemera.authority.v1.WorkerSessionService
 // service.
 type WorkerSessionServiceHandler interface {
-	// PrepareSession redeems a ticket and returns the SSH host of the ticket's
-	// asset. A ticket can be redeemed once, and only within a minute after it
-	// was issued. A ticket that is unknown, expired or already redeemed fails
-	// with permission_denied, and so does a ticket whose user may no longer
-	// access the asset. If authorization is denied after redemption, the
-	// ticket remains consumed.
+	// PrepareSession redeems a ticket once within one minute of issuance and
+	// returns the SSH target. Invalid tickets and denied access return
+	// permission_denied. Denied access after redemption consumes the ticket.
 	PrepareSession(context.Context, *connect.Request[v1.PrepareSessionRequest]) (*connect.Response[v1.PrepareSessionResponse], error)
-	// IssueSessionCredential returns the password for the prepared SSH target
-	// when the observed host key matches. The worker can request it immediately
-	// after PrepareSession succeeds, until the ticket expires one minute after
-	// issuance. An unknown session, an expired ticket, an already-issued
-	// credential, or a missing prepared target returns not_found. The target
-	// captured during preparation is used without checking for subsequent
-	// changes to the asset.
-	// Revoked asset access or a host key mismatch returns permission_denied.
-	// A target that uses a private key returns failed_precondition. Once the
-	// credential request is claimed, these failures and credential retrieval
-	// failures consume it.
+	// IssueSessionCredential returns the prepared target's password after
+	// authorization and host-key checks, once before the ticket expires.
+	// Unknown sessions, expired tickets, missing prepared targets and repeated claims
+	// return not_found. Denied access or a key mismatch returns
+	// permission_denied; private keys return failed_precondition.
+	// Asset changes are not checked. A successful claim remains consumed on failure.
 	IssueSessionCredential(context.Context, *connect.Request[v1.IssueSessionCredentialRequest]) (*connect.Response[v1.IssueSessionCredentialResponse], error)
 }
 

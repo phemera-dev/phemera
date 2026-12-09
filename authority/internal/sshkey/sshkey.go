@@ -23,18 +23,15 @@ var (
 	ErrHostKeyInvalid = errors.New("the SSH host key isn't a public key that phemera can read")
 )
 
-// CheckHostKey returns ErrHostKeyInvalid unless hostKey contains a single
-// public key as the key type and the key in base64, like "ssh-ed25519 AAAAC3...".
-// A trailing comment and surrounding whitespace are allowed.
+// CheckHostKey returns ErrHostKeyInvalid unless the input is a single SSH
+// public key (type and base64 data), with optional comment and whitespace.
 func CheckHostKey(hostKey string) error {
 	_, err := parseHostKey(hostKey)
 
 	return err
 }
 
-// SameHostKey reports whether the host keys a and b are the same public key.
-// Both values must satisfy CheckHostKey. Comments and surrounding whitespace
-// do not count when comparing keys.
+// SameHostKey compares valid public keys, ignoring comments and whitespace.
 func SameHostKey(a, b string) bool {
 	keyA, err := parseHostKey(a)
 	if err != nil {

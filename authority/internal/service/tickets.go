@@ -13,8 +13,7 @@ import (
 // ErrAssetAccessDenied means the user may not access the requested asset.
 var ErrAssetAccessDenied = errors.New("access to the asset is denied")
 
-// TicketLifetime is how long a worker can redeem a ticket after it was
-// issued, and how long it can then fetch the session's credential.
+// TicketLifetime limits redemption and credential claims from ticket issuance.
 const TicketLifetime = time.Minute
 
 // Tickets issues tickets for asset access requests.
@@ -23,8 +22,7 @@ type Tickets struct {
 	clk   clock.Service
 }
 
-// NewTickets returns Tickets that write in a unit of work and take the time
-// from clk.
+// NewTickets returns a ticket service.
 func NewTickets(units model.UnitFactory, clk clock.Service) *Tickets {
 	return &Tickets{units: units, clk: clk}
 }
@@ -59,9 +57,7 @@ func (t *Tickets) Create(ctx context.Context, userID model.UserID, assetID model
 	return ticket, nil
 }
 
-// bindingsAllowAssetAccess currently approves every request.
-// TODO: Find the user's bindings in the asset's project and check whether
-// the permissions of a bound role allow access to the requested asset.
+// TODO: Check asset access against the user's role bindings. Currently allows all requests.
 func bindingsAllowAssetAccess(_ context.Context, _ model.UserID, _ model.AssetID) bool {
 	return true
 }

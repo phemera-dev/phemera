@@ -14,24 +14,19 @@ import (
 )
 
 var (
-	// ErrHostKeyMismatch means the host that a worker reached presented
-	// another key than the asset's host key.
+	// ErrHostKeyMismatch means the observed host key differs from the prepared key.
 	ErrHostKeyMismatch = errors.New("the host presented another key than the asset's host key")
-	// ErrCredentialUnsupported means the asset's user logs in with a kind of
-	// secret that a worker can't get yet.
+	// ErrCredentialUnsupported means the target uses an unsupported credential type.
 	ErrCredentialUnsupported = errors.New("the asset's user logs in with a private key, which a worker can't get yet")
 )
 
-// PreparedSession identifies a prepared access session and its SSH target.
-// Its target holds no secret.
+// PreparedSession holds the session ID and SSH target, without credentials.
 type PreparedSession struct {
 	ID     model.AccessSessionID
 	Target model.SSHTarget
 }
 
-// AccessSessions manages the authority-side lifecycle of asset access
-// sessions. Workers redeem tickets and request target credentials through it.
-// Session gateways route access sessions without receiving target credentials.
+// AccessSessions manages ticket redemption and credential issuance.
 type AccessSessions struct {
 	units     model.UnitFactory
 	engines   *secretengine.Engines
@@ -39,8 +34,7 @@ type AccessSessions struct {
 	authorize func(context.Context, model.UserID, model.AssetID) bool
 }
 
-// NewAccessSessions returns AccessSessions that write in units of work from
-// units, fetch passwords from engines and take the time from clk.
+// NewAccessSessions returns an AccessSessions service.
 func NewAccessSessions(
 	units model.UnitFactory,
 	engines *secretengine.Engines,
@@ -49,14 +43,9 @@ func NewAccessSessions(
 	return &AccessSessions{units: units, engines: engines, clk: clk, authorize: bindingsAllowAssetAccess}
 }
 
-// Prepare redeems the ticket with the ID for a new session and
-// returns the session with the host of the ticket's asset. A ticket can be
-// redeemed once, and only before it expires.
-//
-// It returns model.ErrTicketNotRedeemable for a ticket that is unknown,
-// expired or redeemed, and ErrAssetAccessDenied if the user may no longer
-// access the asset. If authorization is denied after redemption, the ticket
-// remains consumed.
+// Prepare redeems an unexpired ticket once and returns the SSH target.
+// Unknown, expired or redeemed tickets return model.ErrTicketNotRedeemable.
+// ErrAssetAccessDenied after redemption leaves the ticket consumed.
 func (a *AccessSessions) Prepare(ctx context.Context, ticketID model.TicketID) (PreparedSession, error) {
 	sessionID, err := model.NewAccessSessionID()
 	if err != nil {
@@ -83,19 +72,10 @@ func (a *AccessSessions) Prepare(ctx context.Context, ticketID model.TicketID) (
 	return PreparedSession{ID: sessionID, Target: target}, nil
 }
 
-// IssueCredential returns the password that the worker logs in to the
-// session's host with. observedHostKey is the key that the host presented, in the
-// form of model.SSHTarget.HostKey. A session gets its credential once, and
-// only before its ticket expires.
-//
-// It returns model.ErrAccessSessionNotFound if no session with the ID waits
-// for its credential or if the prepared target is missing,
-// ErrAssetAccessDenied if the user may no longer access the asset,
-// ErrHostKeyMismatch if observedHostKey isn't the prepared target's host key,
-// and ErrCredentialUnsupported if the prepared target uses a private key.
-// Subsequent changes to the asset are not checked here.
-// Once claimed, the credential request remains consumed even if
-// authorization, host-key verification or credential retrieval fails.
+// IssueCredential claims the credential once before the ticket expires and
+// returns its password after authorization and host-key checks.
+// It uses the prepared target without checking for asset changes.
+// A successful claim remains consumed even if credential issuance fails.
 func (a *AccessSessions) IssueCredential(
 	ctx context.Context,
 	sessionID model.AccessSessionID,
@@ -111,8 +91,6 @@ func (a *AccessSessions) IssueCredential(
 		return secret.Bytes{}, err
 	}
 
-	// Recheck the ticket owner's authorization before fetching the secret.
-	// Keep the claim consumed even if the user's access was revoked.
 	if !a.authorize(ctx, ticket.UserID, ticket.AssetID) {
 		return secret.Bytes{}, ErrAssetAccessDenied
 	}

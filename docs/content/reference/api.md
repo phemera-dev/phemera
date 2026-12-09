@@ -62,17 +62,14 @@ TicketService records asset access requests.
 
 ## phemera.authority.v1.WorkerSessionService { #phemera.authority.v1.WorkerSessionService }
 
-WorkerSessionService opens the session that a ticket allows, for a worker
-like the ssh-proxy. Only the authority's internal API serves it. Session
-gateways route sessions and must not receive target credentials. The
-internal API rejects unauthenticated calls unless the development-only
-workload authentication bypass is enabled. The bypass does not establish
-a workload identity or enforce the worker role.
+WorkerSessionService prepares access sessions and issues target credentials
+on the internal API. Gateways must not receive credentials. Calls are
+denied by default; the development bypass does not authenticate workers.
 
 | Method | Request | Response | Description |
 | ------ | ------- | -------- | ----------- |
-| `PrepareSession` | [phemera.authority.v1.PrepareSessionRequest](#phemera.authority.v1.PrepareSessionRequest) | [phemera.authority.v1.PrepareSessionResponse](#phemera.authority.v1.PrepareSessionResponse) | PrepareSession redeems a ticket and returns the SSH host of the ticket's asset. A ticket can be redeemed once, and only within a minute after it was issued. A ticket that is unknown, expired or already redeemed fails with permission_denied, and so does a ticket whose user may no longer access the asset. If authorization is denied after redemption, the ticket remains consumed. |
-| `IssueSessionCredential` | [phemera.authority.v1.IssueSessionCredentialRequest](#phemera.authority.v1.IssueSessionCredentialRequest) | [phemera.authority.v1.IssueSessionCredentialResponse](#phemera.authority.v1.IssueSessionCredentialResponse) | IssueSessionCredential returns the password for the prepared SSH target when the observed host key matches. The worker can request it immediately after PrepareSession succeeds, until the ticket expires one minute after issuance. An unknown session, an expired ticket, an already-issued credential, or a missing prepared target returns not_found. The target captured during preparation is used without checking for subsequent changes to the asset. Revoked asset access or a host key mismatch returns permission_denied. A target that uses a private key returns failed_precondition. Once the credential request is claimed, these failures and credential retrieval failures consume it. |
+| `PrepareSession` | [phemera.authority.v1.PrepareSessionRequest](#phemera.authority.v1.PrepareSessionRequest) | [phemera.authority.v1.PrepareSessionResponse](#phemera.authority.v1.PrepareSessionResponse) | PrepareSession redeems a ticket once within one minute of issuance and returns the SSH target. Invalid tickets and denied access return permission_denied. Denied access after redemption consumes the ticket. |
+| `IssueSessionCredential` | [phemera.authority.v1.IssueSessionCredentialRequest](#phemera.authority.v1.IssueSessionCredentialRequest) | [phemera.authority.v1.IssueSessionCredentialResponse](#phemera.authority.v1.IssueSessionCredentialResponse) | IssueSessionCredential returns the prepared target's password after authorization and host-key checks, once before the ticket expires. Unknown sessions, expired tickets, missing prepared targets and repeated claims return not_found. Denied access or a key mismatch returns permission_denied; private keys return failed_precondition. Asset changes are not checked. A successful claim remains consumed on failure. |
 
 ## Types
 
@@ -498,7 +495,7 @@ WorkerSessionService.IssueSessionCredential.
 | Field | Type | Description | Rules |
 | ----- | ---- | ----------- | ----- |
 | `session_id` | `string` | SessionID is the session ID that PrepareSession returned. It is a UUID. |  |
-| `observed_host_key` | `string` | ObservedHostKey is the public key that the host presented, in the form of PrepareSessionResponse.host_key. | Not empty, at most 8192 characters. |
+| `observed_host_key` | `string` | ObservedHostKey is the host's presented public key, in host_key format. | Not empty, at most 8192 characters. |
 
 ### phemera.authority.v1.IssueSessionCredentialResponse { #phemera.authority.v1.IssueSessionCredentialResponse }
 
@@ -515,7 +512,7 @@ PrepareSessionRequest is the input of WorkerSessionService.PrepareSession.
 
 | Field | Type | Description | Rules |
 | ----- | ---- | ----------- | ----- |
-| `ticket` | `string` | Ticket is the admission ticket that the worker received. For now, it is the ID that TicketService.CreateTicket returns. A value that is no ticket fails like an unknown ticket. | Not empty, at most 4096 bytes. |
+| `ticket` | `string` | Ticket is the admission ticket ID returned by TicketService.CreateTicket. Invalid IDs are treated as unknown tickets. | Not empty, at most 4096 bytes. |
 
 ### phemera.authority.v1.PrepareSessionResponse { #phemera.authority.v1.PrepareSessionResponse }
 
@@ -527,5 +524,5 @@ PrepareSessionResponse is the result of WorkerSessionService.PrepareSession.
 | `host` | `string` | Host is the SSH host's DNS name or IP address. |  |
 | `port` | `uint32` | Port is the TCP port that the host's SSH server listens on. |  |
 | `user_name` | `string` | UserName is the user that the worker logs in as on the host. |  |
-| `host_key` | `string` | HostKey is the host's public key as the key type and the key in base64, like "ssh-ed25519 AAAAC3...". The worker connects only to a host that presents this key. |  |
+| `host_key` | `string` | HostKey is the expected SSH public key (type and base64 data). The worker must verify it before requesting credentials. |  |
 

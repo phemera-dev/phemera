@@ -25,9 +25,8 @@ const (
 // PrepareSessionRequest is the input of WorkerSessionService.PrepareSession.
 type PrepareSessionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Ticket is the admission ticket that the worker received. For now, it is
-	// the ID that TicketService.CreateTicket returns. A value that is no ticket
-	// fails like an unknown ticket.
+	// Ticket is the admission ticket ID returned by TicketService.CreateTicket.
+	// Invalid IDs are treated as unknown tickets.
 	//
 	// Rules: Not empty, at most 4096 bytes.
 	Ticket        string `protobuf:"bytes,1,opt,name=ticket,proto3" json:"ticket,omitempty"`
@@ -83,9 +82,8 @@ type PrepareSessionResponse struct {
 	Port uint32 `protobuf:"varint,3,opt,name=port,proto3" json:"port,omitempty"`
 	// UserName is the user that the worker logs in as on the host.
 	UserName string `protobuf:"bytes,4,opt,name=user_name,json=userName,proto3" json:"user_name,omitempty"`
-	// HostKey is the host's public key as the key type and the key in base64,
-	// like "ssh-ed25519 AAAAC3...". The worker connects only to a host that
-	// presents this key.
+	// HostKey is the expected SSH public key (type and base64 data).
+	// The worker must verify it before requesting credentials.
 	HostKey       string `protobuf:"bytes,5,opt,name=host_key,json=hostKey,proto3" json:"host_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -162,8 +160,7 @@ type IssueSessionCredentialRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// SessionID is the session ID that PrepareSession returned. It is a UUID.
 	SessionId string `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	// ObservedHostKey is the public key that the host presented, in the form of
-	// PrepareSessionResponse.host_key.
+	// ObservedHostKey is the host's presented public key, in host_key format.
 	//
 	// Rules: Not empty, at most 8192 characters.
 	ObservedHostKey string `protobuf:"bytes,2,opt,name=observed_host_key,json=observedHostKey,proto3" json:"observed_host_key,omitempty"`

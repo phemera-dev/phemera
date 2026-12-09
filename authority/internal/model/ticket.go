@@ -9,12 +9,9 @@ import (
 )
 
 var (
-	// ErrTicketNotRedeemable means no ticket with the given ID can be
-	// redeemed: there is none, it expired or it was redeemed before.
+	// ErrTicketNotRedeemable means the ticket is unknown, expired or redeemed.
 	ErrTicketNotRedeemable = errors.New("the ticket is unknown, expired or already redeemed")
-	// ErrAccessSessionNotFound means no access session with the given ID
-	// waits for its credential: there is none, its ticket expired, the
-	// credential was issued before, or the prepared target is missing.
+	// ErrAccessSessionNotFound means no session is eligible for a credential claim.
 	ErrAccessSessionNotFound = errors.New("no session with this ID waits for its credential")
 )
 
@@ -36,8 +33,7 @@ func (id TicketID) String() string {
 	return uuid.UUID(id).String()
 }
 
-// AccessSessionID identifies an asset access session, independently of its
-// routing gateway or assigned worker. It is distinct from a login SessionID.
+// AccessSessionID identifies an asset access session, not a login session.
 type AccessSessionID uuid.UUID
 
 // NewAccessSessionID returns the ID for a new access session.
@@ -55,15 +51,14 @@ func (id AccessSessionID) String() string {
 	return uuid.UUID(id).String()
 }
 
-// Ticket records an approved asset access request. A worker redeems it once,
-// before it expires, and opens a session with it.
+// Ticket is a single-use admission ticket for asset access.
 type Ticket struct {
 	ID        TicketID
 	AssetID   AssetID
 	UserID    UserID
 	CreatedAt time.Time
 	ExpiresAt time.Time
-	// PreparedTarget is the SSH configuration captured when the worker redeemed the ticket.
+	// PreparedTarget holds the SSH target captured at redemption.
 	PreparedTarget SSHTarget
 	// Version holds the row version set by the store.
 	Version uint32
@@ -73,16 +68,12 @@ type Ticket struct {
 type TicketReadWriter interface {
 	// Add records the insert of ticket.
 	Add(ticket *Ticket)
-	// Redeem records that the ticket with the ID is redeemed at now for the
-	// access session sessionID. At Commit it fills redeemed with the ticket.
-	// Commit returns ErrTicketNotRedeemable if there is no such
-	// ticket, if it expires at now or earlier, or if it was redeemed before.
+	// Redeem consumes an unexpired ticket for sessionID and fills redeemed at Commit.
+	// Commit returns ErrTicketNotRedeemable for an unknown, expired or redeemed ticket.
 	Redeem(id TicketID, sessionID AccessSessionID, now time.Time, redeemed *Ticket)
-	// IssueCredential records that the credential for the access session
-	// sessionID is issued at now. At Commit it fills ticket with the ticket
-	// that opened the session. Commit returns ErrAccessSessionNotFound if
-	// no ticket was redeemed for the session, if the ticket expires at now
-	// or earlier, if the credential was issued before, or if the prepared
-	// target is missing. It returns the target captured at redemption.
+	// IssueCredential claims the credential once and fills ticket with the
+	// prepared target at Commit.
+	// Commit returns ErrAccessSessionNotFound for an unknown or expired session,
+	// an already-claimed credential or a missing prepared target.
 	IssueCredential(sessionID AccessSessionID, now time.Time, ticket *Ticket)
 }

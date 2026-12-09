@@ -64,9 +64,6 @@ func externalAPIServer(
 	return newServer(address, tlsConfig, mux)
 }
 
-// internalAPIServer serves internal workload calls. WorkerSessionService is
-// intended only for workers. Until workload authentication and role checks
-// are implemented, the development bypass permits any caller.
 func internalAPIServer(
 	cfg config.InternalAPI,
 	certificate *certreload.Certificate,

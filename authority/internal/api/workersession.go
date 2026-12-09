@@ -12,9 +12,8 @@ import (
 	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
 )
 
-// WorkerSessionService is the worker-facing API for preparing access sessions
-// and releasing target credentials. Only the internal API serves it. Session
-// gateways must not call it.
+// WorkerSessionService is the internal API for worker session setup.
+// Gateways must not receive target credentials.
 type WorkerSessionService struct {
 	sessions *service.AccessSessions
 }
@@ -29,7 +28,7 @@ func (s *WorkerSessionService) PrepareSession(
 	ctx context.Context,
 	req *connect.Request[authorityv1.PrepareSessionRequest],
 ) (*connect.Response[authorityv1.PrepareSessionResponse], error) {
-	// For now a ticket is the ticket's ID. Any other value is no ticket.
+	// Tickets are currently opaque UUIDs.
 	ticketID, err := uuid.Parse(req.Msg.GetTicket())
 	if err != nil {
 		return nil, clientError(model.ErrTicketNotRedeemable)
@@ -49,8 +48,7 @@ func (s *WorkerSessionService) PrepareSession(
 	}), nil
 }
 
-// IssueSessionCredential returns the password that the session logs in to
-// its host with, if the host presented the asset's host key.
+// IssueSessionCredential returns the password after host-key verification.
 func (s *WorkerSessionService) IssueSessionCredential(
 	ctx context.Context,
 	req *connect.Request[authorityv1.IssueSessionCredentialRequest],
