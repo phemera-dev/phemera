@@ -185,6 +185,25 @@ var _ = Describe("AccessSessions", func() {
 			Expect(engine.fetches).To(BeZero())
 		})
 
+		It("consumes the credential claim even if fetching the password fails", func(ctx SpecContext) {
+			sessionID := prepare(ctx, asset.ID)
+			reference := secretengine.Reference(asset.SSH.Secret.Reference)
+			value := engine.values[reference]
+			delete(engine.values, reference)
+
+			password, err := sessions.IssueCredential(ctx, sessionID, hostKey)
+
+			Expect(err).To(MatchError(secretengine.ErrNotFound))
+			Expect(password.Reveal()).To(BeEmpty())
+			Expect(engine.fetches).To(Equal(1))
+
+			engine.values[reference] = value
+			_, err = sessions.IssueCredential(ctx, sessionID, hostKey)
+
+			Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
+			Expect(engine.fetches).To(Equal(1))
+		})
+
 		It("issues the credential once", func(ctx SpecContext) {
 			sessionID := prepare(ctx, asset.ID)
 			_, err := sessions.IssueCredential(ctx, sessionID, hostKey)

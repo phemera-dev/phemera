@@ -166,3 +166,46 @@ func (f *fakeCredentialClaim) Commit(_ context.Context) error {
 
 	return f.commitErr
 }
+
+func TestIssueCredentialReturnsUnknownEngineError(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	ticket := credentialClaimTicket()
+	unit := &fakeCredentialClaim{result: ticket}
+	engine := &fakeEngine{values: map[secretengine.Reference][]byte{"reference-1": []byte("the password")}}
+	engines := secretengine.NewEngines(map[string]secretengine.Engine{"another-engine": engine})
+	clk, _ := clock.NewMockClock(time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC))
+	sessions := NewAccessSessions(unit, engines, clk)
+
+	// act
+	password, err := sessions.IssueCredential(t.Context(), model.AccessSessionID{1}, ticket.PreparedTarget.HostKey)
+
+	// assert
+	require.ErrorIs(t, err, secretengine.ErrUnknownEngine)
+	assert.Empty(t, password.Reveal())
+	assert.True(t, unit.commitCalled)
+	assert.Zero(t, engine.fetches)
+}
+
+func TestIssueCredentialReturnsTheErrorFromFetchingThePassword(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	ticket := credentialClaimTicket()
+	unit := &fakeCredentialClaim{result: ticket}
+	engine := &fakeEngine{values: map[secretengine.Reference][]byte{}}
+	engines := secretengine.NewEngines(map[string]secretengine.Engine{"test-engine": engine})
+	clk, _ := clock.NewMockClock(time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC))
+	sessions := NewAccessSessions(unit, engines, clk)
+
+	// act
+	password, err := sessions.IssueCredential(t.Context(), model.AccessSessionID{1}, ticket.PreparedTarget.HostKey)
+
+	// assert
+	require.ErrorIs(t, err, secretengine.ErrNotFound)
+	assert.Contains(t, err.Error(), ticket.AssetID.String())
+	assert.Empty(t, password.Reveal())
+	assert.True(t, unit.commitCalled)
+	assert.Equal(t, 1, engine.fetches)
+}
