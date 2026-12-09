@@ -3,7 +3,6 @@
 package store
 
 import (
-	"context"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -133,13 +132,6 @@ var _ = Describe("TicketReadWriter", func() {
 
 				Expect(pool.QueryRow(ctx, "SELECT session_id::text FROM tickets WHERE id = $1", ticket.ID.String()).Scan(&storedSessionID)).To(Succeed())
 				Expect(storedSessionID).To(Equal(sessionID.String()))
-
-				var pinned bool
-
-				row := pool.QueryRow(ctx, `SELECT t.prepared_endpoint_revision = a.endpoint_revision
-					FROM tickets AS t JOIN assets AS a ON a.id = t.asset_id WHERE t.id = $1`, ticket.ID.String())
-				Expect(row.Scan(&pinned)).To(Succeed())
-				Expect(pinned).To(BeTrue())
 			})
 
 			It("rolls back redemption if the captured target is invalid", func(ctx SpecContext) {
@@ -152,7 +144,7 @@ var _ = Describe("TicketReadWriter", func() {
 				var untouched bool
 
 				row := pool.QueryRow(ctx, `SELECT redeemed_at IS NULL AND session_id IS NULL
-					AND prepared_target IS NULL AND prepared_endpoint_revision IS NULL
+					AND prepared_target IS NULL
 					FROM tickets WHERE id = $1`, ticket.ID.String())
 				Expect(row.Scan(&untouched)).To(Succeed())
 				Expect(untouched).To(BeTrue())
@@ -203,7 +195,7 @@ var _ = Describe("TicketReadWriter", func() {
 				var untouched bool
 
 				row := pool.QueryRow(ctx, `SELECT redeemed_at IS NULL AND session_id IS NULL
-					AND prepared_target IS NULL AND prepared_endpoint_revision IS NULL
+					AND prepared_target IS NULL
 					FROM tickets WHERE id = $1`, ticket.ID.String())
 				Expect(row.Scan(&untouched)).To(Succeed())
 				Expect(untouched).To(BeTrue())
@@ -224,8 +216,12 @@ var _ = Describe("TicketReadWriter", func() {
 			})
 
 			When("the ticket is redeemed", func() {
+				var prepared model.Ticket
+
 				BeforeEach(func(ctx SpecContext) {
-					_, err := redeem(ctx, ticket.ID, issuedAt.Add(time.Second))
+					var err error
+
+					prepared, err = redeem(ctx, ticket.ID, issuedAt.Add(time.Second))
 					Expect(err).NotTo(HaveOccurred())
 				})
 
@@ -237,18 +233,15 @@ var _ = Describe("TicketReadWriter", func() {
 					Expect(issued.AssetID).To(Equal(ticket.AssetID))
 				})
 
-				DescribeTable("refuses a change to the prepared target", func(ctx SpecContext, path []string, value string) {
+				DescribeTable("uses the prepared target even after asset changes", func(ctx SpecContext, path []string, value string) {
 					_, err := pool.Exec(ctx, "UPDATE assets SET details = jsonb_set(details, $2, $3::jsonb) WHERE id = $1",
 						ticket.AssetID.String(), path, value)
 					Expect(err).NotTo(HaveOccurred())
 
-					_, err = issue(ctx, sessionID, issuedAt.Add(2*time.Second))
-					Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
+					issued, err := issue(ctx, sessionID, issuedAt.Add(2*time.Second))
 
-					// Restoring the snapshot must not revive the prepared session.
-					_, err = pool.Exec(ctx, `UPDATE assets AS a SET details = t.prepared_target
-						FROM tickets AS t WHERE a.id = t.asset_id AND t.id = $1`, ticket.ID.String())
 					Expect(err).NotTo(HaveOccurred())
+					Expect(issued.PreparedTarget).To(Equal(prepared.PreparedTarget))
 
 					_, err = issue(ctx, sessionID, issuedAt.Add(3*time.Second))
 					Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
@@ -262,16 +255,10 @@ var _ = Describe("TicketReadWriter", func() {
 					Entry("credential reference", []string{"secret", "reference"}, `"replacement"`),
 				)
 
-				It("refuses a restored target for the old session but allows a new session", func(ctx SpecContext) {
+				It("captures the updated target for a new session", func(ctx SpecContext) {
 					_, err := pool.Exec(ctx, `UPDATE assets SET details = jsonb_set(details, '{port}', '2022') WHERE id = $1`, ticket.AssetID.String())
 					Expect(err).NotTo(HaveOccurred())
-					_, err = pool.Exec(ctx, `UPDATE assets SET details = jsonb_set(details, '{port}', '2222') WHERE id = $1`, ticket.AssetID.String())
-					Expect(err).NotTo(HaveOccurred())
 
-					_, err = issue(ctx, sessionID, issuedAt.Add(2*time.Second))
-					Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
-
-					// A new ticket must pin the current revision, not the old one.
 					fresh := model.Ticket{
 						ID:        model.TicketID{6},
 						AssetID:   ticket.AssetID,
@@ -285,78 +272,22 @@ var _ = Describe("TicketReadWriter", func() {
 
 					freshSessionID := model.AccessSessionID{8}
 
-					var prepared model.Ticket
+					var freshPrepared model.Ticket
 
 					redeeming := data.NewUnit()
-					redeeming.Tickets().Redeem(fresh.ID, freshSessionID, issuedAt.Add(4*time.Second), &prepared)
+					redeeming.Tickets().Redeem(fresh.ID, freshSessionID, issuedAt.Add(4*time.Second), &freshPrepared)
 					Expect(redeeming.Commit(ctx)).To(Succeed())
-					Expect(prepared.PreparedTarget.Port).To(Equal(uint16(2222)))
+					Expect(freshPrepared.PreparedTarget.Port).To(Equal(uint16(2022)))
 
 					claimed, err := issue(ctx, freshSessionID, issuedAt.Add(5*time.Second))
 					Expect(err).NotTo(HaveOccurred())
 					Expect(claimed.ID).To(Equal(fresh.ID))
+					Expect(claimed.PreparedTarget).To(Equal(freshPrepared.PreparedTarget))
+
+					claimed, err = issue(ctx, sessionID, issuedAt.Add(6*time.Second))
+					Expect(err).NotTo(HaveOccurred())
 					Expect(claimed.PreparedTarget).To(Equal(prepared.PreparedTarget))
-
-					_, err = issue(ctx, sessionID, issuedAt.Add(6*time.Second))
-					Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
 				})
-
-				It("allows metadata edits and no-op target writes", func(ctx SpecContext) {
-					_, err := pool.Exec(ctx, `UPDATE assets SET name = 'renamed', labels = '{"environment":"test"}',
-						details = details WHERE id = $1`, ticket.AssetID.String())
-					Expect(err).NotTo(HaveOccurred())
-
-					_, err = issue(ctx, sessionID, issuedAt.Add(2*time.Second))
-					Expect(err).NotTo(HaveOccurred())
-				})
-
-				It("refuses a session prepared before endpoint revisions existed", func(ctx SpecContext) {
-					_, err := pool.Exec(ctx, "UPDATE tickets SET prepared_endpoint_revision = NULL WHERE id = $1", ticket.ID.String())
-					Expect(err).NotTo(HaveOccurred())
-
-					_, err = issue(ctx, sessionID, issuedAt.Add(2*time.Second))
-					Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
-				})
-
-				DescribeTable("serializes credential claims with concurrent target updates", func(ctx SpecContext, commit bool) {
-					tx, err := pool.Begin(ctx)
-					Expect(err).NotTo(HaveOccurred())
-
-					defer func() { _ = tx.Rollback(ctx) }()
-
-					_, err = tx.Exec(ctx, `UPDATE assets SET details = jsonb_set(details, '{port}', '2022') WHERE id = $1`, ticket.AssetID.String())
-					Expect(err).NotTo(HaveOccurred())
-
-					result := make(chan error, 1)
-
-					go func() {
-						_, err := issue(ctx, sessionID, issuedAt.Add(2*time.Second))
-						result <- err
-					}()
-
-					// Observe the database lock rather than relying on a sleep.
-					blocker := int64(tx.Conn().PgConn().PID())
-
-					Eventually(ctx, func(ctx context.Context) (bool, error) {
-						var waiting bool
-
-						err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity
-							WHERE datname = current_database() AND $1::bigint = ANY(pg_blocking_pids(pid)))`, blocker).Scan(&waiting)
-
-						return waiting, err
-					}).WithTimeout(30 * time.Second).Should(BeTrue())
-
-					if commit {
-						Expect(tx.Commit(ctx)).To(Succeed())
-						Eventually(ctx, result).WithTimeout(30 * time.Second).Should(Receive(MatchError(model.ErrAccessSessionNotFound)))
-					} else {
-						Expect(tx.Rollback(ctx)).To(Succeed())
-						Eventually(ctx, result).WithTimeout(30 * time.Second).Should(Receive(Succeed()))
-					}
-				},
-					Entry("committed update invalidates the session", true, SpecTimeout(time.Minute)),
-					Entry("rolled-back update leaves the session valid", false, SpecTimeout(time.Minute)),
-				)
 
 				It("refuses a session prepared before target snapshots existed", func(ctx SpecContext) {
 					_, err := pool.Exec(ctx, "UPDATE tickets SET prepared_target = NULL WHERE id = $1", ticket.ID.String())

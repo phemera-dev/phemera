@@ -54,9 +54,9 @@ type WorkerSessionServiceClient interface {
 	// when the observed host key matches. The worker can request it immediately
 	// after PrepareSession succeeds, until the ticket expires one minute after
 	// issuance. An unknown session, an expired ticket, an already-issued
-	// credential, or a stale or missing prepared endpoint revision returns
-	// not_found. A change to the target after preparation permanently
-	// invalidates the session, even if its original configuration is restored.
+	// credential, or a missing prepared target returns not_found. The target
+	// captured during preparation is used without checking for subsequent
+	// changes to the asset.
 	// Revoked asset access or a host key mismatch returns permission_denied.
 	// A target that uses a private key returns failed_precondition. Once the
 	// credential request is claimed, these failures and credential retrieval
@@ -120,9 +120,9 @@ type WorkerSessionServiceHandler interface {
 	// when the observed host key matches. The worker can request it immediately
 	// after PrepareSession succeeds, until the ticket expires one minute after
 	// issuance. An unknown session, an expired ticket, an already-issued
-	// credential, or a stale or missing prepared endpoint revision returns
-	// not_found. A change to the target after preparation permanently
-	// invalidates the session, even if its original configuration is restored.
+	// credential, or a missing prepared target returns not_found. The target
+	// captured during preparation is used without checking for subsequent
+	// changes to the asset.
 	// Revoked asset access or a host key mismatch returns permission_denied.
 	// A target that uses a private key returns failed_precondition. Once the
 	// credential request is claimed, these failures and credential retrieval

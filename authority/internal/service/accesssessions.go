@@ -89,10 +89,11 @@ func (a *AccessSessions) Prepare(ctx context.Context, ticketID model.TicketID) (
 // only before its ticket expires.
 //
 // It returns model.ErrAccessSessionNotFound if no session with the ID waits
-// for its credential or if the prepared endpoint revision is stale or missing,
+// for its credential or if the prepared target is missing,
 // ErrAssetAccessDenied if the user may no longer access the asset,
-// ErrHostKeyMismatch if observedHostKey isn't the asset's host key, and
-// ErrCredentialUnsupported if the asset's user logs in with a private key.
+// ErrHostKeyMismatch if observedHostKey isn't the prepared target's host key,
+// and ErrCredentialUnsupported if the prepared target uses a private key.
+// Subsequent changes to the asset are not checked here.
 // Once claimed, the credential request remains consumed even if
 // authorization, host-key verification or credential retrieval fails.
 func (a *AccessSessions) IssueCredential(

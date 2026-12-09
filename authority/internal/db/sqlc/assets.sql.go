@@ -12,7 +12,7 @@ import (
 )
 
 const getAsset = `-- name: GetAsset :one
-SELECT id, project_id, name, kind, labels, details, endpoint_revision FROM assets WHERE id = $1
+SELECT id, project_id, name, kind, labels, details FROM assets WHERE id = $1
 `
 
 func (q *Queries) GetAsset(ctx context.Context, id pgtype.UUID) (Asset, error) {
@@ -25,7 +25,6 @@ func (q *Queries) GetAsset(ctx context.Context, id pgtype.UUID) (Asset, error) {
 		&i.Kind,
 		&i.Labels,
 		&i.Details,
-		&i.EndpointRevision,
 	)
 	return i, err
 }
@@ -57,7 +56,7 @@ func (q *Queries) InsertAsset(ctx context.Context, arg InsertAssetParams) error 
 }
 
 const listAssetsOfProject = `-- name: ListAssetsOfProject :many
-SELECT id, project_id, name, kind, labels, details, endpoint_revision
+SELECT id, project_id, name, kind, labels, details
 FROM assets
 WHERE project_id = $1
 ORDER BY lower(name)
@@ -79,7 +78,6 @@ func (q *Queries) ListAssetsOfProject(ctx context.Context, projectID pgtype.UUID
 			&i.Kind,
 			&i.Labels,
 			&i.Details,
-			&i.EndpointRevision,
 		); err != nil {
 			return nil, err
 		}

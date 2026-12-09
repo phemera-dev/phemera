@@ -13,9 +13,8 @@ var (
 	// redeemed: there is none, it expired or it was redeemed before.
 	ErrTicketNotRedeemable = errors.New("the ticket is unknown, expired or already redeemed")
 	// ErrAccessSessionNotFound means no access session with the given ID
-	// waits for its credential: there is none, its ticket expired or the
-	// credential was issued before, or its prepared endpoint revision is
-	// stale or missing.
+	// waits for its credential: there is none, its ticket expired, the
+	// credential was issued before, or the prepared target is missing.
 	ErrAccessSessionNotFound = errors.New("no session with this ID waits for its credential")
 )
 
@@ -84,6 +83,6 @@ type TicketReadWriter interface {
 	// that opened the session. Commit returns ErrAccessSessionNotFound if
 	// no ticket was redeemed for the session, if the ticket expires at now
 	// or earlier, if the credential was issued before, or if the prepared
-	// endpoint revision no longer matches the asset.
+	// target is missing. It returns the target captured at redemption.
 	IssueCredential(sessionID AccessSessionID, now time.Time, ticket *Ticket)
 }
