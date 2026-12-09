@@ -48,7 +48,7 @@ var _ = Describe("TicketService", func() {
 
 		Expect(err).NotTo(HaveOccurred())
 
-		_, err = projects.Create(ctx, "payments")
+		_, err = projects.Create(ctx, alice, "payments")
 
 		Expect(err).NotTo(HaveOccurred())
 

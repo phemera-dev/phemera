@@ -39,7 +39,7 @@ bindings.
 
 | Method | Request | Response | Description |
 | ------ | ------- | -------- | ----------- |
-| `CreateProject` | [phemera.authority.v1.CreateProjectRequest](#phemera.authority.v1.CreateProjectRequest) | [phemera.authority.v1.CreateProjectResponse](#phemera.authority.v1.CreateProjectResponse) | CreateProject creates a project and returns it. A name that another project has fails with already_exists. |
+| `CreateProject` | [phemera.authority.v1.CreateProjectRequest](#phemera.authority.v1.CreateProjectRequest) | [phemera.authority.v1.CreateProjectResponse](#phemera.authority.v1.CreateProjectResponse) | CreateProject creates a project and returns it. It also creates the role project-administrator in the project, with every permission and no asset rules, and gives that role to the caller. A name that another project has fails with already_exists. |
 | `ListProjects` | [phemera.authority.v1.ListProjectsRequest](#phemera.authority.v1.ListProjectsRequest) | [phemera.authority.v1.ListProjectsResponse](#phemera.authority.v1.ListProjectsResponse) | ListProjects returns every project. |
 
 ## phemera.authority.v1.RoleService { #phemera.authority.v1.RoleService }

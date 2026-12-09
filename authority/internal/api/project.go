@@ -19,12 +19,18 @@ func NewProjectService(projects *service.Projects) *ProjectService {
 	return &ProjectService{projects: projects}
 }
 
-// CreateProject creates a project and returns it.
+// CreateProject creates a project for the signed-in user, who becomes its
+// administrator, and returns it.
 func (s *ProjectService) CreateProject(
 	ctx context.Context,
 	req *connect.Request[authorityv1.CreateProjectRequest],
 ) (*connect.Response[authorityv1.CreateProjectResponse], error) {
-	project, err := s.projects.Create(ctx, req.Msg.GetName())
+	session, err := sessionFromContext(ctx)
+	if err != nil {
+		return nil, clientError(service.ErrNotSignedIn)
+	}
+
+	project, err := s.projects.Create(ctx, session.UserID, req.Msg.GetName())
 	if err != nil {
 		return nil, clientError(err)
 	}

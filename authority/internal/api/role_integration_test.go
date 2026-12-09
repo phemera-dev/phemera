@@ -39,7 +39,8 @@ var _ = Describe("RoleService", func() {
 		dbPool, data := storetest.New(ctx)
 		pool = dbPool
 
-		_, err := service.NewProjects(data.Projects(), data).Create(ctx, "payments")
+		carol := storetest.AddUser(ctx, data, "carol")
+		_, err := service.NewProjects(data.Projects(), data).Create(ctx, carol, "payments")
 		Expect(err).NotTo(HaveOccurred())
 
 		roles := service.NewRoles(data.Projects(), data.Roles(), data)
@@ -77,12 +78,12 @@ var _ = Describe("RoleService", func() {
 		return assetRules
 	}
 
-	countRoles := func(ctx context.Context) int {
+	countOperatorRoles := func(ctx context.Context) int {
 		GinkgoHelper()
 
 		var roles int
 
-		Expect(pool.QueryRow(ctx, "SELECT count(*) FROM roles").Scan(&roles)).To(Succeed())
+		Expect(pool.QueryRow(ctx, "SELECT count(*) FROM roles WHERE name = 'operator'").Scan(&roles)).To(Succeed())
 
 		return roles
 	}
@@ -118,7 +119,7 @@ var _ = Describe("RoleService", func() {
 
 			Expect(status).To(Equal(http.StatusBadRequest))
 			Expect(errorCode(responseBody)).To(Equal("invalid_argument"))
-			Expect(countRoles(ctx)).To(Equal(0))
+			Expect(countOperatorRoles(ctx)).To(Equal(0))
 		},
 		Entry("from JSON", contentTypeJSON, jsonCreateRoleRequest(`[{}]`)),
 		Entry("from binary protobuf", contentTypeBinary, binaryCreateRoleRequest(&authorityv1.CreateRoleRequest_AssetRule{})),

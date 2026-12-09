@@ -9,8 +9,10 @@ option go_package = "github.com/phemera-dev/phemera/gen/phemera/authority/v1;aut
 // ProjectService creates and lists projects. A project holds assets, roles and
 // bindings.
 service ProjectService {
-  // CreateProject creates a project and returns it. A name that another
-  // project has fails with already_exists.
+  // CreateProject creates a project and returns it. It also creates the role
+  // project-administrator in the project, with every permission and no asset
+  // rules, and gives that role to the caller. A name that another project has
+  // fails with already_exists.
   rpc CreateProject(CreateProjectRequest) returns (CreateProjectResponse);
   // ListProjects returns every project.
   rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse);

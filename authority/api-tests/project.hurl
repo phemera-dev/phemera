@@ -39,6 +39,32 @@ project_id: jsonpath "$.id"
 [Asserts]
 jsonpath "$.name" == "api-tests"
 
+POST {{authority}}/phemera.authority.v1.RoleService/ListRoles
+Content-Type: application/json
+Authorization: Bearer {{token}}
+{"projectName": "api-tests"}
+HTTP 200
+[Asserts]
+jsonpath "$.roles" count == 1
+jsonpath "$.roles[0].projectId" == "{{project_id}}"
+jsonpath "$.roles[0].name" == "project-administrator"
+jsonpath "$.roles[0].permissions.createRoles" == true
+jsonpath "$.roles[0].permissions.escalate" == true
+jsonpath "$.roles[0].permissions.createBindings" == true
+jsonpath "$.roles[0].permissions.bind" == true
+jsonpath "$.roles[0].assetRules" not exists
+
+POST {{authority}}/phemera.authority.v1.BindingService/ListBindings
+Content-Type: application/json
+Authorization: Bearer {{token}}
+{"projectName": "api-tests"}
+HTTP 200
+[Asserts]
+jsonpath "$.bindings" count == 1
+jsonpath "$.bindings[0].projectId" == "{{project_id}}"
+jsonpath "$.bindings[0].roleName" == "project-administrator"
+jsonpath "$.bindings[0].userName" == "{{user}}"
+
 POST {{authority}}/phemera.authority.v1.ProjectService/CreateProject
 Content-Type: application/json
 Authorization: Bearer {{token}}

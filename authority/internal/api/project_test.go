@@ -69,3 +69,17 @@ func TestCreateProjectRequestRefusesEveryOtherName(t *testing.T) {
 		})
 	}
 }
+
+func TestCreateProjectRefusesACallWithoutASession(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	service := NewProjectService(nil)
+	request := connect.NewRequest(&authorityv1.CreateProjectRequest{Name: "payments"})
+
+	// act
+	_, err := service.CreateProject(t.Context(), request)
+
+	// assert
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+}

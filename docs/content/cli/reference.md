@@ -16,7 +16,7 @@ Global flags work before or after the command.
 | `phemera connections list` | Prints the name and the URL of every saved connection and whether it holds a session token |
 | `phemera connections current` | Prints the saved connection that a command selects |
 | `phemera connections remove <name>` | Revokes the session token and deletes the connection |
-| `phemera project create <name>` | Creates a project and prints its ID and name |
+| `phemera project create <name>` | Creates a project and prints its ID and name. It also creates the role `project-administrator` in the project, with every permission and no asset rules, and gives it to you. |
 | `phemera project list` | Prints the ID and the name of every project |
 | `phemera role create --project-name <project> <name>` | Creates a role in the project and prints its ID and name |
 | `phemera role list --project-name <project>` | Prints the ID, the name, the permissions and the asset rules of every role of the project. In the `text` format, a permission has the name of its `role create` flag, and an asset rule is its labels, or `all-assets` if it selects every asset. Several asset rules are separated by `; `. |

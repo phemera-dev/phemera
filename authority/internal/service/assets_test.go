@@ -24,6 +24,7 @@ var _ = Describe("Assets", func() {
 
 	var (
 		projects    *Projects
+		carol       model.UserID
 		assets      *Assets
 		engine      *fakeEngine
 		target      model.SSHTarget
@@ -33,6 +34,7 @@ var _ = Describe("Assets", func() {
 	BeforeEach(func(ctx SpecContext) {
 		_, data := storetest.New(ctx)
 		projects = NewProjects(data.Projects(), data)
+		carol = storetest.AddUser(ctx, data, "carol")
 		engine = &fakeEngine{values: map[secretengine.Reference][]byte{}}
 		engines := secretengine.NewEngines(map[string]secretengine.Engine{"test-engine": engine})
 		assets = NewAssets(data.Projects(), data.Assets(), data, engines, "test-engine")
@@ -45,7 +47,7 @@ var _ = Describe("Assets", func() {
 
 	Describe("CreateSSH", func() {
 		It("returns the new SSH asset of the project, which List then returns too", func(ctx SpecContext) {
-			project, err := projects.Create(ctx, "payments")
+			project, err := projects.Create(ctx, carol, "payments")
 			Expect(err).NotTo(HaveOccurred())
 
 			asset, err := assets.CreateSSH(ctx, "payments", "bastion", map[string]string{"env": "prod"}, target, secretInput)
@@ -79,7 +81,7 @@ var _ = Describe("Assets", func() {
 
 		When("the project exists", func() {
 			BeforeEach(func(ctx SpecContext) {
-				_, err := projects.Create(ctx, "payments")
+				_, err := projects.Create(ctx, carol, "payments")
 				Expect(err).NotTo(HaveOccurred())
 			})
 

@@ -125,11 +125,12 @@ Authorization: Bearer {{token}}
 {"projectName": "api-tests-bindings"}
 HTTP 200
 [Asserts]
-jsonpath "$.bindings" count == 1
+jsonpath "$.bindings" count == 2
 jsonpath "$.bindings[0].id" == "{{binding_id}}"
 jsonpath "$.bindings[0].projectId" == "{{project_id}}"
 jsonpath "$.bindings[0].roleName" == "operator"
 jsonpath "$.bindings[0].userName" == "{{user}}"
+jsonpath "$.bindings[1].roleName" == "project-administrator"
 
 POST {{authority}}/phemera.authority.v1.BindingService/DeleteBinding
 Content-Type: application/json
@@ -168,4 +169,5 @@ Authorization: Bearer {{token}}
 {"projectName": "api-tests-bindings"}
 HTTP 200
 [Asserts]
-jsonpath "$.bindings" not exists
+jsonpath "$.bindings" count == 1
+jsonpath "$.bindings[0].roleName" == "project-administrator"

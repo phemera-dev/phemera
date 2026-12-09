@@ -34,6 +34,24 @@ setup() {
     [ "$(jq -r --arg id "$id" '.projects[] | select(.id == $id) | .name' <<<"$output")" = "$name" ]
 }
 
+@test "project create gives the creator the role project-administrator, with every permission and no asset rules" {
+    sign_in login "$PHEMERA_TEST_AUTHORITY"
+    phemera project create "$name"
+
+    run phemera -o json role list --project-name "$name"
+    [ "$status" -eq 0 ]
+    [ "$(jq -r '.roles | length' <<<"$output")" = 1 ]
+    [ "$(jq -r '.roles[0].name' <<<"$output")" = project-administrator ]
+    [ "$(jq -c '.roles[0].permissions' <<<"$output")" = '{"createRoles":true,"escalate":true,"createBindings":true,"bind":true}' ]
+    [ "$(jq -c '.roles[0].assetRules' <<<"$output")" = '[]' ]
+
+    run phemera -o json binding list --project-name "$name"
+    [ "$status" -eq 0 ]
+    [ "$(jq -r '.bindings | length' <<<"$output")" = 1 ]
+    [ "$(jq -r '.bindings[0].roleName' <<<"$output")" = project-administrator ]
+    [ "$(jq -r '.bindings[0].userName' <<<"$output")" = "$PHEMERA_TEST_USER" ]
+}
+
 @test "project create fails for a name that another project has" {
     sign_in login "$PHEMERA_TEST_AUTHORITY"
     phemera project create "$name"
