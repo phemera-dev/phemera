@@ -13,13 +13,27 @@ import (
 	"github.com/phemera-dev/phemera/internal/secret"
 )
 
+// Assets creates and lists assets.
+type Assets interface {
+	CreateSSH(
+		ctx context.Context,
+		signedInUserID model.UserID,
+		projectName string,
+		assetName string,
+		labels map[string]string,
+		target model.SSHTarget,
+		secretInput service.SSHSecretInput,
+	) (*model.Asset, error)
+	List(ctx context.Context, projectName string) ([]*model.Asset, error)
+}
+
 // AssetService creates and lists assets.
 type AssetService struct {
-	assets *service.Assets
+	assets Assets
 }
 
 // NewAssetService returns an AssetService.
-func NewAssetService(assets *service.Assets) *AssetService {
+func NewAssetService(assets Assets) *AssetService {
 	return &AssetService{assets: assets}
 }
 

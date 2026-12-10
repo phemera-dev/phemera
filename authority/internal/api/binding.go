@@ -12,13 +12,26 @@ import (
 	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
 )
 
+// Bindings creates, lists and deletes bindings.
+type Bindings interface {
+	Create(
+		ctx context.Context,
+		signedInUserID model.UserID,
+		projectName string,
+		roleName string,
+		userName string,
+	) (*model.BindingWithNames, error)
+	List(ctx context.Context, projectName string) ([]*model.BindingWithNames, error)
+	Delete(ctx context.Context, signedInUserID model.UserID, projectName string, bindingID model.BindingID) error
+}
+
 // BindingService creates, lists and deletes bindings.
 type BindingService struct {
-	bindings *service.Bindings
+	bindings Bindings
 }
 
 // NewBindingService returns a BindingService.
-func NewBindingService(bindings *service.Bindings) *BindingService {
+func NewBindingService(bindings Bindings) *BindingService {
 	return &BindingService{bindings: bindings}
 }
 

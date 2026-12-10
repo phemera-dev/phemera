@@ -12,13 +12,26 @@ import (
 	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
 )
 
+// Roles creates and lists roles.
+type Roles interface {
+	Create(
+		ctx context.Context,
+		signedInUserID model.UserID,
+		projectName string,
+		roleName string,
+		permissions model.ProjectPermissions,
+		assetRules []model.AssetRule,
+	) (*model.Role, error)
+	List(ctx context.Context, projectName string) ([]*model.Role, error)
+}
+
 // RoleService creates and lists roles.
 type RoleService struct {
-	roles *service.Roles
+	roles Roles
 }
 
 // NewRoleService returns a RoleService.
-func NewRoleService(roles *service.Roles) *RoleService {
+func NewRoleService(roles Roles) *RoleService {
 	return &RoleService{roles: roles}
 }
 

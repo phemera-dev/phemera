@@ -7,7 +7,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/phemera-dev/phemera/authority/internal/service"
+	"github.com/phemera-dev/phemera/authority/internal/model"
 	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
 	"github.com/phemera-dev/phemera/gen/phemera/authority/v1/authorityv1connect"
 	"github.com/phemera-dev/phemera/internal/logging"
@@ -17,19 +17,25 @@ import (
 // maxLoginRequestBytes bounds a LoginRequest.
 const maxLoginRequestBytes = 4096
 
+// Logins signs users in with a local password and logs them out.
+type Logins interface {
+	Login(ctx context.Context, userName string, plaintext secret.String) (secret.String, error)
+	Logout(ctx context.Context, session model.Session, allSessions bool) error
+}
+
 // LoginService signs users in and logs them out.
 type LoginService struct {
-	logins *service.Logins
+	logins Logins
 }
 
 // NewLoginService returns a LoginService.
-func NewLoginService(logins *service.Logins) *LoginService {
+func NewLoginService(logins Logins) *LoginService {
 	return &LoginService{logins: logins}
 }
 
 // NewLoginServiceHandler returns the path and the HTTP handler of a
 // LoginService that refuses requests over maxLoginRequestBytes.
-func NewLoginServiceHandler(logins *service.Logins, opts ...connect.HandlerOption) (string, http.Handler) {
+func NewLoginServiceHandler(logins Logins, opts ...connect.HandlerOption) (string, http.Handler) {
 	opts = slices.Concat(opts, []connect.HandlerOption{connect.WithReadMaxBytes(maxLoginRequestBytes)})
 
 	return authorityv1connect.NewLoginServiceHandler(NewLoginService(logins), opts...)

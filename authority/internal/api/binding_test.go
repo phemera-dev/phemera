@@ -1,12 +1,16 @@
 package api
 
 import (
+	"context"
 	"testing"
 
 	"connectrpc.com/connect"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/phemera-dev/phemera/authority/internal/model"
+	"github.com/phemera-dev/phemera/authority/internal/service"
 	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
 )
 
@@ -144,11 +148,11 @@ func TestCreateBindingRefusesACallWithoutASession(t *testing.T) {
 	t.Parallel()
 
 	// arrange
-	service := NewBindingService(nil)
+	handler := NewBindingService(nil)
 	request := connect.NewRequest(&authorityv1.CreateBindingRequest{ProjectName: "payments", RoleName: "operator", UserName: "alice"})
 
 	// act
-	_, err := service.CreateBinding(t.Context(), request)
+	_, err := handler.CreateBinding(t.Context(), request)
 
 	// assert
 	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
@@ -158,15 +162,165 @@ func TestDeleteBindingRefusesACallWithoutASession(t *testing.T) {
 	t.Parallel()
 
 	// arrange
-	service := NewBindingService(nil)
+	handler := NewBindingService(nil)
 	request := connect.NewRequest(&authorityv1.DeleteBindingRequest{
 		ProjectName: "payments",
 		BindingId:   "5b0e7c1a-3f52-4d0c-9a41-6f2d8c7e9b13",
 	})
 
 	// act
-	_, err := service.DeleteBinding(t.Context(), request)
+	_, err := handler.DeleteBinding(t.Context(), request)
 
 	// assert
 	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+}
+
+func TestCreateBindingCreatesTheBindingForTheUserOfTheSession(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	ctx := signedInContext(t)
+	session, err := sessionFromContext(ctx)
+	require.NoError(t, err)
+
+	bindings := &fakeBindings{created: &model.BindingWithNames{}}
+	handler := NewBindingService(bindings)
+	request := connect.NewRequest(&authorityv1.CreateBindingRequest{ProjectName: "payments", RoleName: "operator", UserName: "bob"})
+
+	// act
+	_, err = handler.CreateBinding(ctx, request)
+
+	// assert
+	require.NoError(t, err)
+	assert.Equal(t, session.UserID, bindings.signedInUserID)
+}
+
+func TestCreateBindingCreatesTheBindingWithTheNamesOfTheRequest(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	bindings := &fakeBindings{created: &model.BindingWithNames{}}
+	handler := NewBindingService(bindings)
+	request := connect.NewRequest(&authorityv1.CreateBindingRequest{ProjectName: "payments", RoleName: "operator", UserName: "bob"})
+
+	// act
+	_, err := handler.CreateBinding(signedInContext(t), request)
+
+	// assert
+	require.NoError(t, err)
+	assert.Equal(t, "payments", bindings.projectName)
+	assert.Equal(t, "operator", bindings.roleName)
+	assert.Equal(t, "bob", bindings.userName)
+}
+
+func TestCreateBindingAnswersPermissionDeniedToAUserWithoutThePermissions(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	handler := NewBindingService(&fakeBindings{err: service.ErrPermissionDenied})
+	request := connect.NewRequest(&authorityv1.CreateBindingRequest{ProjectName: "payments", RoleName: "operator", UserName: "bob"})
+
+	// act
+	_, err := handler.CreateBinding(signedInContext(t), request)
+
+	// assert
+	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+}
+
+func TestDeleteBindingDeletesTheBindingForTheUserOfTheSession(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	ctx := signedInContext(t)
+	session, err := sessionFromContext(ctx)
+	require.NoError(t, err)
+
+	bindings := &fakeBindings{}
+	handler := NewBindingService(bindings)
+	request := connect.NewRequest(&authorityv1.DeleteBindingRequest{
+		ProjectName: "payments",
+		BindingId:   "5b0e7c1a-3f52-4d0c-9a41-6f2d8c7e9b13",
+	})
+
+	// act
+	_, err = handler.DeleteBinding(ctx, request)
+
+	// assert
+	require.NoError(t, err)
+	assert.Equal(t, session.UserID, bindings.signedInUserID)
+}
+
+func TestDeleteBindingDeletesTheBindingWithTheIDOfTheRequestFromItsProject(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	bindings := &fakeBindings{}
+	handler := NewBindingService(bindings)
+	request := connect.NewRequest(&authorityv1.DeleteBindingRequest{
+		ProjectName: "payments",
+		BindingId:   "5b0e7c1a-3f52-4d0c-9a41-6f2d8c7e9b13",
+	})
+
+	// act
+	_, err := handler.DeleteBinding(signedInContext(t), request)
+
+	// assert
+	require.NoError(t, err)
+	assert.Equal(t, "payments", bindings.projectName)
+	assert.Equal(t, model.BindingID(uuid.MustParse("5b0e7c1a-3f52-4d0c-9a41-6f2d8c7e9b13")), bindings.bindingID)
+}
+
+func TestDeleteBindingAnswersPermissionDeniedToAUserWithoutThePermissions(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	handler := NewBindingService(&fakeBindings{err: service.ErrPermissionDenied})
+	request := connect.NewRequest(&authorityv1.DeleteBindingRequest{
+		ProjectName: "payments",
+		BindingId:   "5b0e7c1a-3f52-4d0c-9a41-6f2d8c7e9b13",
+	})
+
+	// act
+	_, err := handler.DeleteBinding(signedInContext(t), request)
+
+	// assert
+	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+}
+
+type fakeBindings struct {
+	created *model.BindingWithNames
+	err     error
+
+	signedInUserID model.UserID
+	projectName    string
+	roleName       string
+	userName       string
+	bindingID      model.BindingID
+}
+
+func (f *fakeBindings) Create(
+	_ context.Context,
+	signedInUserID model.UserID,
+	projectName string,
+	roleName string,
+	userName string,
+) (*model.BindingWithNames, error) {
+	f.signedInUserID = signedInUserID
+	f.projectName = projectName
+	f.roleName = roleName
+	f.userName = userName
+
+	return f.created, f.err
+}
+
+func (*fakeBindings) List(context.Context, string) ([]*model.BindingWithNames, error) {
+	return nil, nil
+}
+
+func (f *fakeBindings) Delete(_ context.Context, signedInUserID model.UserID, projectName string, bindingID model.BindingID) error {
+	f.signedInUserID = signedInUserID
+	f.projectName = projectName
+	f.bindingID = bindingID
+
+	return f.err
 }
