@@ -34,17 +34,16 @@ func (s *WorkerSessionService) PrepareSession(
 		return nil, clientError(model.ErrTicketNotRedeemable)
 	}
 
-	session, err := s.sessions.Prepare(ctx, model.TicketID(ticketID))
+	target, err := s.sessions.Prepare(ctx, model.TicketID(ticketID))
 	if err != nil {
 		return nil, clientError(err)
 	}
 
 	return connect.NewResponse(&authorityv1.PrepareSessionResponse{
-		SessionId: session.ID.String(),
-		Host:      session.Target.Host,
-		Port:      uint32(session.Target.Port),
-		UserName:  session.Target.UserName,
-		HostKey:   session.Target.HostKey,
+		Host:     target.Host,
+		Port:     uint32(target.Port),
+		UserName: target.UserName,
+		HostKey:  target.HostKey,
 	}), nil
 }
 
@@ -53,12 +52,12 @@ func (s *WorkerSessionService) IssueSessionCredential(
 	ctx context.Context,
 	req *connect.Request[authorityv1.IssueSessionCredentialRequest],
 ) (*connect.Response[authorityv1.IssueSessionCredentialResponse], error) {
-	sessionID, err := uuid.Parse(req.Msg.GetSessionId())
+	ticketID, err := uuid.Parse(req.Msg.GetTicket())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("session_id must be a UUID"))
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("ticket must be a UUID"))
 	}
 
-	password, err := s.sessions.IssueCredential(ctx, model.AccessSessionID(sessionID), req.Msg.GetObservedHostKey())
+	password, err := s.sessions.IssueCredential(ctx, model.TicketID(ticketID), req.Msg.GetObservedHostKey())
 	if err != nil {
 		return nil, clientError(err)
 	}

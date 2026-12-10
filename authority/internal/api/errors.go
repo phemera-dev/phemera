@@ -40,8 +40,8 @@ func clientError(err error) error {
 		return connect.NewError(connect.CodeNotFound, model.ErrAssetNotFound)
 	case errors.Is(err, model.ErrTicketNotRedeemable):
 		return connect.NewError(connect.CodePermissionDenied, model.ErrTicketNotRedeemable)
-	case errors.Is(err, model.ErrAccessSessionNotFound):
-		return connect.NewError(connect.CodeNotFound, model.ErrAccessSessionNotFound)
+	case errors.Is(err, model.ErrTicketCredentialUnavailable):
+		return connect.NewError(connect.CodeNotFound, model.ErrTicketCredentialUnavailable)
 	case errors.Is(err, service.ErrHostKeyMismatch):
 		return connect.NewError(connect.CodePermissionDenied, service.ErrHostKeyMismatch)
 	case errors.Is(err, service.ErrCredentialUnsupported):

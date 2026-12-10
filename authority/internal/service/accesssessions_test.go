@@ -14,6 +14,7 @@ import (
 	"github.com/phemera-dev/phemera/authority/internal/storetest"
 	"github.com/phemera-dev/phemera/internal/secret"
 	"github.com/phemera-dev/phemera/internal/secretengine"
+	"github.com/phemera-dev/phemera/internal/secretengine/enginetest"
 )
 
 var _ = Describe("AccessSessions", func() {
@@ -28,7 +29,7 @@ var _ = Describe("AccessSessions", func() {
 		assets   *Assets
 		tickets  *Tickets
 		sessions *AccessSessions
-		engine   *fakeEngine
+		engine   *enginetest.FakeEngine
 		setNow   func(time.Time)
 		alice    model.UserID
 		asset    *model.Asset
@@ -40,11 +41,11 @@ var _ = Describe("AccessSessions", func() {
 		var clk clock.Service
 
 		clk, setNow = clock.NewMockClock(start)
-		engine = &fakeEngine{values: map[secretengine.Reference][]byte{}}
+		engine = &enginetest.FakeEngine{Values: map[secretengine.Reference][]byte{}}
 		engines := secretengine.NewEngines(map[string]secretengine.Engine{"test-engine": engine})
 		assets = NewAssets(data.Projects(), data.Assets(), data, engines, "test-engine")
 		tickets = NewTickets(data, clk)
-		sessions = NewAccessSessions(data, engines, clk)
+		sessions = NewAccessSessions(data, data.Assets(), engines, clk)
 		alice = storetest.AddUser(ctx, data, "alice")
 
 		_, err := NewProjects(data.Projects(), data).Create(ctx, "payments")
@@ -66,12 +67,11 @@ var _ = Describe("AccessSessions", func() {
 	}
 
 	Describe("Prepare", func() {
-		It("returns a new session and the asset's host without its secret", func(ctx SpecContext) {
+		It("returns the asset's host without its secret", func(ctx SpecContext) {
 			prepared, err := sessions.Prepare(ctx, newTicket(ctx, asset.ID))
 
 			Expect(err).NotTo(HaveOccurred())
-			Expect(prepared.ID).NotTo(BeZero())
-			Expect(prepared.Target).To(Equal(model.SSHTarget{
+			Expect(prepared).To(Equal(model.SSHTarget{
 				Host:     "bastion.example",
 				Port:     2222,
 				HostKey:  hostKey,
@@ -137,13 +137,14 @@ var _ = Describe("AccessSessions", func() {
 	})
 
 	Describe("IssueCredential", func() {
-		prepare := func(ctx SpecContext, assetID model.AssetID) model.AccessSessionID {
+		prepare := func(ctx SpecContext, assetID model.AssetID) model.TicketID {
 			GinkgoHelper()
 
-			prepared, err := sessions.Prepare(ctx, newTicket(ctx, assetID))
+			ticketID := newTicket(ctx, assetID)
+			_, err := sessions.Prepare(ctx, ticketID)
 			Expect(err).NotTo(HaveOccurred())
 
-			return prepared.ID
+			return ticketID
 		}
 
 		It("returns the asset's password for the asset's host key", func(ctx SpecContext) {
@@ -165,79 +166,86 @@ var _ = Describe("AccessSessions", func() {
 				return allowed
 			}
 
-			sessionID := prepare(ctx, asset.ID)
+			ticketID := prepare(ctx, asset.ID)
 
 			Expect(checks).To(Equal(1))
 
 			allowed = false
-			password, err := sessions.IssueCredential(ctx, sessionID, hostKey)
+			password, err := sessions.IssueCredential(ctx, ticketID, hostKey)
 
 			Expect(err).To(MatchError(ErrAssetAccessDenied))
 			Expect(password.Reveal()).To(BeEmpty())
 			Expect(checks).To(Equal(2))
-			Expect(engine.fetches).To(BeZero())
+			Expect(engine.Fetches).To(BeZero())
 
 			// Restoring access must not revive the consumed credential claim.
 			allowed = true
-			_, err = sessions.IssueCredential(ctx, sessionID, hostKey)
+			_, err = sessions.IssueCredential(ctx, ticketID, hostKey)
 
-			Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
-			Expect(engine.fetches).To(BeZero())
+			Expect(err).To(MatchError(model.ErrTicketCredentialUnavailable))
+			Expect(engine.Fetches).To(BeZero())
 		})
 
 		It("consumes the credential claim even if fetching the password fails", func(ctx SpecContext) {
-			sessionID := prepare(ctx, asset.ID)
+			ticketID := prepare(ctx, asset.ID)
 			reference := secretengine.Reference(asset.SSH.Secret.Reference)
-			value := engine.values[reference]
-			delete(engine.values, reference)
+			value := engine.Values[reference]
+			delete(engine.Values, reference)
 
-			password, err := sessions.IssueCredential(ctx, sessionID, hostKey)
+			password, err := sessions.IssueCredential(ctx, ticketID, hostKey)
 
 			Expect(err).To(MatchError(secretengine.ErrNotFound))
 			Expect(password.Reveal()).To(BeEmpty())
-			Expect(engine.fetches).To(Equal(1))
+			Expect(engine.Fetches).To(Equal(1))
 
-			engine.values[reference] = value
-			_, err = sessions.IssueCredential(ctx, sessionID, hostKey)
+			engine.Values[reference] = value
+			_, err = sessions.IssueCredential(ctx, ticketID, hostKey)
 
-			Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
-			Expect(engine.fetches).To(Equal(1))
+			Expect(err).To(MatchError(model.ErrTicketCredentialUnavailable))
+			Expect(engine.Fetches).To(Equal(1))
 		})
 
 		It("issues the credential once", func(ctx SpecContext) {
-			sessionID := prepare(ctx, asset.ID)
-			_, err := sessions.IssueCredential(ctx, sessionID, hostKey)
+			ticketID := prepare(ctx, asset.ID)
+			_, err := sessions.IssueCredential(ctx, ticketID, hostKey)
 			Expect(err).NotTo(HaveOccurred())
 
-			_, err = sessions.IssueCredential(ctx, sessionID, hostKey)
+			_, err = sessions.IssueCredential(ctx, ticketID, hostKey)
 
-			Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
+			Expect(err).To(MatchError(model.ErrTicketCredentialUnavailable))
 		})
 
-		It("refuses a host key that isn't the asset's, and ends the session", func(ctx SpecContext) {
-			sessionID := prepare(ctx, asset.ID)
+		It("refuses a host key that isn't the asset's, and consumes the credential claim", func(ctx SpecContext) {
+			ticketID := prepare(ctx, asset.ID)
 
-			_, err := sessions.IssueCredential(ctx, sessionID, otherHostKey)
+			_, err := sessions.IssueCredential(ctx, ticketID, otherHostKey)
 			Expect(err).To(MatchError(ErrHostKeyMismatch))
 
-			_, err = sessions.IssueCredential(ctx, sessionID, hostKey)
-			Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
+			_, err = sessions.IssueCredential(ctx, ticketID, hostKey)
+			Expect(err).To(MatchError(model.ErrTicketCredentialUnavailable))
 		})
 
-		It("refuses a session whose ticket expired", func(ctx SpecContext) {
-			sessionID := prepare(ctx, asset.ID)
+		It("refuses an expired ticket", func(ctx SpecContext) {
+			ticketID := prepare(ctx, asset.ID)
 
 			setNow(start.Add(TicketLifetime))
 
-			_, err := sessions.IssueCredential(ctx, sessionID, hostKey)
+			_, err := sessions.IssueCredential(ctx, ticketID, hostKey)
 
-			Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
+			Expect(err).To(MatchError(model.ErrTicketCredentialUnavailable))
 		})
 
-		It("refuses a session that was never prepared", func(ctx SpecContext) {
-			_, err := sessions.IssueCredential(ctx, model.AccessSessionID{9}, hostKey)
+		It("refuses an unredeemed ticket", func(ctx SpecContext) {
+			_, err := sessions.IssueCredential(ctx, newTicket(ctx, asset.ID), hostKey)
 
-			Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
+			Expect(err).To(MatchError(model.ErrTicketCredentialUnavailable))
+			Expect(engine.Fetches).To(BeZero())
+		})
+
+		It("refuses an unknown ticket", func(ctx SpecContext) {
+			_, err := sessions.IssueCredential(ctx, model.TicketID{9}, hostKey)
+
+			Expect(err).To(MatchError(model.ErrTicketCredentialUnavailable))
 		})
 
 		It("refuses an asset whose user logs in with a private key", func(ctx SpecContext) {

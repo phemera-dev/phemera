@@ -47,12 +47,13 @@ type WorkerSessionServiceClient interface {
 	// returns the SSH target. Invalid tickets and denied access return
 	// permission_denied. Denied access after redemption consumes the ticket.
 	PrepareSession(context.Context, *connect.Request[v1.PrepareSessionRequest]) (*connect.Response[v1.PrepareSessionResponse], error)
-	// IssueSessionCredential returns the prepared target's password after
+	// IssueSessionCredential returns the current SSH target's password after
 	// authorization and host-key checks, once before the ticket expires.
-	// Unknown sessions, expired tickets, missing prepared targets and repeated claims
+	// Unknown, unredeemed or expired tickets and repeated claims
 	// return not_found. Denied access or a key mismatch returns
 	// permission_denied; private keys return failed_precondition.
-	// Asset changes are not checked. A successful claim remains consumed on failure.
+	// Endpoint changes are not tracked. A successful claim remains consumed on failure.
+	// Workers must abandon the ticket if PrepareSession fails.
 	IssueSessionCredential(context.Context, *connect.Request[v1.IssueSessionCredentialRequest]) (*connect.Response[v1.IssueSessionCredentialResponse], error)
 }
 
@@ -105,12 +106,13 @@ type WorkerSessionServiceHandler interface {
 	// returns the SSH target. Invalid tickets and denied access return
 	// permission_denied. Denied access after redemption consumes the ticket.
 	PrepareSession(context.Context, *connect.Request[v1.PrepareSessionRequest]) (*connect.Response[v1.PrepareSessionResponse], error)
-	// IssueSessionCredential returns the prepared target's password after
+	// IssueSessionCredential returns the current SSH target's password after
 	// authorization and host-key checks, once before the ticket expires.
-	// Unknown sessions, expired tickets, missing prepared targets and repeated claims
+	// Unknown, unredeemed or expired tickets and repeated claims
 	// return not_found. Denied access or a key mismatch returns
 	// permission_denied; private keys return failed_precondition.
-	// Asset changes are not checked. A successful claim remains consumed on failure.
+	// Endpoint changes are not tracked. A successful claim remains consumed on failure.
+	// Workers must abandon the ticket if PrepareSession fails.
 	IssueSessionCredential(context.Context, *connect.Request[v1.IssueSessionCredentialRequest]) (*connect.Response[v1.IssueSessionCredentialResponse], error)
 }
 

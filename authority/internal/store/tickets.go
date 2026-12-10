@@ -43,12 +43,11 @@ func (t *TicketReadWriter) Add(ticket *model.Ticket) {
 }
 
 // Redeem records an atomic ticket redemption and fills redeemed at Commit.
-func (t *TicketReadWriter) Redeem(id model.TicketID, sessionID model.AccessSessionID, now time.Time, redeemed *model.Ticket) {
+func (t *TicketReadWriter) Redeem(id model.TicketID, now time.Time, redeemed *model.Ticket) {
 	t.unit.add(func(ctx context.Context, queries *sqlc.Queries) error {
 		row, err := queries.RedeemTicket(ctx, sqlc.RedeemTicketParams{
-			Now:       databaseTime(now),
-			SessionID: databaseID(sessionID),
-			ID:        databaseID(id),
+			Now: databaseTime(now),
+			ID:  databaseID(id),
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return model.ErrTicketNotRedeemable
@@ -58,46 +57,40 @@ func (t *TicketReadWriter) Redeem(id model.TicketID, sessionID model.AccessSessi
 			return fmt.Errorf("redeeming the ticket: %w", err)
 		}
 
-		*redeemed, err = ticketFromRow(sqlc.IssueSessionCredentialRow(row))
+		*redeemed = ticketFromRow(sqlc.IssueSessionCredentialRow(row))
 
-		return err
+		return nil
 	})
 }
 
 // IssueCredential records a single-use credential claim and fills ticket at Commit.
-func (t *TicketReadWriter) IssueCredential(sessionID model.AccessSessionID, now time.Time, ticket *model.Ticket) {
+func (t *TicketReadWriter) IssueCredential(id model.TicketID, now time.Time, ticket *model.Ticket) {
 	t.unit.add(func(ctx context.Context, queries *sqlc.Queries) error {
 		row, err := queries.IssueSessionCredential(ctx, sqlc.IssueSessionCredentialParams{
-			Now:       databaseTime(now),
-			SessionID: databaseID(sessionID),
+			Now: databaseTime(now),
+			ID:  databaseID(id),
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return model.ErrAccessSessionNotFound
+			return model.ErrTicketCredentialUnavailable
 		}
 
 		if err != nil {
 			return fmt.Errorf("issuing the session's credential: %w", err)
 		}
 
-		*ticket, err = ticketFromRow(row)
+		*ticket = ticketFromRow(row)
 
-		return err
+		return nil
 	})
 }
 
-func ticketFromRow(row sqlc.IssueSessionCredentialRow) (model.Ticket, error) {
-	target, err := decodeSSHTarget(row.PreparedTarget)
-	if err != nil {
-		return model.Ticket{}, fmt.Errorf("reading prepared SSH target: %w", err)
-	}
-
+func ticketFromRow(row sqlc.IssueSessionCredentialRow) model.Ticket {
 	return model.Ticket{
-		ID:             model.TicketID(row.ID.Bytes),
-		AssetID:        model.AssetID(row.AssetID.Bytes),
-		UserID:         model.UserID(row.UserID.Bytes),
-		CreatedAt:      row.CreatedAt.Time,
-		ExpiresAt:      row.ExpiresAt.Time,
-		Version:        row.Xmin.Uint32,
-		PreparedTarget: target,
-	}, nil
+		ID:        model.TicketID(row.ID.Bytes),
+		AssetID:   model.AssetID(row.AssetID.Bytes),
+		UserID:    model.UserID(row.UserID.Bytes),
+		CreatedAt: row.CreatedAt.Time,
+		ExpiresAt: row.ExpiresAt.Time,
+		Version:   row.Xmin.Uint32,
+	}
 }

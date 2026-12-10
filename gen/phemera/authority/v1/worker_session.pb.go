@@ -74,8 +74,6 @@ func (x *PrepareSessionRequest) GetTicket() string {
 // PrepareSessionResponse is the result of WorkerSessionService.PrepareSession.
 type PrepareSessionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// SessionID identifies the session in IssueSessionCredential. It is a UUID.
-	SessionId string `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	// Host is the SSH host's DNS name or IP address.
 	Host string `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
 	// Port is the TCP port that the host's SSH server listens on.
@@ -119,13 +117,6 @@ func (*PrepareSessionResponse) Descriptor() ([]byte, []int) {
 	return file_phemera_authority_v1_worker_session_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *PrepareSessionResponse) GetSessionId() string {
-	if x != nil {
-		return x.SessionId
-	}
-	return ""
-}
-
 func (x *PrepareSessionResponse) GetHost() string {
 	if x != nil {
 		return x.Host
@@ -158,8 +149,8 @@ func (x *PrepareSessionResponse) GetHostKey() string {
 // WorkerSessionService.IssueSessionCredential.
 type IssueSessionCredentialRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// SessionID is the session ID that PrepareSession returned. It is a UUID.
-	SessionId string `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// Ticket is the same admission ticket ID used in PrepareSession.
+	Ticket string `protobuf:"bytes,1,opt,name=ticket,proto3" json:"ticket,omitempty"`
 	// ObservedHostKey is the host's presented public key, in host_key format.
 	//
 	// Rules: Not empty, at most 8192 characters.
@@ -198,9 +189,9 @@ func (*IssueSessionCredentialRequest) Descriptor() ([]byte, []int) {
 	return file_phemera_authority_v1_worker_session_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *IssueSessionCredentialRequest) GetSessionId() string {
+func (x *IssueSessionCredentialRequest) GetTicket() string {
 	if x != nil {
-		return x.SessionId
+		return x.Ticket
 	}
 	return ""
 }
@@ -290,17 +281,15 @@ const file_phemera_authority_v1_worker_session_proto_rawDesc = "" +
 	")phemera/authority/v1/worker_session.proto\x12\x14phemera.authority.v1\x1a\x1bbuf/validate/validate.proto\";\n" +
 	"\x15PrepareSessionRequest\x12\"\n" +
 	"\x06ticket\x18\x01 \x01(\tB\n" +
-	"\xbaH\ar\x05 \x01(\x80 R\x06ticket\"\x97\x01\n" +
-	"\x16PrepareSessionResponse\x12\x1d\n" +
-	"\n" +
-	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x12\n" +
+	"\xbaH\ar\x05 \x01(\x80 R\x06ticket\"\x8a\x01\n" +
+	"\x16PrepareSessionResponse\x12\x12\n" +
 	"\x04host\x18\x02 \x01(\tR\x04host\x12\x12\n" +
 	"\x04port\x18\x03 \x01(\rR\x04port\x12\x1b\n" +
 	"\tuser_name\x18\x04 \x01(\tR\buserName\x12\x19\n" +
-	"\bhost_key\x18\x05 \x01(\tR\ahostKey\"\x80\x01\n" +
-	"\x1dIssueSessionCredentialRequest\x12'\n" +
-	"\n" +
-	"session_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\tsessionId\x126\n" +
+	"\bhost_key\x18\x05 \x01(\tR\ahostKeyJ\x04\b\x01\x10\x02R\n" +
+	"session_id\"y\n" +
+	"\x1dIssueSessionCredentialRequest\x12 \n" +
+	"\x06ticket\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x06ticket\x126\n" +
 	"\x11observed_host_key\x18\x02 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\x80@R\x0fobservedHostKey\"L\n" +
 	"\x1eIssueSessionCredentialResponse\x12\x1c\n" +

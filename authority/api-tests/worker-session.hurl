@@ -37,8 +37,6 @@ POST {{internal_authority}}/phemera.authority.v1.WorkerSessionService/PrepareSes
 Content-Type: application/json
 {"ticket":"{{ticket}}"}
 HTTP 200
-[Captures]
-session: jsonpath "$.sessionId"
 [Asserts]
 jsonpath "$.host" == "bastion.example"
 jsonpath "$.port" == 2222
@@ -56,19 +54,19 @@ jsonpath "$.code" == "permission_denied"
 POST {{authority}}/phemera.authority.v1.WorkerSessionService/IssueSessionCredential
 Authorization: Bearer {{token}}
 Content-Type: application/json
-{"sessionId":"{{session}}","observedHostKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0"}
+{"ticket":"{{ticket}}","observedHostKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0"}
 HTTP 404
 
 POST {{internal_authority}}/phemera.authority.v1.WorkerSessionService/IssueSessionCredential
 Content-Type: application/json
-{"sessionId":"{{session}}","observedHostKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0"}
+{"ticket":"{{ticket}}","observedHostKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0"}
 HTTP 200
 [Asserts]
 jsonpath "$.password" == "worker-test-password"
 
 POST {{internal_authority}}/phemera.authority.v1.WorkerSessionService/IssueSessionCredential
 Content-Type: application/json
-{"sessionId":"{{session}}","observedHostKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0"}
+{"ticket":"{{ticket}}","observedHostKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0"}
 HTTP 404
 [Asserts]
 jsonpath "$.code" == "not_found"

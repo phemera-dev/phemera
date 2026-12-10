@@ -89,8 +89,6 @@ var _ = Describe("TicketReadWriter", func() {
 	})
 
 	When("the ticket is stored", func() {
-		sessionID := model.AccessSessionID{7}
-
 		BeforeEach(func(ctx SpecContext) {
 			Expect(unit.Commit(ctx)).To(Succeed())
 		})
@@ -99,14 +97,14 @@ var _ = Describe("TicketReadWriter", func() {
 			var redeemed model.Ticket
 
 			redeeming := data.NewUnit()
-			redeeming.Tickets().Redeem(id, sessionID, now, &redeemed)
+			redeeming.Tickets().Redeem(id, now, &redeemed)
 
 			err := redeeming.Commit(ctx)
 
 			return redeemed, err
 		}
 
-		issue := func(ctx SpecContext, id model.AccessSessionID, now time.Time) (model.Ticket, error) {
+		issue := func(ctx SpecContext, id model.TicketID, now time.Time) (model.Ticket, error) {
 			var issued model.Ticket
 
 			issuing := data.NewUnit()
@@ -118,7 +116,7 @@ var _ = Describe("TicketReadWriter", func() {
 		}
 
 		Describe("Redeem", func() {
-			It("returns the ticket and records the session", func(ctx SpecContext) {
+			It("returns the ticket and records redemption", func(ctx SpecContext) {
 				redeemed, err := redeem(ctx, ticket.ID, issuedAt.Add(time.Second))
 
 				Expect(err).NotTo(HaveOccurred())
@@ -128,26 +126,10 @@ var _ = Describe("TicketReadWriter", func() {
 				Expect(redeemed.CreatedAt).To(BeTemporally("==", issuedAt))
 				Expect(redeemed.ExpiresAt).To(BeTemporally("==", expiresAt))
 
-				var storedSessionID string
+				var redeemedAt time.Time
 
-				Expect(pool.QueryRow(ctx, "SELECT session_id::text FROM tickets WHERE id = $1", ticket.ID.String()).Scan(&storedSessionID)).To(Succeed())
-				Expect(storedSessionID).To(Equal(sessionID.String()))
-			})
-
-			It("rolls back redemption if the captured target is invalid", func(ctx SpecContext) {
-				_, err := pool.Exec(ctx, "UPDATE assets SET details = details - 'port' WHERE id = $1", ticket.AssetID.String())
-				Expect(err).NotTo(HaveOccurred())
-
-				_, err = redeem(ctx, ticket.ID, issuedAt)
-				Expect(err).To(MatchError(ContainSubstring("reading prepared SSH target")))
-
-				var untouched bool
-
-				row := pool.QueryRow(ctx, `SELECT redeemed_at IS NULL AND session_id IS NULL
-					AND prepared_target IS NULL
-					FROM tickets WHERE id = $1`, ticket.ID.String())
-				Expect(row.Scan(&untouched)).To(Succeed())
-				Expect(untouched).To(BeTrue())
+				Expect(pool.QueryRow(ctx, "SELECT redeemed_at FROM tickets WHERE id = $1", ticket.ID.String()).Scan(&redeemedAt)).To(Succeed())
+				Expect(redeemedAt).To(BeTemporally("==", issuedAt.Add(time.Second)))
 			})
 
 			It("redeems a ticket once", func(ctx SpecContext) {
@@ -163,14 +145,14 @@ var _ = Describe("TicketReadWriter", func() {
 				start := make(chan struct{})
 				results := make(chan error, 2)
 
-				for _, accessSessionID := range []model.AccessSessionID{{7}, {8}} {
+				for range 2 {
 					go func() {
 						<-start
 
 						var redeemed model.Ticket
 
 						unit := data.NewUnit()
-						unit.Tickets().Redeem(ticket.ID, accessSessionID, issuedAt, &redeemed)
+						unit.Tickets().Redeem(ticket.ID, issuedAt, &redeemed)
 
 						results <- unit.Commit(ctx)
 					}()
@@ -194,8 +176,7 @@ var _ = Describe("TicketReadWriter", func() {
 
 				var untouched bool
 
-				row := pool.QueryRow(ctx, `SELECT redeemed_at IS NULL AND session_id IS NULL
-					AND prepared_target IS NULL
+				row := pool.QueryRow(ctx, `SELECT redeemed_at IS NULL
 					FROM tickets WHERE id = $1`, ticket.ID.String())
 				Expect(row.Scan(&untouched)).To(Succeed())
 				Expect(untouched).To(BeTrue())
@@ -209,92 +190,24 @@ var _ = Describe("TicketReadWriter", func() {
 		})
 
 		Describe("IssueCredential", func() {
-			It("refuses a session before its ticket is redeemed", func(ctx SpecContext) {
-				_, err := issue(ctx, sessionID, issuedAt.Add(time.Second))
+			It("refuses an unredeemed ticket", func(ctx SpecContext) {
+				_, err := issue(ctx, ticket.ID, issuedAt.Add(time.Second))
 
-				Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
+				Expect(err).To(MatchError(model.ErrTicketCredentialUnavailable))
 			})
 
 			When("the ticket is redeemed", func() {
-				var prepared model.Ticket
-
 				BeforeEach(func(ctx SpecContext) {
-					var err error
-
-					prepared, err = redeem(ctx, ticket.ID, issuedAt.Add(time.Second))
+					_, err := redeem(ctx, ticket.ID, issuedAt.Add(time.Second))
 					Expect(err).NotTo(HaveOccurred())
 				})
 
-				It("returns the session's ticket", func(ctx SpecContext) {
-					issued, err := issue(ctx, sessionID, issuedAt.Add(2*time.Second))
+				It("returns the redeemed ticket", func(ctx SpecContext) {
+					issued, err := issue(ctx, ticket.ID, issuedAt.Add(2*time.Second))
 
 					Expect(err).NotTo(HaveOccurred())
 					Expect(issued.ID).To(Equal(ticket.ID))
 					Expect(issued.AssetID).To(Equal(ticket.AssetID))
-				})
-
-				DescribeTable("uses the prepared target even after asset changes", func(ctx SpecContext, path []string, value string) {
-					_, err := pool.Exec(ctx, "UPDATE assets SET details = jsonb_set(details, $2, $3::jsonb) WHERE id = $1",
-						ticket.AssetID.String(), path, value)
-					Expect(err).NotTo(HaveOccurred())
-
-					issued, err := issue(ctx, sessionID, issuedAt.Add(2*time.Second))
-
-					Expect(err).NotTo(HaveOccurred())
-					Expect(issued.PreparedTarget).To(Equal(prepared.PreparedTarget))
-
-					_, err = issue(ctx, sessionID, issuedAt.Add(3*time.Second))
-					Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
-				},
-					Entry("address", []string{"host"}, `"changed.example"`),
-					Entry("port", []string{"port"}, "2022"),
-					Entry("account", []string{"user_name"}, `"other"`),
-					Entry("host key", []string{"host_key"}, `"changed"`),
-					Entry("credential engine", []string{"secret", "engine_name"}, `"another-engine"`),
-					Entry("credential kind", []string{"secret", "kind"}, `"password"`),
-					Entry("credential reference", []string{"secret", "reference"}, `"replacement"`),
-				)
-
-				It("captures the updated target for a new session", func(ctx SpecContext) {
-					_, err := pool.Exec(ctx, `UPDATE assets SET details = jsonb_set(details, '{port}', '2022') WHERE id = $1`, ticket.AssetID.String())
-					Expect(err).NotTo(HaveOccurred())
-
-					fresh := model.Ticket{
-						ID:        model.TicketID{6},
-						AssetID:   ticket.AssetID,
-						UserID:    ticket.UserID,
-						CreatedAt: issuedAt.Add(3 * time.Second),
-						ExpiresAt: expiresAt.Add(3 * time.Second),
-					}
-					adding := data.NewUnit()
-					adding.Tickets().Add(&fresh)
-					Expect(adding.Commit(ctx)).To(Succeed())
-
-					freshSessionID := model.AccessSessionID{8}
-
-					var freshPrepared model.Ticket
-
-					redeeming := data.NewUnit()
-					redeeming.Tickets().Redeem(fresh.ID, freshSessionID, issuedAt.Add(4*time.Second), &freshPrepared)
-					Expect(redeeming.Commit(ctx)).To(Succeed())
-					Expect(freshPrepared.PreparedTarget.Port).To(Equal(uint16(2022)))
-
-					claimed, err := issue(ctx, freshSessionID, issuedAt.Add(5*time.Second))
-					Expect(err).NotTo(HaveOccurred())
-					Expect(claimed.ID).To(Equal(fresh.ID))
-					Expect(claimed.PreparedTarget).To(Equal(freshPrepared.PreparedTarget))
-
-					claimed, err = issue(ctx, sessionID, issuedAt.Add(6*time.Second))
-					Expect(err).NotTo(HaveOccurred())
-					Expect(claimed.PreparedTarget).To(Equal(prepared.PreparedTarget))
-				})
-
-				It("refuses a session prepared before target snapshots existed", func(ctx SpecContext) {
-					_, err := pool.Exec(ctx, "UPDATE tickets SET prepared_target = NULL WHERE id = $1", ticket.ID.String())
-					Expect(err).NotTo(HaveOccurred())
-
-					_, err = issue(ctx, sessionID, issuedAt.Add(time.Second))
-					Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
 				})
 
 				It("allows exactly one concurrent credential claim", func(ctx SpecContext) {
@@ -305,7 +218,7 @@ var _ = Describe("TicketReadWriter", func() {
 						go func() {
 							<-start
 
-							_, err := issue(ctx, sessionID, issuedAt.Add(2*time.Second))
+							_, err := issue(ctx, ticket.ID, issuedAt.Add(2*time.Second))
 							results <- err
 						}()
 					}
@@ -318,28 +231,28 @@ var _ = Describe("TicketReadWriter", func() {
 					}
 
 					Expect(first).To(Succeed())
-					Expect(second).To(MatchError(model.ErrAccessSessionNotFound))
+					Expect(second).To(MatchError(model.ErrTicketCredentialUnavailable))
 				})
 
 				It("issues the credential once", func(ctx SpecContext) {
-					_, err := issue(ctx, sessionID, issuedAt.Add(2*time.Second))
+					_, err := issue(ctx, ticket.ID, issuedAt.Add(2*time.Second))
 					Expect(err).NotTo(HaveOccurred())
 
-					_, err = issue(ctx, sessionID, issuedAt.Add(3*time.Second))
+					_, err = issue(ctx, ticket.ID, issuedAt.Add(3*time.Second))
 
-					Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
+					Expect(err).To(MatchError(model.ErrTicketCredentialUnavailable))
 				})
 
-				It("refuses a session whose ticket expired", func(ctx SpecContext) {
-					_, err := issue(ctx, sessionID, expiresAt)
+				It("refuses an expired ticket", func(ctx SpecContext) {
+					_, err := issue(ctx, ticket.ID, expiresAt)
 
-					Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
+					Expect(err).To(MatchError(model.ErrTicketCredentialUnavailable))
 				})
 
-				It("refuses another session", func(ctx SpecContext) {
-					_, err := issue(ctx, model.AccessSessionID{8}, issuedAt.Add(2*time.Second))
+				It("refuses an unknown ticket", func(ctx SpecContext) {
+					_, err := issue(ctx, model.TicketID{8}, issuedAt.Add(2*time.Second))
 
-					Expect(err).To(MatchError(model.ErrAccessSessionNotFound))
+					Expect(err).To(MatchError(model.ErrTicketCredentialUnavailable))
 				})
 			})
 		})

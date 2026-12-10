@@ -55,7 +55,7 @@ var _ = Describe("WorkerSessionService", func() {
 			service.SSHSecretInput{Kind: model.SSHSecretKindPassword, Value: secret.NewBytes([]byte("test-password"))})
 		Expect(err).NotTo(HaveOccurred())
 
-		sessions := service.NewAccessSessions(data, engines, clk)
+		sessions := service.NewAccessSessions(data, data.Assets(), engines, clk)
 		_, handler := authorityv1connect.NewWorkerSessionServiceHandler(NewWorkerSessionService(sessions),
 			connect.WithInterceptors(validate.NewInterceptor()))
 		server := httptest.NewServer(handler)
@@ -76,19 +76,18 @@ var _ = Describe("WorkerSessionService", func() {
 		return client.PrepareSession(ctx, connect.NewRequest(&authorityv1.PrepareSessionRequest{Ticket: ticket}))
 	}
 
-	issue := func(ctx SpecContext, sessionID, observedHostKey string) (*connect.Response[authorityv1.IssueSessionCredentialResponse], error) {
+	issue := func(ctx SpecContext, ticketID, observedHostKey string) (*connect.Response[authorityv1.IssueSessionCredentialResponse], error) {
 		return client.IssueSessionCredential(ctx, connect.NewRequest(&authorityv1.IssueSessionCredentialRequest{
-			SessionId:       sessionID,
+			Ticket:          ticketID,
 			ObservedHostKey: observedHostKey,
 		}))
 	}
 
 	Describe("PrepareSession", func() {
-		It("returns the session and the host of the ticket's asset", func(ctx SpecContext) {
+		It("returns the host of the ticket's asset", func(ctx SpecContext) {
 			response, err := prepare(ctx, newTicket(ctx))
 
 			Expect(err).NotTo(HaveOccurred())
-			Expect(response.Msg.GetSessionId()).To(MatchRegexp(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`))
 			Expect(response.Msg.GetHost()).To(Equal("host.example.com"))
 			Expect(response.Msg.GetPort()).To(Equal(uint32(2222)))
 			Expect(response.Msg.GetUserName()).To(Equal("deploy"))
@@ -129,38 +128,37 @@ var _ = Describe("WorkerSessionService", func() {
 	})
 
 	Describe("IssueSessionCredential", func() {
-		var sessionID string
+		var ticketID string
 
 		BeforeEach(func(ctx SpecContext) {
-			response, err := prepare(ctx, newTicket(ctx))
+			ticketID = newTicket(ctx)
+			_, err := prepare(ctx, ticketID)
 			Expect(err).NotTo(HaveOccurred())
-
-			sessionID = response.Msg.GetSessionId()
 		})
 
 		It("returns the asset's password for the asset's host key", func(ctx SpecContext) {
-			response, err := issue(ctx, sessionID, hostKey)
+			response, err := issue(ctx, ticketID, hostKey)
 
 			Expect(err).NotTo(HaveOccurred())
 			Expect(response.Msg.GetPassword()).To(Equal("test-password"))
 		}, SpecTimeout(30*time.Second))
 
 		It("fails with permission_denied for a host key that isn't the asset's", func(ctx SpecContext) {
-			_, err := issue(ctx, sessionID, "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE8o44L9g84+2d7Hm9VHYCBEaKHvrId0xV/jJBGV3qfb")
+			_, err := issue(ctx, ticketID, "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE8o44L9g84+2d7Hm9VHYCBEaKHvrId0xV/jJBGV3qfb")
 
 			Expect(connect.CodeOf(err)).To(Equal(connect.CodePermissionDenied))
 		}, SpecTimeout(30*time.Second))
 
 		It("fails with not_found once the credential was issued", func(ctx SpecContext) {
-			_, err := issue(ctx, sessionID, hostKey)
+			_, err := issue(ctx, ticketID, hostKey)
 			Expect(err).NotTo(HaveOccurred())
 
-			_, err = issue(ctx, sessionID, hostKey)
+			_, err = issue(ctx, ticketID, hostKey)
 
 			Expect(connect.CodeOf(err)).To(Equal(connect.CodeNotFound))
 		}, SpecTimeout(30*time.Second))
 
-		It("fails with invalid_argument for a session ID that isn't a UUID", func(ctx SpecContext) {
+		It("fails with invalid_argument for a ticket ID that isn't a UUID", func(ctx SpecContext) {
 			_, err := issue(ctx, "invalid", hostKey)
 
 			Expect(connect.CodeOf(err)).To(Equal(connect.CodeInvalidArgument))

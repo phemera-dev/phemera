@@ -15,6 +15,7 @@ import (
 	"github.com/phemera-dev/phemera/authority/internal/storetest"
 	"github.com/phemera-dev/phemera/internal/secret"
 	"github.com/phemera-dev/phemera/internal/secretengine"
+	"github.com/phemera-dev/phemera/internal/secretengine/enginetest"
 )
 
 var _ = Describe("Assets", func() {
@@ -23,7 +24,7 @@ var _ = Describe("Assets", func() {
 	var (
 		projects    *Projects
 		assets      *Assets
-		engine      *fakeEngine
+		engine      *enginetest.FakeEngine
 		target      model.SSHTarget
 		secretInput SSHSecretInput
 	)
@@ -31,7 +32,7 @@ var _ = Describe("Assets", func() {
 	BeforeEach(func(ctx SpecContext) {
 		_, data := storetest.New(ctx)
 		projects = NewProjects(data.Projects(), data)
-		engine = &fakeEngine{values: map[secretengine.Reference][]byte{}}
+		engine = &enginetest.FakeEngine{Values: map[secretengine.Reference][]byte{}}
 		engines := secretengine.NewEngines(map[string]secretengine.Engine{"test-engine": engine})
 		assets = NewAssets(data.Projects(), data.Assets(), data, engines, "test-engine")
 		target = model.SSHTarget{Host: "bastion.example", Port: 22, HostKey: hostKey, UserName: "deploy"}
@@ -72,7 +73,7 @@ var _ = Describe("Assets", func() {
 			_, err := assets.CreateSSH(ctx, "payments", "bastion", nil, target, secretInput)
 
 			Expect(err).To(MatchError(model.ErrProjectNotFound))
-			Expect(engine.values).To(BeEmpty())
+			Expect(engine.Values).To(BeEmpty())
 		})
 
 		When("the project exists", func() {
@@ -85,7 +86,7 @@ var _ = Describe("Assets", func() {
 				_, err := assets.CreateSSH(ctx, "payments", "bastion", nil, target, secretInput)
 
 				Expect(err).NotTo(HaveOccurred())
-				Expect(engine.values).To(Equal(map[secretengine.Reference][]byte{"reference-1": []byte("the value")}))
+				Expect(engine.Values).To(Equal(map[secretengine.Reference][]byte{"reference-1": []byte("the value")}))
 			})
 
 			It("returns ErrAssetNameTaken when another asset has the name, and deletes nothing from the engine", func(ctx SpecContext) {
@@ -95,7 +96,7 @@ var _ = Describe("Assets", func() {
 				_, err = assets.CreateSSH(ctx, "payments", "bastion", nil, target, secretInput)
 
 				Expect(err).To(MatchError(model.ErrAssetNameTaken))
-				Expect(engine.values).To(HaveLen(2))
+				Expect(engine.Values).To(HaveLen(2))
 			})
 
 			It("returns ErrSSHPasswordEmpty for an empty password and stores nothing", func(ctx SpecContext) {
@@ -104,7 +105,7 @@ var _ = Describe("Assets", func() {
 				_, err := assets.CreateSSH(ctx, "payments", "bastion", nil, target, secretInput)
 
 				Expect(err).To(MatchError(ErrSSHPasswordEmpty))
-				Expect(engine.values).To(BeEmpty())
+				Expect(engine.Values).To(BeEmpty())
 				Expect(assets.List(ctx, "payments")).To(BeEmpty())
 			})
 
@@ -116,7 +117,7 @@ var _ = Describe("Assets", func() {
 				_, err := assets.CreateSSH(ctx, "payments", "bastion", nil, target, secretInput)
 
 				Expect(err).NotTo(HaveOccurred())
-				Expect(engine.values).To(Equal(map[secretengine.Reference][]byte{"reference-1": privateKey}))
+				Expect(engine.Values).To(Equal(map[secretengine.Reference][]byte{"reference-1": privateKey}))
 			})
 
 			It("returns ErrPrivateKeyEncrypted for an encrypted private key and stores nothing", func(ctx SpecContext) {
@@ -130,7 +131,7 @@ var _ = Describe("Assets", func() {
 				_, err := assets.CreateSSH(ctx, "payments", "bastion", nil, target, secretInput)
 
 				Expect(err).To(MatchError(sshkey.ErrPrivateKeyEncrypted))
-				Expect(engine.values).To(BeEmpty())
+				Expect(engine.Values).To(BeEmpty())
 				Expect(assets.List(ctx, "payments")).To(BeEmpty())
 			})
 
@@ -140,7 +141,7 @@ var _ = Describe("Assets", func() {
 				_, err := assets.CreateSSH(ctx, "payments", "bastion", nil, target, secretInput)
 
 				Expect(err).To(MatchError(sshkey.ErrPrivateKeyInvalid))
-				Expect(engine.values).To(BeEmpty())
+				Expect(engine.Values).To(BeEmpty())
 				Expect(assets.List(ctx, "payments")).To(BeEmpty())
 			})
 
@@ -150,7 +151,7 @@ var _ = Describe("Assets", func() {
 				_, err := assets.CreateSSH(ctx, "payments", "bastion", nil, target, secretInput)
 
 				Expect(err).To(MatchError(sshkey.ErrHostKeyInvalid))
-				Expect(engine.values).To(BeEmpty())
+				Expect(engine.Values).To(BeEmpty())
 				Expect(assets.List(ctx, "payments")).To(BeEmpty())
 			})
 
@@ -160,7 +161,7 @@ var _ = Describe("Assets", func() {
 				_, err := assets.CreateSSH(ctx, "payments", "bastion", nil, target, secretInput)
 
 				Expect(err).To(MatchError(sshkey.ErrHostKeyInvalid))
-				Expect(engine.values).To(BeEmpty())
+				Expect(engine.Values).To(BeEmpty())
 				Expect(assets.List(ctx, "payments")).To(BeEmpty())
 			})
 
@@ -170,7 +171,7 @@ var _ = Describe("Assets", func() {
 				_, err := assets.CreateSSH(ctx, "payments", "bastion", nil, target, secretInput)
 
 				Expect(err).To(MatchError(ContainSubstring(`unknown SSH secret kind "certificate"`)))
-				Expect(engine.values).To(BeEmpty())
+				Expect(engine.Values).To(BeEmpty())
 				Expect(assets.List(ctx, "payments")).To(BeEmpty())
 			})
 		})

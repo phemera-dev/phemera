@@ -14,12 +14,13 @@ service WorkerSessionService {
   // returns the SSH target. Invalid tickets and denied access return
   // permission_denied. Denied access after redemption consumes the ticket.
   rpc PrepareSession(PrepareSessionRequest) returns (PrepareSessionResponse);
-  // IssueSessionCredential returns the prepared target's password after
+  // IssueSessionCredential returns the current SSH target's password after
   // authorization and host-key checks, once before the ticket expires.
-  // Unknown sessions, expired tickets, missing prepared targets and repeated claims
+  // Unknown, unredeemed or expired tickets and repeated claims
   // return not_found. Denied access or a key mismatch returns
   // permission_denied; private keys return failed_precondition.
-  // Asset changes are not checked. A successful claim remains consumed on failure.
+  // Endpoint changes are not tracked. A successful claim remains consumed on failure.
+  // Workers must abandon the ticket if PrepareSession fails.
   rpc IssueSessionCredential(IssueSessionCredentialRequest) returns (IssueSessionCredentialResponse);
 }
 
@@ -37,8 +38,9 @@ message PrepareSessionRequest {
 
 // PrepareSessionResponse is the result of WorkerSessionService.PrepareSession.
 message PrepareSessionResponse {
-  // SessionID identifies the session in IssueSessionCredential. It is a UUID.
-  string session_id = 1;
+  reserved 1;
+  reserved "session_id";
+
   // Host is the SSH host's DNS name or IP address.
   string host = 2;
   // Port is the TCP port that the host's SSH server listens on.
@@ -53,8 +55,8 @@ message PrepareSessionResponse {
 // IssueSessionCredentialRequest is the input of
 // WorkerSessionService.IssueSessionCredential.
 message IssueSessionCredentialRequest {
-  // SessionID is the session ID that PrepareSession returned. It is a UUID.
-  string session_id = 1 [(buf.validate.field).string.uuid = true];
+  // Ticket is the same admission ticket ID used in PrepareSession.
+  string ticket = 1 [(buf.validate.field).string.uuid = true];
   // ObservedHostKey is the host's presented public key, in host_key format.
   //
   // Rules: Not empty, at most 8192 characters.

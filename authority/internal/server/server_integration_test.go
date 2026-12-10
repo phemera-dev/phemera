@@ -110,7 +110,7 @@ var _ = Describe("the authority", func() {
 			Expect(connect.CodeOf(err)).To(Equal(connect.CodeUnauthenticated))
 
 			_, err = client.IssueSessionCredential(ctx, connect.NewRequest(&authorityv1.IssueSessionCredentialRequest{
-				SessionId:       "00000000-0000-4000-8000-000000000000",
+				Ticket:          "00000000-0000-4000-8000-000000000000",
 				ObservedHostKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0",
 			}))
 

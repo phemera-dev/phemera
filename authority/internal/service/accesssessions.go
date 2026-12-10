@@ -14,21 +14,22 @@ import (
 )
 
 var (
-	// ErrHostKeyMismatch means the observed host key differs from the prepared key.
+	// ErrHostKeyMismatch means the observed host key differs from the asset's key.
 	ErrHostKeyMismatch = errors.New("the host presented another key than the asset's host key")
 	// ErrCredentialUnsupported means the target uses an unsupported credential type.
 	ErrCredentialUnsupported = errors.New("the asset's user logs in with a private key, which a worker can't get yet")
 )
 
-// PreparedSession holds the session ID and SSH target, without credentials.
-type PreparedSession struct {
-	ID     model.AccessSessionID
-	Target model.SSHTarget
+// AssetFinder reads an asset by ID.
+type AssetFinder interface {
+	// FindByID returns the asset or model.ErrAssetNotFound.
+	FindByID(ctx context.Context, id model.AssetID) (*model.Asset, error)
 }
 
 // AccessSessions manages ticket redemption and credential issuance.
 type AccessSessions struct {
 	units     model.UnitFactory
+	assets    AssetFinder
 	engines   *secretengine.Engines
 	clk       clock.Service
 	authorize func(context.Context, model.UserID, model.AssetID) bool
@@ -37,54 +38,54 @@ type AccessSessions struct {
 // NewAccessSessions returns an AccessSessions service.
 func NewAccessSessions(
 	units model.UnitFactory,
+	assets AssetFinder,
 	engines *secretengine.Engines,
 	clk clock.Service,
 ) *AccessSessions {
-	return &AccessSessions{units: units, engines: engines, clk: clk, authorize: bindingsAllowAssetAccess}
+	return &AccessSessions{units: units, assets: assets, engines: engines, clk: clk, authorize: bindingsAllowAssetAccess}
 }
 
 // Prepare redeems an unexpired ticket once and returns the SSH target.
 // Unknown, expired or redeemed tickets return model.ErrTicketNotRedeemable.
 // ErrAssetAccessDenied after redemption leaves the ticket consumed.
-func (a *AccessSessions) Prepare(ctx context.Context, ticketID model.TicketID) (PreparedSession, error) {
-	sessionID, err := model.NewAccessSessionID()
-	if err != nil {
-		return PreparedSession{}, err
-	}
-
+func (a *AccessSessions) Prepare(ctx context.Context, ticketID model.TicketID) (model.SSHTarget, error) {
 	var ticket model.Ticket
 
 	unit := a.units.NewUnit()
-	unit.Tickets().Redeem(ticketID, sessionID, a.clk.Now(), &ticket)
+	unit.Tickets().Redeem(ticketID, a.clk.Now(), &ticket)
 
-	err = unit.Commit(ctx)
+	err := unit.Commit(ctx)
 	if err != nil {
-		return PreparedSession{}, err
+		return model.SSHTarget{}, err
 	}
 
 	if !a.authorize(ctx, ticket.UserID, ticket.AssetID) {
-		return PreparedSession{}, ErrAssetAccessDenied
+		return model.SSHTarget{}, ErrAssetAccessDenied
 	}
 
-	target := ticket.PreparedTarget
+	target, err := a.sshTarget(ctx, ticket.AssetID)
+	if err != nil {
+		return model.SSHTarget{}, err
+	}
+
 	target.Secret = model.StoredSSHSecret{}
 
-	return PreparedSession{ID: sessionID, Target: target}, nil
+	return target, nil
 }
 
 // IssueCredential claims the credential once before the ticket expires and
 // returns its password after authorization and host-key checks.
-// It uses the prepared target without checking for asset changes.
+// It reads the current asset; endpoint changes are not tracked.
 // A successful claim remains consumed even if credential issuance fails.
 func (a *AccessSessions) IssueCredential(
 	ctx context.Context,
-	sessionID model.AccessSessionID,
+	ticketID model.TicketID,
 	observedHostKey string,
 ) (secret.Bytes, error) {
 	var ticket model.Ticket
 
 	unit := a.units.NewUnit()
-	unit.Tickets().IssueCredential(sessionID, a.clk.Now(), &ticket)
+	unit.Tickets().IssueCredential(ticketID, a.clk.Now(), &ticket)
 
 	err := unit.Commit(ctx)
 	if err != nil {
@@ -95,11 +96,16 @@ func (a *AccessSessions) IssueCredential(
 		return secret.Bytes{}, ErrAssetAccessDenied
 	}
 
-	if !sshkey.SameHostKey(ticket.PreparedTarget.HostKey, observedHostKey) {
+	target, err := a.sshTarget(ctx, ticket.AssetID)
+	if err != nil {
+		return secret.Bytes{}, err
+	}
+
+	if !sshkey.SameHostKey(target.HostKey, observedHostKey) {
 		return secret.Bytes{}, ErrHostKeyMismatch
 	}
 
-	stored := ticket.PreparedTarget.Secret
+	stored := target.Secret
 	if stored.Kind != model.SSHSecretKindPassword {
 		return secret.Bytes{}, ErrCredentialUnsupported
 	}
@@ -115,4 +121,17 @@ func (a *AccessSessions) IssueCredential(
 	}
 
 	return password, nil
+}
+
+func (a *AccessSessions) sshTarget(ctx context.Context, id model.AssetID) (model.SSHTarget, error) {
+	asset, err := a.assets.FindByID(ctx, id)
+	if err != nil {
+		return model.SSHTarget{}, err
+	}
+
+	if asset.SSH == nil {
+		return model.SSHTarget{}, model.ErrAssetNotFound
+	}
+
+	return *asset.SSH, nil
 }

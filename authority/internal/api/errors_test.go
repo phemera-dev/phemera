@@ -42,7 +42,7 @@ func TestClientErrorGivesEachErrorItsCode(t *testing.T) {
 		"role not found":            {fmt.Errorf("reading: %w", model.ErrRoleNotFound), connect.CodeNotFound},
 		"asset not found":           {model.ErrAssetNotFound, connect.CodeNotFound},
 		"ticket not redeemable":     {model.ErrTicketNotRedeemable, connect.CodePermissionDenied},
-		"access session not found":  {model.ErrAccessSessionNotFound, connect.CodeNotFound},
+		"credential unavailable":    {model.ErrTicketCredentialUnavailable, connect.CodeNotFound},
 		"asset access denied":       {service.ErrAssetAccessDenied, connect.CodePermissionDenied},
 		"host key mismatch":         {service.ErrHostKeyMismatch, connect.CodePermissionDenied},
 		"unsupported credential":    {service.ErrCredentialUnsupported, connect.CodeFailedPrecondition},

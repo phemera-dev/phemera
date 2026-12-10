@@ -20,7 +20,6 @@ var _ = Describe("Ticket write errors", func() {
 	)
 
 	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
-	sessionID := model.AccessSessionID{7}
 
 	BeforeEach(func(ctx SpecContext) {
 		pool, data = newStore(ctx)
@@ -55,47 +54,33 @@ var _ = Describe("Ticket write errors", func() {
 		Expect(expiresAt).To(BeTemporally("==", ticket.ExpiresAt))
 	})
 
-	It("does not consume another ticket when the session ID is already in use", func(ctx SpecContext) {
+	It("rolls back redemption if a later write fails", func(ctx SpecContext) {
 		var redeemed model.Ticket
 
 		unit := data.NewUnit()
-		unit.Tickets().Redeem(ticket.ID, sessionID, now, &redeemed)
-		Expect(unit.Commit(ctx)).To(Succeed())
-
-		second := ticket
-		second.ID = model.TicketID{6}
-		unit = data.NewUnit()
-		unit.Tickets().Add(&second)
-		Expect(unit.Commit(ctx)).To(Succeed())
+		unit.Tickets().Redeem(ticket.ID, now, &redeemed)
+		unit.Tickets().Add(&ticket)
+		Expect(unit.Commit(ctx)).To(MatchError(ContainSubstring("creating the ticket")))
 
 		unit = data.NewUnit()
-		unit.Tickets().Redeem(second.ID, sessionID, now, &redeemed)
-		Expect(unit.Commit(ctx)).To(MatchError(ContainSubstring("redeeming the ticket")))
-
-		unit = data.NewUnit()
-		unit.Tickets().Redeem(second.ID, model.AccessSessionID{8}, now, &redeemed)
+		unit.Tickets().Redeem(ticket.ID, now, &redeemed)
 		Expect(unit.Commit(ctx)).To(Succeed())
-		Expect(redeemed.ID).To(Equal(second.ID))
 	})
 
-	It("rolls back a credential claim if the prepared target cannot be decoded", func(ctx SpecContext) {
+	It("rolls back a credential claim if a later write fails", func(ctx SpecContext) {
 		var redeemed, issued model.Ticket
 
 		unit := data.NewUnit()
-		unit.Tickets().Redeem(ticket.ID, sessionID, now, &redeemed)
+		unit.Tickets().Redeem(ticket.ID, now, &redeemed)
 		Expect(unit.Commit(ctx)).To(Succeed())
 
-		_, err := pool.Exec(ctx, "UPDATE tickets SET prepared_target = jsonb_set(prepared_target, '{port}', '\"invalid\"') WHERE id = $1", ticket.ID.String())
-		Expect(err).NotTo(HaveOccurred())
+		unit = data.NewUnit()
+		unit.Tickets().IssueCredential(ticket.ID, now, &issued)
+		unit.Tickets().Add(&ticket)
+		Expect(unit.Commit(ctx)).To(MatchError(ContainSubstring("creating the ticket")))
 
 		unit = data.NewUnit()
-		unit.Tickets().IssueCredential(sessionID, now, &issued)
-		Expect(unit.Commit(ctx)).To(MatchError(ContainSubstring("reading prepared SSH target")))
-		Expect(issued).To(BeZero())
-
-		var unclaimed bool
-
-		Expect(pool.QueryRow(ctx, "SELECT credential_issued_at IS NULL FROM tickets WHERE id = $1", ticket.ID.String()).Scan(&unclaimed)).To(Succeed())
-		Expect(unclaimed).To(BeTrue())
+		unit.Tickets().IssueCredential(ticket.ID, now, &issued)
+		Expect(unit.Commit(ctx)).To(Succeed())
 	})
 })

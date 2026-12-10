@@ -10,12 +10,12 @@ import (
 	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
 )
 
-func TestIssueSessionCredentialRejectsAnInvalidSessionID(t *testing.T) {
+func TestIssueSessionCredentialRejectsAnInvalidTicketID(t *testing.T) {
 	t.Parallel()
 
 	// arrange
 	api := NewWorkerSessionService(nil)
-	request := connect.NewRequest(&authorityv1.IssueSessionCredentialRequest{SessionId: "invalid"})
+	request := connect.NewRequest(&authorityv1.IssueSessionCredentialRequest{Ticket: "invalid"})
 
 	// act
 	response, err := api.IssueSessionCredential(t.Context(), request)

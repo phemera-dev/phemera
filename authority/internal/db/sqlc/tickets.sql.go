@@ -40,29 +40,27 @@ func (q *Queries) InsertTicket(ctx context.Context, arg InsertTicketParams) (pgt
 
 const issueSessionCredential = `-- name: IssueSessionCredential :one
 UPDATE tickets AS t SET credential_issued_at = $1
-WHERE t.session_id = $2 AND t.credential_issued_at IS NULL AND t.expires_at > $1
-  AND t.prepared_target IS NOT NULL
-RETURNING t.id, t.asset_id, t.user_id, t.created_at, t.expires_at, t.xmin, t.prepared_target
+WHERE t.id = $2 AND t.redeemed_at IS NOT NULL
+  AND t.credential_issued_at IS NULL AND t.expires_at > $1
+RETURNING t.id, t.asset_id, t.user_id, t.created_at, t.expires_at, t.xmin
 `
 
 type IssueSessionCredentialParams struct {
-	Now       pgtype.Timestamptz
-	SessionID pgtype.UUID
+	Now pgtype.Timestamptz
+	ID  pgtype.UUID
 }
 
 type IssueSessionCredentialRow struct {
-	ID             pgtype.UUID
-	AssetID        pgtype.UUID
-	UserID         pgtype.UUID
-	CreatedAt      pgtype.Timestamptz
-	ExpiresAt      pgtype.Timestamptz
-	Xmin           pgtype.Uint32
-	PreparedTarget []byte
+	ID        pgtype.UUID
+	AssetID   pgtype.UUID
+	UserID    pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+	ExpiresAt pgtype.Timestamptz
+	Xmin      pgtype.Uint32
 }
 
-// Claim the credential once, using the target captured at redemption.
 func (q *Queries) IssueSessionCredential(ctx context.Context, arg IssueSessionCredentialParams) (IssueSessionCredentialRow, error) {
-	row := q.db.QueryRow(ctx, issueSessionCredential, arg.Now, arg.SessionID)
+	row := q.db.QueryRow(ctx, issueSessionCredential, arg.Now, arg.ID)
 	var i IssueSessionCredentialRow
 	err := row.Scan(
 		&i.ID,
@@ -71,39 +69,32 @@ func (q *Queries) IssueSessionCredential(ctx context.Context, arg IssueSessionCr
 		&i.CreatedAt,
 		&i.ExpiresAt,
 		&i.Xmin,
-		&i.PreparedTarget,
 	)
 	return i, err
 }
 
 const redeemTicket = `-- name: RedeemTicket :one
-UPDATE tickets AS t
-SET redeemed_at = $1, session_id = $2, prepared_target = a.details
-FROM assets AS a
-WHERE t.id = $3 AND t.redeemed_at IS NULL AND t.expires_at > $1
-  AND a.id = t.asset_id AND a.kind = 'ssh'
-RETURNING t.id, t.asset_id, t.user_id, t.created_at, t.expires_at, t.xmin, t.prepared_target
+UPDATE tickets AS t SET redeemed_at = $1
+WHERE t.id = $2 AND t.redeemed_at IS NULL AND t.expires_at > $1
+RETURNING t.id, t.asset_id, t.user_id, t.created_at, t.expires_at, t.xmin
 `
 
 type RedeemTicketParams struct {
-	Now       pgtype.Timestamptz
-	SessionID pgtype.UUID
-	ID        pgtype.UUID
+	Now pgtype.Timestamptz
+	ID  pgtype.UUID
 }
 
 type RedeemTicketRow struct {
-	ID             pgtype.UUID
-	AssetID        pgtype.UUID
-	UserID         pgtype.UUID
-	CreatedAt      pgtype.Timestamptz
-	ExpiresAt      pgtype.Timestamptz
-	Xmin           pgtype.Uint32
-	PreparedTarget []byte
+	ID        pgtype.UUID
+	AssetID   pgtype.UUID
+	UserID    pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+	ExpiresAt pgtype.Timestamptz
+	Xmin      pgtype.Uint32
 }
 
-// Redeem the ticket atomically and capture the target.
 func (q *Queries) RedeemTicket(ctx context.Context, arg RedeemTicketParams) (RedeemTicketRow, error) {
-	row := q.db.QueryRow(ctx, redeemTicket, arg.Now, arg.SessionID, arg.ID)
+	row := q.db.QueryRow(ctx, redeemTicket, arg.Now, arg.ID)
 	var i RedeemTicketRow
 	err := row.Scan(
 		&i.ID,
@@ -112,7 +103,6 @@ func (q *Queries) RedeemTicket(ctx context.Context, arg RedeemTicketParams) (Red
 		&i.CreatedAt,
 		&i.ExpiresAt,
 		&i.Xmin,
-		&i.PreparedTarget,
 	)
 	return i, err
 }
