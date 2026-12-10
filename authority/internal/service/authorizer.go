@@ -14,8 +14,6 @@ var ErrPermissionDenied = errors.New("permission denied")
 
 // BoundRoleLister lists the roles that bindings give to a user.
 type BoundRoleLister interface {
-	// ListForProjectIDAndUserID returns the roles of the project that a
-	// binding gives to the user.
 	ListForProjectIDAndUserID(ctx context.Context, projectID model.ProjectID, userID model.UserID) ([]*model.Role, error)
 }
 
@@ -25,41 +23,39 @@ type Authorizer struct {
 	roles    BoundRoleLister
 }
 
-// NewAuthorizer returns an Authorizer that finds projects in projects and the
-// roles of a user in roles.
+// NewAuthorizer returns an Authorizer.
 func NewAuthorizer(projects ProjectFinder, roles BoundRoleLister) *Authorizer {
 	return &Authorizer{projects: projects, roles: roles}
 }
 
-// permission reports whether the permissions of one role include one
-// permission.
 type permission func(model.ProjectPermissions) bool
 
-func canCreateRoles(held model.ProjectPermissions) bool { return held.CreateRoles }
+func canCreateRoles(permissions model.ProjectPermissions) bool { return permissions.CreateRoles }
 
-func canEscalate(held model.ProjectPermissions) bool { return held.Escalate }
+func canEscalate(permissions model.ProjectPermissions) bool { return permissions.Escalate }
 
-func canCreateBindings(held model.ProjectPermissions) bool { return held.CreateBindings }
+func canCreateBindings(permissions model.ProjectPermissions) bool { return permissions.CreateBindings }
 
-func canBind(held model.ProjectPermissions) bool { return held.Bind }
+func canBind(permissions model.ProjectPermissions) bool { return permissions.Bind }
 
-func canCreateAssets(held model.ProjectPermissions) bool { return held.CreateAssets }
+func canCreateAssets(permissions model.ProjectPermissions) bool { return permissions.CreateAssets }
 
-func canUpdateAssetLabels(held model.ProjectPermissions) bool { return held.UpdateAssetLabels }
+func canUpdateAssetLabels(permissions model.ProjectPermissions) bool {
+	return permissions.UpdateAssetLabels
+}
 
-// authorizeInProject returns the project named projectName if the user holds
-// needed and every permission in alsoNeeded there. The user holds a
-// permission if one of the roles that a binding gives them in the project has
-// it, so two permissions may come from two roles. It returns
-// ErrPermissionDenied otherwise, also for a project that doesn't exist.
 func (a *Authorizer) authorizeInProject(
 	ctx context.Context,
 	userID model.UserID,
 	projectName string,
-	needed permission,
-	alsoNeeded ...permission,
+	permissions ...permission,
 ) (*model.Project, error) {
+	if len(permissions) == 0 {
+		return nil, ErrPermissionDenied
+	}
+
 	project, err := a.projects.FindByName(ctx, projectName)
+	// A caller without a role in a project must not learn whether the project exists.
 	if errors.Is(err, model.ErrProjectNotFound) {
 		return nil, ErrPermissionDenied
 	}
@@ -73,8 +69,8 @@ func (a *Authorizer) authorizeInProject(
 		return nil, err
 	}
 
-	for _, holds := range append([]permission{needed}, alsoNeeded...) {
-		if !slices.ContainsFunc(roles, func(role *model.Role) bool { return holds(role.Permissions) }) {
+	for _, neededPermission := range permissions {
+		if !slices.ContainsFunc(roles, func(role *model.Role) bool { return neededPermission(role.Permissions) }) {
 			return nil, ErrPermissionDenied
 		}
 	}

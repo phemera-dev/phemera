@@ -26,26 +26,23 @@ type Roles struct {
 	units      model.UnitFactory
 }
 
-// NewRoles returns Roles that check permissions with authorizer, find
-// projects in projects, list roles from roles and write in units of work from
-// units.
+// NewRoles returns Roles.
 func NewRoles(authorizer *Authorizer, projects ProjectFinder, roles RoleLister, units model.UnitFactory) *Roles {
 	return &Roles{authorizer: authorizer, projects: projects, roles: roles, units: units}
 }
 
-// Create creates a role with the name, the permissions and the asset rules in
-// the project named projectName and returns it. The signed-in user needs the
-// permissions to create roles and to escalate in that project, whatever the
-// new role grants. Create returns ErrPermissionDenied without them, also if
-// no project has that name, and model.ErrRoleNameTaken if another role of the
-// project has the name. It fails for an asset rule that has no label
-// selector. The API checks the form of both names and of the labels in the
-// asset rules before it calls Create.
+// Create creates a role named roleName with the permissions and the asset
+// rules in the project named projectName and returns it. It returns
+// ErrPermissionDenied if the signed-in user may not create the role in that
+// project, and model.ErrRoleNameTaken if another role of the project has the
+// name. It fails for an asset rule that has no label selector. The API checks
+// the form of both names and of the labels in the asset rules before it calls
+// Create.
 func (r *Roles) Create(
 	ctx context.Context,
 	signedInUserID model.UserID,
 	projectName string,
-	name string,
+	roleName string,
 	permissions model.ProjectPermissions,
 	assetRules []model.AssetRule,
 ) (*model.Role, error) {
@@ -59,7 +56,7 @@ func (r *Roles) Create(
 		return nil, err
 	}
 
-	role := &model.Role{ID: id, ProjectID: project.ID, Name: name, Permissions: permissions, AssetRules: assetRules}
+	role := &model.Role{ID: id, ProjectID: project.ID, Name: roleName, Permissions: permissions, AssetRules: assetRules}
 
 	unit := r.units.NewUnit()
 	unit.Roles().Add(role)

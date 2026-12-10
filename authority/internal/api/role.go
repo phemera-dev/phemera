@@ -22,8 +22,7 @@ func NewRoleService(roles *service.Roles) *RoleService {
 	return &RoleService{roles: roles}
 }
 
-// CreateRole creates a role in a project and returns it. The signed-in user
-// needs the permissions to create roles and to escalate in the project.
+// CreateRole creates a role in a project and returns it.
 func (s *RoleService) CreateRole(
 	ctx context.Context,
 	req *connect.Request[authorityv1.CreateRoleRequest],

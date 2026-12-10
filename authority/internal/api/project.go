@@ -19,8 +19,7 @@ func NewProjectService(projects *service.Projects) *ProjectService {
 	return &ProjectService{projects: projects}
 }
 
-// CreateProject creates a project for the signed-in user, who becomes its
-// administrator, and returns it.
+// CreateProject creates a project and returns it.
 func (s *ProjectService) CreateProject(
 	ctx context.Context,
 	req *connect.Request[authorityv1.CreateProjectRequest],

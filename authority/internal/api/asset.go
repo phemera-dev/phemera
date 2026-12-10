@@ -23,9 +23,7 @@ func NewAssetService(assets *service.Assets) *AssetService {
 	return &AssetService{assets: assets}
 }
 
-// CreateAsset creates an asset in a project and returns it. The signed-in
-// user needs the permission to create assets in the project, and for an asset
-// with labels also the permission to change asset labels.
+// CreateAsset creates an asset in a project and returns it.
 func (s *AssetService) CreateAsset(
 	ctx context.Context,
 	req *connect.Request[authorityv1.CreateAssetRequest],

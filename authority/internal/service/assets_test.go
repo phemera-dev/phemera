@@ -93,7 +93,7 @@ var _ = Describe("Assets", func() {
 		It("creates the asset for a user who may only create assets", func(ctx SpecContext) {
 			project := newPaymentsOfAlice(ctx)
 			bob := storetest.AddUser(ctx, units, "bob")
-			storetest.Grant(ctx, units, project.ID, bob, "asset-author", model.ProjectPermissions{CreateAssets: true})
+			storetest.AddBoundRole(ctx, units, project.ID, bob, "asset-author", model.ProjectPermissions{CreateAssets: true})
 
 			asset, err := assets.CreateSSH(ctx, bob, "payments", "bastion", nil, target, secretInput)
 
@@ -102,12 +102,12 @@ var _ = Describe("Assets", func() {
 		})
 
 		DescribeTable("returns ErrPermissionDenied and stores nothing for a user",
-			func(ctx SpecContext, held *model.ProjectPermissions) {
+			func(ctx SpecContext, heldPermissions *model.ProjectPermissions) {
 				project := newPaymentsOfAlice(ctx)
 				bob := storetest.AddUser(ctx, units, "bob")
 
-				if held != nil {
-					storetest.Grant(ctx, units, project.ID, bob, "held", *held)
+				if heldPermissions != nil {
+					storetest.AddBoundRole(ctx, units, project.ID, bob, "held", *heldPermissions)
 				}
 
 				_, err := assets.CreateSSH(ctx, bob, "payments", "bastion", nil, target, secretInput)
@@ -129,8 +129,8 @@ var _ = Describe("Assets", func() {
 		It("creates an asset with labels for a user who may create assets and change labels", func(ctx SpecContext) {
 			project := newPaymentsOfAlice(ctx)
 			bob := storetest.AddUser(ctx, units, "bob")
-			storetest.Grant(ctx, units, project.ID, bob, "asset-author", model.ProjectPermissions{CreateAssets: true})
-			storetest.Grant(ctx, units, project.ID, bob, "labeler", model.ProjectPermissions{UpdateAssetLabels: true})
+			storetest.AddBoundRole(ctx, units, project.ID, bob, "asset-author", model.ProjectPermissions{CreateAssets: true})
+			storetest.AddBoundRole(ctx, units, project.ID, bob, "labeler", model.ProjectPermissions{UpdateAssetLabels: true})
 
 			asset, err := assets.CreateSSH(ctx, bob, "payments", "bastion", map[string]string{"env": "prod"}, target, secretInput)
 
@@ -141,7 +141,7 @@ var _ = Describe("Assets", func() {
 		It("creates an asset with an empty map of labels for a user who may only create assets", func(ctx SpecContext) {
 			project := newPaymentsOfAlice(ctx)
 			bob := storetest.AddUser(ctx, units, "bob")
-			storetest.Grant(ctx, units, project.ID, bob, "asset-author", model.ProjectPermissions{CreateAssets: true})
+			storetest.AddBoundRole(ctx, units, project.ID, bob, "asset-author", model.ProjectPermissions{CreateAssets: true})
 
 			_, err := assets.CreateSSH(ctx, bob, "payments", "bastion", map[string]string{}, target, secretInput)
 
@@ -149,10 +149,10 @@ var _ = Describe("Assets", func() {
 		})
 
 		DescribeTable("returns ErrPermissionDenied and stores nothing for an asset with labels, for a user",
-			func(ctx SpecContext, held model.ProjectPermissions) {
+			func(ctx SpecContext, heldPermissions model.ProjectPermissions) {
 				project := newPaymentsOfAlice(ctx)
 				bob := storetest.AddUser(ctx, units, "bob")
-				storetest.Grant(ctx, units, project.ID, bob, "held", held)
+				storetest.AddBoundRole(ctx, units, project.ID, bob, "held", heldPermissions)
 
 				_, err := assets.CreateSSH(ctx, bob, "payments", "bastion", map[string]string{"env": "prod"}, target, secretInput)
 

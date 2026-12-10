@@ -131,7 +131,7 @@ var _ = Describe("The permissions of the signed-in user", func() {
 		}, SpecTimeout(30*time.Second))
 
 		It("creates a role with every permission for a user who may create roles and escalate", func(ctx SpecContext) {
-			storetest.Grant(ctx, data, payments.ID, alice, "role-admin", model.ProjectPermissions{CreateRoles: true, Escalate: true})
+			storetest.AddBoundRole(ctx, data, payments.ID, alice, "role-admin", model.ProjectPermissions{CreateRoles: true, Escalate: true})
 
 			everyPermission := &authorityv1.ProjectPermissions{
 				CreateRoles:       true,
@@ -160,7 +160,7 @@ var _ = Describe("The permissions of the signed-in user", func() {
 
 	Describe("CreateBinding", func() {
 		It("answers permission_denied to a user who gives themselves a role without holding one", func(ctx SpecContext) {
-			storetest.Grant(ctx, data, payments.ID, storetest.AddUser(ctx, data, "bob"), "owner", model.ProjectPermissions{
+			storetest.AddBoundRole(ctx, data, payments.ID, storetest.AddUser(ctx, data, "bob"), "owner", model.ProjectPermissions{
 				CreateBindings: true,
 				Bind:           true,
 			})
@@ -172,7 +172,7 @@ var _ = Describe("The permissions of the signed-in user", func() {
 		}, SpecTimeout(30*time.Second))
 
 		It("answers permission_denied when only the user who gets the role may create bindings", func(ctx SpecContext) {
-			storetest.Grant(ctx, data, payments.ID, storetest.AddUser(ctx, data, "bob"), "owner", model.ProjectPermissions{
+			storetest.AddBoundRole(ctx, data, payments.ID, storetest.AddUser(ctx, data, "bob"), "owner", model.ProjectPermissions{
 				CreateBindings: true,
 				Bind:           true,
 			})
@@ -189,7 +189,7 @@ var _ = Describe("The permissions of the signed-in user", func() {
 		}, SpecTimeout(30*time.Second))
 
 		It("creates the binding for a user who may create bindings and bind", func(ctx SpecContext) {
-			storetest.Grant(ctx, data, payments.ID, alice, "binder", model.ProjectPermissions{CreateBindings: true, Bind: true})
+			storetest.AddBoundRole(ctx, data, payments.ID, alice, "binder", model.ProjectPermissions{CreateBindings: true, Bind: true})
 			storetest.AddUser(ctx, data, "bob")
 
 			binding, err := createBinding(ctx, "binder", "bob")
@@ -200,7 +200,7 @@ var _ = Describe("The permissions of the signed-in user", func() {
 		}, SpecTimeout(30*time.Second))
 
 		It("answers not_found to a user who may create bindings and bind, for a user that doesn't exist", func(ctx SpecContext) {
-			storetest.Grant(ctx, data, payments.ID, alice, "binder", model.ProjectPermissions{CreateBindings: true, Bind: true})
+			storetest.AddBoundRole(ctx, data, payments.ID, alice, "binder", model.ProjectPermissions{CreateBindings: true, Bind: true})
 
 			_, err := createBinding(ctx, "binder", "dave")
 
@@ -227,7 +227,7 @@ var _ = Describe("The permissions of the signed-in user", func() {
 		}, SpecTimeout(30*time.Second))
 
 		It("answers permission_denied to a user who may only create bindings and keeps the binding", func(ctx SpecContext) {
-			storetest.Grant(ctx, data, payments.ID, alice, "binding-author", model.ProjectPermissions{CreateBindings: true})
+			storetest.AddBoundRole(ctx, data, payments.ID, alice, "binding-author", model.ProjectPermissions{CreateBindings: true})
 
 			err := deleteBinding(ctx, "payments", administratorBindingID)
 
@@ -248,7 +248,7 @@ var _ = Describe("The permissions of the signed-in user", func() {
 		}, SpecTimeout(30*time.Second))
 
 		It("deletes the binding for a user who may create bindings and bind", func(ctx SpecContext) {
-			storetest.Grant(ctx, data, payments.ID, alice, "binder", model.ProjectPermissions{CreateBindings: true, Bind: true})
+			storetest.AddBoundRole(ctx, data, payments.ID, alice, "binder", model.ProjectPermissions{CreateBindings: true, Bind: true})
 
 			err := deleteBinding(ctx, "payments", administratorBindingID)
 
@@ -257,7 +257,7 @@ var _ = Describe("The permissions of the signed-in user", func() {
 		}, SpecTimeout(30*time.Second))
 
 		It("answers not_found to a user who may create bindings and bind, for a binding ID that no binding has", func(ctx SpecContext) {
-			storetest.Grant(ctx, data, payments.ID, alice, "binder", model.ProjectPermissions{CreateBindings: true, Bind: true})
+			storetest.AddBoundRole(ctx, data, payments.ID, alice, "binder", model.ProjectPermissions{CreateBindings: true, Bind: true})
 
 			err := deleteBinding(ctx, "payments", "5b0e7c1a-3f52-4d0c-9a41-6f2d8c7e9b13")
 
@@ -274,7 +274,7 @@ var _ = Describe("The permissions of the signed-in user", func() {
 		}, SpecTimeout(30*time.Second))
 
 		It("creates the asset for a user who may create assets", func(ctx SpecContext) {
-			storetest.Grant(ctx, data, payments.ID, alice, "asset-author", model.ProjectPermissions{CreateAssets: true})
+			storetest.AddBoundRole(ctx, data, payments.ID, alice, "asset-author", model.ProjectPermissions{CreateAssets: true})
 
 			asset, err := createAsset(ctx, nil)
 
@@ -283,7 +283,7 @@ var _ = Describe("The permissions of the signed-in user", func() {
 		}, SpecTimeout(30*time.Second))
 
 		It("answers permission_denied for an asset with labels to a user who may only create assets", func(ctx SpecContext) {
-			storetest.Grant(ctx, data, payments.ID, alice, "asset-author", model.ProjectPermissions{CreateAssets: true})
+			storetest.AddBoundRole(ctx, data, payments.ID, alice, "asset-author", model.ProjectPermissions{CreateAssets: true})
 
 			_, err := createAsset(ctx, map[string]string{"env": "prod"})
 
@@ -292,7 +292,7 @@ var _ = Describe("The permissions of the signed-in user", func() {
 		}, SpecTimeout(30*time.Second))
 
 		It("creates an asset with labels for a user who may create assets and change labels", func(ctx SpecContext) {
-			storetest.Grant(ctx, data, payments.ID, alice, "asset-author", model.ProjectPermissions{
+			storetest.AddBoundRole(ctx, data, payments.ID, alice, "asset-author", model.ProjectPermissions{
 				CreateAssets:      true,
 				UpdateAssetLabels: true,
 			})

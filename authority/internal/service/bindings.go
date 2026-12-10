@@ -50,12 +50,9 @@ func NewBindings(
 	}
 }
 
-// Create gives a role of a project to the user named userName. The signed-in
-// user needs the permissions to create bindings and to bind in that project,
-// whatever the role grants. Create returns ErrPermissionDenied without them,
-// before it looks up the role or the user, and also if no project has that
-// name. It doesn't check the form of the names, because the API has done
-// that.
+// Create gives a role of a project to a user. It returns ErrPermissionDenied
+// if the signed-in user may not create the binding in that project. It
+// doesn't check the form of the names, because the API has done that.
 func (b *Bindings) Create(
 	ctx context.Context,
 	signedInUserID model.UserID,
@@ -105,10 +102,8 @@ func (b *Bindings) List(ctx context.Context, projectName string) ([]*model.Bindi
 	return b.bindings.ListForProjectID(ctx, project.ID)
 }
 
-// Delete removes a binding from a project. The signed-in user needs the
-// permissions to create bindings and to bind in that project, also for their
-// own binding. Delete returns ErrPermissionDenied without them, before it
-// looks up the binding, and also if no project has that name. It returns
+// Delete removes a binding from a project. It returns ErrPermissionDenied if
+// the signed-in user may not delete bindings in that project, and
 // model.ErrBindingNotFound if the project has no binding with the ID.
 func (b *Bindings) Delete(
 	ctx context.Context,

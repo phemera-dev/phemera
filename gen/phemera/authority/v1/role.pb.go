@@ -24,7 +24,7 @@ const (
 
 // ProjectPermissions says what the holders of a role may do with the roles,
 // bindings and assets of its project. A user holds a permission in a project
-// if a binding gives them a role of that project that has it.
+// if one of their roles in that project has it.
 type ProjectPermissions struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// CreateRoles means the holders may create roles in the project.

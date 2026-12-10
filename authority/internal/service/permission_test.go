@@ -12,8 +12,8 @@ func TestEachPermissionReadsItsOwnField(t *testing.T) {
 	t.Parallel()
 
 	for name, test := range map[string]struct {
-		holds permission
-		only  model.ProjectPermissions
+		permission         permission
+		onlyThisPermission model.ProjectPermissions
 	}{
 		"canCreateRoles":       {canCreateRoles, model.ProjectPermissions{CreateRoles: true}},
 		"canEscalate":          {canEscalate, model.ProjectPermissions{Escalate: true}},
@@ -26,17 +26,17 @@ func TestEachPermissionReadsItsOwnField(t *testing.T) {
 			t.Parallel()
 
 			// arrange
-			everythingElse := model.ProjectPermissions{
-				CreateRoles:       !test.only.CreateRoles,
-				Escalate:          !test.only.Escalate,
-				CreateBindings:    !test.only.CreateBindings,
-				Bind:              !test.only.Bind,
-				CreateAssets:      !test.only.CreateAssets,
-				UpdateAssetLabels: !test.only.UpdateAssetLabels,
+			everyOtherPermission := model.ProjectPermissions{
+				CreateRoles:       !test.onlyThisPermission.CreateRoles,
+				Escalate:          !test.onlyThisPermission.Escalate,
+				CreateBindings:    !test.onlyThisPermission.CreateBindings,
+				Bind:              !test.onlyThisPermission.Bind,
+				CreateAssets:      !test.onlyThisPermission.CreateAssets,
+				UpdateAssetLabels: !test.onlyThisPermission.UpdateAssetLabels,
 			}
 
 			// act
-			heldAlone, heldByTheRest := test.holds(test.only), test.holds(everythingElse)
+			heldAlone, heldByTheRest := test.permission(test.onlyThisPermission), test.permission(everyOtherPermission)
 
 			// assert
 			assert.True(t, heldAlone)

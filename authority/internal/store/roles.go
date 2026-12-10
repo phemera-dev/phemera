@@ -64,9 +64,7 @@ func (r *RoleReader) ListForProjectID(ctx context.Context, projectID model.Proje
 }
 
 // ListForProjectIDAndUserID returns the roles of the project that a binding
-// gives to the user, ordered by name without regard to letter case. It fails
-// if the stored asset rules of one of the roles are incomplete or hold a key
-// that it doesn't know.
+// gives to the user. It orders them and fails like ListForProjectID.
 func (r *RoleReader) ListForProjectIDAndUserID(
 	ctx context.Context,
 	projectID model.ProjectID,

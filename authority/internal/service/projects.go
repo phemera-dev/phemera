@@ -27,13 +27,12 @@ func NewProjects(projects ProjectLister, units model.UnitFactory) *Projects {
 // PEP-0003 calls this role the standard project-administrator role.
 const projectAdministratorRoleName = "project-administrator"
 
-// Create creates a project with the name and returns it. In the same unit of
-// work it creates the role project-administrator in the project, with every
-// permission and no asset rules, and gives it to the user with
-// creatorUserID. It returns model.ErrProjectNameTaken if another project has
-// the name, and model.ErrUserNotFound if the creator doesn't exist. The API
-// checks the form of the name before it calls Create.
-func (p *Projects) Create(ctx context.Context, creatorUserID model.UserID, name string) (*model.Project, error) {
+// Create creates a project named projectName and returns it. The user with
+// creatorUserID gets the role project-administrator in it. It returns
+// model.ErrProjectNameTaken if another project has the name, and
+// model.ErrUserNotFound if that user doesn't exist. The API checks the form
+// of the name before it calls Create.
+func (p *Projects) Create(ctx context.Context, creatorUserID model.UserID, projectName string) (*model.Project, error) {
 	projectID, err := model.NewProjectID()
 	if err != nil {
 		return nil, err
@@ -49,7 +48,7 @@ func (p *Projects) Create(ctx context.Context, creatorUserID model.UserID, name 
 		return nil, err
 	}
 
-	project := &model.Project{ID: projectID, Name: name}
+	project := &model.Project{ID: projectID, Name: projectName}
 
 	unit := p.units.NewUnit()
 	unit.Projects().Add(project)

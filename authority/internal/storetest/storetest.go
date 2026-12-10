@@ -44,9 +44,9 @@ func AddUser(ctx context.Context, units model.UnitFactory, name string) model.Us
 	return id
 }
 
-// Grant stores a role with the name and the permissions in the project, and a
-// binding that gives the role to the user.
-func Grant(
+// AddBoundRole stores a role with the name and the permissions in the
+// project, and a binding that gives the role to the user.
+func AddBoundRole(
 	ctx context.Context,
 	units model.UnitFactory,
 	projectID model.ProjectID,

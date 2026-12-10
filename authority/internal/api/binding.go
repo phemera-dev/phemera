@@ -23,8 +23,6 @@ func NewBindingService(bindings *service.Bindings) *BindingService {
 }
 
 // CreateBinding gives a role of a project to a user and returns the binding.
-// The signed-in user needs the permissions to create bindings and to bind in
-// the project.
 func (s *BindingService) CreateBinding(
 	ctx context.Context,
 	req *connect.Request[authorityv1.CreateBindingRequest],
@@ -66,8 +64,7 @@ func (s *BindingService) ListBindings(
 	return connect.NewResponse(&authorityv1.ListBindingsResponse{Bindings: messages}), nil
 }
 
-// DeleteBinding deletes a binding of a project. The signed-in user needs the
-// permissions to create bindings and to bind in the project.
+// DeleteBinding deletes a binding of a project.
 func (s *BindingService) DeleteBinding(
 	ctx context.Context,
 	req *connect.Request[authorityv1.DeleteBindingRequest],

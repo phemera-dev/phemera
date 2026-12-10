@@ -38,10 +38,8 @@ type Assets struct {
 	engineName string
 }
 
-// NewAssets returns Assets that check permissions with authorizer, find
-// projects in projects, read assets from assets and write in units of work
-// from units. They store the password or private key for a new SSH asset in
-// the engine that engines has under engineName.
+// NewAssets returns Assets that store the password or private key for a new
+// SSH asset in the engine that engines has under engineName.
 func NewAssets(
 	authorizer *Authorizer,
 	projects ProjectFinder,
@@ -64,11 +62,8 @@ func NewAssets(
 // projectName and returns it. It stores the password or private key in the
 // secret engine first. The value stays there if storing the asset fails.
 //
-// The signed-in user needs the permission to create assets in that project,
-// and for an asset with labels also the permission to change asset labels.
-// CreateSSH returns ErrPermissionDenied without them, before it checks or
-// stores anything, and also if no project has that name. It returns
-// ErrSSHPasswordEmpty, sshkey.ErrPrivateKeyInvalid or
+// It returns ErrPermissionDenied if the signed-in user may not create the
+// asset in that project, ErrSSHPasswordEmpty, sshkey.ErrPrivateKeyInvalid or
 // sshkey.ErrPrivateKeyEncrypted for a password or private key that phemera
 // can't use, sshkey.ErrHostKeyInvalid for a host key that isn't a public key,
 // and model.ErrAssetNameTaken if another asset of the project has the name.
@@ -77,17 +72,17 @@ func (a *Assets) CreateSSH(
 	ctx context.Context,
 	signedInUserID model.UserID,
 	projectName string,
-	name string,
+	assetName string,
 	labels map[string]string,
 	target model.SSHTarget,
 	secretInput SSHSecretInput,
 ) (*model.Asset, error) {
-	var neededForLabels []permission
+	permissions := []permission{canCreateAssets}
 	if len(labels) > 0 {
-		neededForLabels = append(neededForLabels, canUpdateAssetLabels)
+		permissions = append(permissions, canUpdateAssetLabels)
 	}
 
-	project, err := a.authorizer.authorizeInProject(ctx, signedInUserID, projectName, canCreateAssets, neededForLabels...)
+	project, err := a.authorizer.authorizeInProject(ctx, signedInUserID, projectName, permissions...)
 	if err != nil {
 		return nil, err
 	}
@@ -126,7 +121,7 @@ func (a *Assets) CreateSSH(
 	asset := &model.Asset{
 		ID:        id,
 		ProjectID: project.ID,
-		Name:      name,
+		Name:      assetName,
 		Kind:      model.AssetKindSSH,
 		Labels:    labels,
 		SSH:       &target,

@@ -108,7 +108,7 @@ var _ = Describe("Roles", func() {
 		It("lets a user who may only create roles and escalate create a role with permissions they lack", func(ctx SpecContext) {
 			project := newPaymentsOfAlice(ctx)
 			bob := storetest.AddUser(ctx, data, "bob")
-			storetest.Grant(ctx, data, project.ID, bob, "role-author", model.ProjectPermissions{CreateRoles: true, Escalate: true})
+			storetest.AddBoundRole(ctx, data, project.ID, bob, "role-author", model.ProjectPermissions{CreateRoles: true, Escalate: true})
 
 			role, err := roles.Create(ctx, bob, "payments", "binder", model.ProjectPermissions{CreateBindings: true, Bind: true}, nil)
 
@@ -117,12 +117,12 @@ var _ = Describe("Roles", func() {
 		})
 
 		DescribeTable("returns ErrPermissionDenied and creates no role for a user",
-			func(ctx SpecContext, held *model.ProjectPermissions) {
+			func(ctx SpecContext, heldPermissions *model.ProjectPermissions) {
 				project := newPaymentsOfAlice(ctx)
 				bob := storetest.AddUser(ctx, data, "bob")
 
-				if held != nil {
-					storetest.Grant(ctx, data, project.ID, bob, "held", *held)
+				if heldPermissions != nil {
+					storetest.AddBoundRole(ctx, data, project.ID, bob, "held", *heldPermissions)
 				}
 
 				_, err := roles.Create(ctx, bob, "payments", "operator", model.ProjectPermissions{}, nil)

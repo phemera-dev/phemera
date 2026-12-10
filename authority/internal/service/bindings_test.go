@@ -60,7 +60,7 @@ var _ = Describe("Bindings", func() {
 		It("lets a user who may create bindings and bind give themselves a role with permissions they lack", func(ctx SpecContext) {
 			project := newProjectOfAliceWithOperator(ctx, "payments")
 			bob := storetest.AddUser(ctx, units, "bob")
-			storetest.Grant(ctx, units, project.ID, bob, "binder", model.ProjectPermissions{CreateBindings: true, Bind: true})
+			storetest.AddBoundRole(ctx, units, project.ID, bob, "binder", model.ProjectPermissions{CreateBindings: true, Bind: true})
 
 			binding, err := bindings.Create(ctx, bob, "payments", "project-administrator", "bob")
 
@@ -70,12 +70,12 @@ var _ = Describe("Bindings", func() {
 		})
 
 		DescribeTable("returns ErrPermissionDenied and creates no binding for a user who gives themselves a role",
-			func(ctx SpecContext, held *model.ProjectPermissions) {
+			func(ctx SpecContext, heldPermissions *model.ProjectPermissions) {
 				project := newProjectOfAliceWithOperator(ctx, "payments")
 				bob := storetest.AddUser(ctx, units, "bob")
 
-				if held != nil {
-					storetest.Grant(ctx, units, project.ID, bob, "held", *held)
+				if heldPermissions != nil {
+					storetest.AddBoundRole(ctx, units, project.ID, bob, "held", *heldPermissions)
 				}
 
 				_, err := bindings.Create(ctx, bob, "payments", "project-administrator", "bob")
@@ -184,7 +184,7 @@ var _ = Describe("Bindings", func() {
 		It("lets a user whose only role has create bindings and bind delete the binding of another user", func(ctx SpecContext) {
 			project := newProjectOfAliceWithOperator(ctx, "payments")
 			bob := storetest.AddUser(ctx, units, "bob")
-			storetest.Grant(ctx, units, project.ID, bob, "binder", model.ProjectPermissions{CreateBindings: true, Bind: true})
+			storetest.AddBoundRole(ctx, units, project.ID, bob, "binder", model.ProjectPermissions{CreateBindings: true, Bind: true})
 
 			binding, err := bindings.Create(ctx, alice, "payments", "operator", "alice")
 			Expect(err).NotTo(HaveOccurred())
@@ -209,10 +209,10 @@ var _ = Describe("Bindings", func() {
 		})
 
 		DescribeTable("returns ErrPermissionDenied and keeps the binding for a user who deletes their own binding",
-			func(ctx SpecContext, held model.ProjectPermissions) {
+			func(ctx SpecContext, heldPermissions model.ProjectPermissions) {
 				project := newProjectOfAliceWithOperator(ctx, "payments")
 				bob := storetest.AddUser(ctx, units, "bob")
-				storetest.Grant(ctx, units, project.ID, bob, "held", held)
+				storetest.AddBoundRole(ctx, units, project.ID, bob, "held", heldPermissions)
 
 				binding, err := bindings.Create(ctx, alice, "payments", "operator", "bob")
 				Expect(err).NotTo(HaveOccurred())
