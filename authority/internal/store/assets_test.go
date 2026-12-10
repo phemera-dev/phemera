@@ -33,6 +33,28 @@ var _ = Describe("AssetReadWriter", func() {
 		Expect(data.Assets().ListForProjectID(ctx, model.ProjectID{1})).To(ConsistOf(asset))
 	})
 
+	It("finds a stored asset by its ID", func(ctx SpecContext) {
+		asset := newSSHAsset(model.AssetID{2}, model.ProjectID{1}, "bastion")
+		addAsset(ctx, data, asset)
+
+		Expect(data.Assets().FindByID(ctx, model.AssetID{2})).To(Equal(asset))
+	})
+
+	It("returns ErrAssetNotFound for an ID that no asset has", func(ctx SpecContext) {
+		_, err := data.Assets().FindByID(ctx, model.AssetID{9})
+
+		Expect(err).To(MatchError(model.ErrAssetNotFound))
+	})
+
+	It("returns a database error when the asset lookup cannot run", func(ctx SpecContext) {
+		pool.Close()
+
+		asset, err := data.Assets().FindByID(ctx, model.AssetID{2})
+
+		Expect(err).To(MatchError(ContainSubstring("reading the asset")))
+		Expect(asset).To(BeNil())
+	})
+
 	It("writes the kind and the SSH target as JSON into the details column", func(ctx SpecContext) {
 		addAsset(ctx, data, newSSHAsset(model.AssetID{2}, model.ProjectID{1}, "bastion"))
 

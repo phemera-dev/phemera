@@ -3,6 +3,7 @@
 package service
 
 import (
+	"github.com/The127/go-clock"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/phemera-dev/phemera/authority/internal/storetest"
 	"github.com/phemera-dev/phemera/internal/secret"
 	"github.com/phemera-dev/phemera/internal/secretengine"
+	"github.com/phemera-dev/phemera/internal/secretengine/enginetest"
 )
 
 var _ = Describe("Tickets", func() {
@@ -21,14 +23,14 @@ var _ = Describe("Tickets", func() {
 
 	BeforeEach(func(ctx SpecContext) {
 		_, data := storetest.New(ctx)
-		tickets = NewTickets(data)
+		tickets = NewTickets(data, clock.NewSystemClock())
 		alice = storetest.AddUser(ctx, data, "alice")
 
 		_, err := NewProjects(data.Projects(), data).Create(ctx, alice, "payments")
 		Expect(err).NotTo(HaveOccurred())
 
 		engines := secretengine.NewEngines(map[string]secretengine.Engine{
-			"test-engine": &fakeEngine{values: map[secretengine.Reference][]byte{}},
+			"test-engine": &enginetest.FakeEngine{Values: map[secretengine.Reference][]byte{}},
 		})
 		assets := NewAssets(NewAuthorizer(data.Projects(), data.Roles()), data.Projects(), data.Assets(), data, engines, "test-engine")
 

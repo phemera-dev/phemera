@@ -60,6 +60,17 @@ TicketService records asset access requests.
 | ------ | ------- | -------- | ----------- |
 | `CreateTicket` | [phemera.authority.v1.CreateTicketRequest](#phemera.authority.v1.CreateTicketRequest) | [phemera.authority.v1.CreateTicketResponse](#phemera.authority.v1.CreateTicketResponse) | CreateTicket issues a ticket for the signed-in user and the requested asset. For now, the authority assumes the user has a project binding whose role permits access to the asset. If the asset does not exist, the call fails with not_found. |
 
+## phemera.authority.v1.WorkerSessionService { #phemera.authority.v1.WorkerSessionService }
+
+WorkerSessionService prepares access sessions and issues target credentials
+on the internal API. Gateways must not receive credentials. Calls are
+denied by default; the development bypass does not authenticate workers.
+
+| Method | Request | Response | Description |
+| ------ | ------- | -------- | ----------- |
+| `PrepareSession` | [phemera.authority.v1.PrepareSessionRequest](#phemera.authority.v1.PrepareSessionRequest) | [phemera.authority.v1.PrepareSessionResponse](#phemera.authority.v1.PrepareSessionResponse) | PrepareSession redeems a ticket once within one minute of issuance and returns the SSH target. Invalid tickets and denied access return permission_denied. Denied access after redemption consumes the ticket. |
+| `IssueSessionCredential` | [phemera.authority.v1.IssueSessionCredentialRequest](#phemera.authority.v1.IssueSessionCredentialRequest) | [phemera.authority.v1.IssueSessionCredentialResponse](#phemera.authority.v1.IssueSessionCredentialResponse) | IssueSessionCredential returns the current SSH target's password after authorization and host-key checks, once before the ticket expires. Unknown, unredeemed or expired tickets and repeated claims return not_found. Denied access or a key mismatch returns permission_denied; private keys return failed_precondition. Endpoint changes are not tracked. A successful claim remains consumed on failure. Workers must abandon the ticket if PrepareSession fails. |
+
 ## Types
 
 ### phemera.authority.v1.CreateAssetRequest { #phemera.authority.v1.CreateAssetRequest }
@@ -478,4 +489,42 @@ CreateTicketResponse is the result of TicketService.CreateTicket.
 | `id` | `string` | ID identifies the ticket. It is a UUID. |  |
 | `asset_id` | `string` | AssetID identifies the requested asset. It is a UUID. |  |
 | `user_id` | `string` | UserID identifies the signed-in user. It is a UUID. |  |
+
+### phemera.authority.v1.IssueSessionCredentialRequest { #phemera.authority.v1.IssueSessionCredentialRequest }
+
+IssueSessionCredentialRequest is the input of
+WorkerSessionService.IssueSessionCredential.
+
+| Field | Type | Description | Rules |
+| ----- | ---- | ----------- | ----- |
+| `ticket` | `string` | Ticket is the same admission ticket ID used in PrepareSession. |  |
+| `observed_host_key` | `string` | ObservedHostKey is the host's presented public key, in host_key format. | Not empty, at most 8192 characters. |
+
+### phemera.authority.v1.IssueSessionCredentialResponse { #phemera.authority.v1.IssueSessionCredentialResponse }
+
+IssueSessionCredentialResponse is the result of
+WorkerSessionService.IssueSessionCredential.
+
+| Field | Type | Description | Rules |
+| ----- | ---- | ----------- | ----- |
+| `password` | `string` | Password is the password of the user on the host. |  |
+
+### phemera.authority.v1.PrepareSessionRequest { #phemera.authority.v1.PrepareSessionRequest }
+
+PrepareSessionRequest is the input of WorkerSessionService.PrepareSession.
+
+| Field | Type | Description | Rules |
+| ----- | ---- | ----------- | ----- |
+| `ticket` | `string` | Ticket is the admission ticket ID returned by TicketService.CreateTicket. Invalid IDs are treated as unknown tickets. | Not empty, at most 4096 bytes. |
+
+### phemera.authority.v1.PrepareSessionResponse { #phemera.authority.v1.PrepareSessionResponse }
+
+PrepareSessionResponse is the result of WorkerSessionService.PrepareSession.
+
+| Field | Type | Description | Rules |
+| ----- | ---- | ----------- | ----- |
+| `host` | `string` | Host is the SSH host's DNS name or IP address. |  |
+| `port` | `uint32` | Port is the TCP port that the host's SSH server listens on. |  |
+| `user_name` | `string` | UserName is the user that the worker logs in as on the host. |  |
+| `host_key` | `string` | HostKey is the expected SSH public key (type and base64 data). The worker must verify it before requesting credentials. |  |
 

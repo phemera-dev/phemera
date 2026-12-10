@@ -1,0 +1,77 @@
+syntax = "proto3";
+
+package phemera.authority.v1;
+
+import "buf/validate/validate.proto";
+
+option go_package = "github.com/phemera-dev/phemera/gen/phemera/authority/v1;authorityv1";
+
+// WorkerSessionService prepares access sessions and issues target credentials
+// on the internal API. Gateways must not receive credentials. Calls are
+// denied by default; the development bypass does not authenticate workers.
+service WorkerSessionService {
+  // PrepareSession redeems a ticket once within one minute of issuance and
+  // returns the SSH target. Invalid tickets and denied access return
+  // permission_denied. Denied access after redemption consumes the ticket.
+  rpc PrepareSession(PrepareSessionRequest) returns (PrepareSessionResponse);
+  // IssueSessionCredential returns the current SSH target's password after
+  // authorization and host-key checks, once before the ticket expires.
+  // Unknown, unredeemed or expired tickets and repeated claims
+  // return not_found. Denied access or a key mismatch returns
+  // permission_denied; private keys return failed_precondition.
+  // Endpoint changes are not tracked. A successful claim remains consumed on failure.
+  // Workers must abandon the ticket if PrepareSession fails.
+  rpc IssueSessionCredential(IssueSessionCredentialRequest) returns (IssueSessionCredentialResponse);
+}
+
+// PrepareSessionRequest is the input of WorkerSessionService.PrepareSession.
+message PrepareSessionRequest {
+  // Ticket is the admission ticket ID returned by TicketService.CreateTicket.
+  // Invalid IDs are treated as unknown tickets.
+  //
+  // Rules: Not empty, at most 4096 bytes.
+  string ticket = 1 [(buf.validate.field).string = {
+    min_bytes: 1
+    max_bytes: 4096
+  }];
+}
+
+// PrepareSessionResponse is the result of WorkerSessionService.PrepareSession.
+message PrepareSessionResponse {
+  reserved 1;
+  reserved "session_id";
+
+  // Host is the SSH host's DNS name or IP address.
+  string host = 2;
+  // Port is the TCP port that the host's SSH server listens on.
+  uint32 port = 3;
+  // UserName is the user that the worker logs in as on the host.
+  string user_name = 4;
+  // HostKey is the expected SSH public key (type and base64 data).
+  // The worker must verify it before requesting credentials.
+  string host_key = 5;
+}
+
+// IssueSessionCredentialRequest is the input of
+// WorkerSessionService.IssueSessionCredential.
+message IssueSessionCredentialRequest {
+  // Ticket is the same admission ticket ID used in PrepareSession.
+  string ticket = 1 [(buf.validate.field).string.uuid = true];
+  // ObservedHostKey is the host's presented public key, in host_key format.
+  //
+  // Rules: Not empty, at most 8192 characters.
+  string observed_host_key = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 8192
+  }];
+}
+
+// IssueSessionCredentialResponse is the result of
+// WorkerSessionService.IssueSessionCredential.
+message IssueSessionCredentialResponse {
+  // Credential is what the worker logs in to the host with.
+  oneof credential {
+    // Password is the password of the user on the host.
+    string password = 1;
+  }
+}

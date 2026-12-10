@@ -50,8 +50,9 @@ type rawExternalTLS struct {
 }
 
 type rawInternalAPI struct {
-	ListenAddress string         `koanf:"listen_address"`
-	TLS           rawInternalTLS `koanf:"tls"`
+	ListenAddress           string         `koanf:"listen_address"`
+	TLS                     rawInternalTLS `koanf:"tls"`
+	DevAllowUnauthenticated string         `koanf:"dev_allow_unauthenticated"`
 }
 
 type rawInternalTLS struct {
@@ -88,7 +89,8 @@ var defaults = rawConfig{
 		},
 	},
 	InternalAPI: rawInternalAPI{
-		ListenAddress: "127.0.0.1:8081",
+		ListenAddress:           "127.0.0.1:8081",
+		DevAllowUnauthenticated: "false",
 		TLS: rawInternalTLS{
 			CertFile: "/etc/phemera/authority/internal-api-tls/tls.crt",
 			KeyFile:  "/etc/phemera/authority/internal-api-tls/tls.key",
@@ -139,6 +141,9 @@ type ExternalTLS struct {
 type InternalAPI struct {
 	ListenAddress string
 	TLS           InternalTLS
+	// DevAllowUnauthenticated bypasses the workload authentication stub
+	// for isolated development.
+	DevAllowUnauthenticated bool
 }
 
 // InternalTLS holds where the internal API finds its certificate. It can't
@@ -239,6 +244,9 @@ func validate(raw rawConfig, set map[string]bool) (Config, error) {
 	internalListenAddress, err := parseListenAddress(raw.InternalAPI.ListenAddress)
 	v.check(&raw.InternalAPI.ListenAddress, err)
 
+	devAllowUnauthenticated, err := parseBool(raw.InternalAPI.DevAllowUnauthenticated)
+	v.check(&raw.InternalAPI.DevAllowUnauthenticated, err)
+
 	metricsListenAddress, err := parseListenAddress(raw.Metrics.ListenAddress)
 	v.check(&raw.Metrics.ListenAddress, err)
 
@@ -265,8 +273,9 @@ func validate(raw rawConfig, set map[string]bool) (Config, error) {
 	return Config{
 		ExternalAPI: ExternalAPI{ListenAddress: externalListenAddress, TLS: externalTLS},
 		InternalAPI: InternalAPI{
-			ListenAddress: internalListenAddress,
-			TLS:           InternalTLS{CertFile: raw.InternalAPI.TLS.CertFile, KeyFile: raw.InternalAPI.TLS.KeyFile},
+			ListenAddress:           internalListenAddress,
+			TLS:                     InternalTLS{CertFile: raw.InternalAPI.TLS.CertFile, KeyFile: raw.InternalAPI.TLS.KeyFile},
+			DevAllowUnauthenticated: devAllowUnauthenticated,
 		},
 		Metrics:  Metrics{ListenAddress: metricsListenAddress},
 		Database: Database{URL: raw.Database.URL, MigrateOnStart: migrateOnStart},

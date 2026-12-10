@@ -2,7 +2,11 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/phemera-dev/phemera/authority/internal/db/sqlc"
 	"github.com/phemera-dev/phemera/authority/internal/model"
@@ -17,9 +21,11 @@ type TicketReadWriter struct {
 func (t *TicketReadWriter) Add(ticket *model.Ticket) {
 	t.unit.add(func(ctx context.Context, queries *sqlc.Queries) error {
 		version, err := queries.InsertTicket(ctx, sqlc.InsertTicketParams{
-			ID:      databaseID(ticket.ID),
-			AssetID: databaseID(ticket.AssetID),
-			UserID:  databaseID(ticket.UserID),
+			ID:        databaseID(ticket.ID),
+			AssetID:   databaseID(ticket.AssetID),
+			UserID:    databaseID(ticket.UserID),
+			CreatedAt: databaseTime(ticket.CreatedAt),
+			ExpiresAt: databaseTime(ticket.ExpiresAt),
 		})
 		switch {
 		case isForeignKeyViolationOf(err, "tickets_asset_fk"):
@@ -34,4 +40,57 @@ func (t *TicketReadWriter) Add(ticket *model.Ticket) {
 
 		return nil
 	})
+}
+
+// Redeem records an atomic ticket redemption and fills redeemed at Commit.
+func (t *TicketReadWriter) Redeem(id model.TicketID, now time.Time, redeemed *model.Ticket) {
+	t.unit.add(func(ctx context.Context, queries *sqlc.Queries) error {
+		row, err := queries.RedeemTicket(ctx, sqlc.RedeemTicketParams{
+			Now: databaseTime(now),
+			ID:  databaseID(id),
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return model.ErrTicketNotRedeemable
+		}
+
+		if err != nil {
+			return fmt.Errorf("redeeming the ticket: %w", err)
+		}
+
+		*redeemed = ticketFromRow(sqlc.IssueSessionCredentialRow(row))
+
+		return nil
+	})
+}
+
+// IssueCredential records a single-use credential claim and fills ticket at Commit.
+func (t *TicketReadWriter) IssueCredential(id model.TicketID, now time.Time, ticket *model.Ticket) {
+	t.unit.add(func(ctx context.Context, queries *sqlc.Queries) error {
+		row, err := queries.IssueSessionCredential(ctx, sqlc.IssueSessionCredentialParams{
+			Now: databaseTime(now),
+			ID:  databaseID(id),
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return model.ErrTicketCredentialUnavailable
+		}
+
+		if err != nil {
+			return fmt.Errorf("issuing the session's credential: %w", err)
+		}
+
+		*ticket = ticketFromRow(row)
+
+		return nil
+	})
+}
+
+func ticketFromRow(row sqlc.IssueSessionCredentialRow) model.Ticket {
+	return model.Ticket{
+		ID:        model.TicketID(row.ID.Bytes),
+		AssetID:   model.AssetID(row.AssetID.Bytes),
+		UserID:    model.UserID(row.UserID.Bytes),
+		CreatedAt: row.CreatedAt.Time,
+		ExpiresAt: row.ExpiresAt.Time,
+		Version:   row.Xmin.Uint32,
+	}
 }

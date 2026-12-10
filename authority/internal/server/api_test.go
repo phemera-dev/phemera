@@ -102,7 +102,7 @@ func TestExternalAPIRefusesAJSONRequestWithAnUnknownField(t *testing.T) {
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 
-	procedures := authorityProcedures()
+	procedures := externalAuthorityProcedures()
 	require.NotEmpty(t, procedures)
 
 	for _, procedure := range procedures {
@@ -119,7 +119,7 @@ func TestExternalAPIRefusesAJSONRequestWithAnUnknownField(t *testing.T) {
 	}
 }
 
-func authorityProcedures() []string {
+func externalAuthorityProcedures() []string {
 	var procedures []string
 
 	apiPackage := authorityv1.File_phemera_authority_v1_login_proto.Package()
@@ -127,9 +127,14 @@ func authorityProcedures() []string {
 	protoregistry.GlobalFiles.RangeFilesByPackage(apiPackage, func(file protoreflect.FileDescriptor) bool {
 		services := file.Services()
 		for i := range services.Len() {
-			methods := services.Get(i).Methods()
+			service := services.Get(i)
+			if service.FullName() == authorityv1connect.WorkerSessionServiceName {
+				continue // Only the internal listener serves this service.
+			}
+
+			methods := service.Methods()
 			for j := range methods.Len() {
-				procedures = append(procedures, "/"+string(services.Get(i).FullName())+"/"+string(methods.Get(j).Name()))
+				procedures = append(procedures, "/"+string(service.FullName())+"/"+string(methods.Get(j).Name()))
 			}
 		}
 

@@ -1,0 +1,10 @@
+-- +goose Up
+-- A ticket from before this migration expired at -infinity, so nobody can
+-- redeem it.
+ALTER TABLE tickets
+    ADD COLUMN created_at timestamptz NOT NULL DEFAULT '-infinity',
+    ADD COLUMN expires_at timestamptz NOT NULL DEFAULT '-infinity',
+    ADD COLUMN redeemed_at timestamptz,
+    -- When a worker claimed the session credential. It can do that once.
+    ADD COLUMN credential_issued_at timestamptz,
+    ADD CONSTRAINT tickets_credential_check_redeemed CHECK (credential_issued_at IS NULL OR redeemed_at IS NOT NULL);

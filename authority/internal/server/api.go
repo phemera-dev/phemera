@@ -10,6 +10,7 @@ import (
 	"github.com/The127/go-clock"
 
 	"github.com/phemera-dev/phemera/authority/internal/api"
+	"github.com/phemera-dev/phemera/authority/internal/config"
 	"github.com/phemera-dev/phemera/authority/internal/service"
 	"github.com/phemera-dev/phemera/gen/phemera/authority/v1/authorityv1connect"
 	"github.com/phemera-dev/phemera/internal/certreload"
@@ -63,8 +64,23 @@ func externalAPIServer(
 	return newServer(address, tlsConfig, mux)
 }
 
-func internalAPIServer(address string, certificate *certreload.Certificate) *http.Server {
-	return newServer(address, &tls.Config{GetCertificate: certificate.Get}, http.NewServeMux())
+func internalAPIServer(
+	cfg config.InternalAPI,
+	certificate *certreload.Certificate,
+	clk clock.Service,
+	accessSessions *service.AccessSessions,
+) *http.Server {
+	options := connect.WithInterceptors(
+		requestlog.Interceptor(clk),
+		handlererrors.Interceptor(),
+		workloadAuthentication{devAllowUnauthenticated: cfg.DevAllowUnauthenticated},
+		validate.NewInterceptor(),
+	)
+
+	mux := http.NewServeMux()
+	mux.Handle(authorityv1connect.NewWorkerSessionServiceHandler(api.NewWorkerSessionService(accessSessions), options))
+
+	return newServer(cfg.ListenAddress, &tls.Config{GetCertificate: certificate.Get}, mux)
 }
 
 func newServer(address string, tlsConfig *tls.Config, handler http.Handler) *http.Server {

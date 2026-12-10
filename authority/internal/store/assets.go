@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/phemera-dev/phemera/authority/internal/db/sqlc"
 	"github.com/phemera-dev/phemera/authority/internal/model"
 )
@@ -52,6 +54,20 @@ func (a *AssetReader) ListForProjectID(ctx context.Context, projectID model.Proj
 	return assets, nil
 }
 
+// FindByID returns the asset with the ID, or model.ErrAssetNotFound.
+func (a *AssetReader) FindByID(ctx context.Context, id model.AssetID) (*model.Asset, error) {
+	row, err := a.queries.GetAsset(ctx, databaseID(id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, model.ErrAssetNotFound
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("reading the asset: %w", err)
+	}
+
+	return assetFromRow(row)
+}
+
 func assetFromRow(row sqlc.Asset) (*model.Asset, error) {
 	asset := &model.Asset{
 		ID:        model.AssetID(row.ID.Bytes),
@@ -67,26 +83,7 @@ func assetFromRow(row sqlc.Asset) (*model.Asset, error) {
 
 	switch asset.Kind {
 	case model.AssetKindSSH:
-		var details sshDetails
-
-		err = json.Unmarshal(row.Details, &details)
-		if err != nil {
-			return nil, fmt.Errorf("reading the details of asset %s: %w", asset.ID, err)
-		}
-
-		target := model.SSHTarget{
-			Host:     details.Host,
-			Port:     details.Port,
-			HostKey:  details.HostKey,
-			UserName: details.UserName,
-			Secret: model.StoredSSHSecret{
-				EngineName: details.Secret.EngineName,
-				Reference:  details.Secret.Reference,
-				Kind:       model.SSHSecretKind(details.Secret.Kind),
-			},
-		}
-
-		err = checkSSHTarget(&target)
+		target, err := decodeSSHTarget(row.Details)
 		if err != nil {
 			return nil, fmt.Errorf("reading the details of asset %s: %w", asset.ID, err)
 		}
@@ -97,6 +94,34 @@ func assetFromRow(row sqlc.Asset) (*model.Asset, error) {
 	}
 
 	return asset, nil
+}
+
+func decodeSSHTarget(raw []byte) (model.SSHTarget, error) {
+	var details sshDetails
+
+	err := json.Unmarshal(raw, &details)
+	if err != nil {
+		return model.SSHTarget{}, err
+	}
+
+	target := model.SSHTarget{
+		Host:     details.Host,
+		Port:     details.Port,
+		HostKey:  details.HostKey,
+		UserName: details.UserName,
+		Secret: model.StoredSSHSecret{
+			EngineName: details.Secret.EngineName,
+			Reference:  details.Secret.Reference,
+			Kind:       model.SSHSecretKind(details.Secret.Kind),
+		},
+	}
+
+	err = checkSSHTarget(&target)
+	if err != nil {
+		return model.SSHTarget{}, err
+	}
+
+	return target, nil
 }
 
 // AssetReadWriter belongs to a unit of work. It records writes, which the

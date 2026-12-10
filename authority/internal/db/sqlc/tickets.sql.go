@@ -12,19 +12,97 @@ import (
 )
 
 const insertTicket = `-- name: InsertTicket :one
-INSERT INTO tickets (id, asset_id, user_id) VALUES ($1, $2, $3)
+INSERT INTO tickets (id, asset_id, user_id, created_at, expires_at)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING xmin
 `
 
 type InsertTicketParams struct {
-	ID      pgtype.UUID
-	AssetID pgtype.UUID
-	UserID  pgtype.UUID
+	ID        pgtype.UUID
+	AssetID   pgtype.UUID
+	UserID    pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+	ExpiresAt pgtype.Timestamptz
 }
 
 func (q *Queries) InsertTicket(ctx context.Context, arg InsertTicketParams) (pgtype.Uint32, error) {
-	row := q.db.QueryRow(ctx, insertTicket, arg.ID, arg.AssetID, arg.UserID)
+	row := q.db.QueryRow(ctx, insertTicket,
+		arg.ID,
+		arg.AssetID,
+		arg.UserID,
+		arg.CreatedAt,
+		arg.ExpiresAt,
+	)
 	var xmin pgtype.Uint32
 	err := row.Scan(&xmin)
 	return xmin, err
+}
+
+const issueSessionCredential = `-- name: IssueSessionCredential :one
+UPDATE tickets AS t SET credential_issued_at = $1
+WHERE t.id = $2 AND t.redeemed_at IS NOT NULL
+  AND t.credential_issued_at IS NULL AND t.expires_at > $1
+RETURNING t.id, t.asset_id, t.user_id, t.created_at, t.expires_at, t.xmin
+`
+
+type IssueSessionCredentialParams struct {
+	Now pgtype.Timestamptz
+	ID  pgtype.UUID
+}
+
+type IssueSessionCredentialRow struct {
+	ID        pgtype.UUID
+	AssetID   pgtype.UUID
+	UserID    pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+	ExpiresAt pgtype.Timestamptz
+	Xmin      pgtype.Uint32
+}
+
+func (q *Queries) IssueSessionCredential(ctx context.Context, arg IssueSessionCredentialParams) (IssueSessionCredentialRow, error) {
+	row := q.db.QueryRow(ctx, issueSessionCredential, arg.Now, arg.ID)
+	var i IssueSessionCredentialRow
+	err := row.Scan(
+		&i.ID,
+		&i.AssetID,
+		&i.UserID,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.Xmin,
+	)
+	return i, err
+}
+
+const redeemTicket = `-- name: RedeemTicket :one
+UPDATE tickets AS t SET redeemed_at = $1
+WHERE t.id = $2 AND t.redeemed_at IS NULL AND t.expires_at > $1
+RETURNING t.id, t.asset_id, t.user_id, t.created_at, t.expires_at, t.xmin
+`
+
+type RedeemTicketParams struct {
+	Now pgtype.Timestamptz
+	ID  pgtype.UUID
+}
+
+type RedeemTicketRow struct {
+	ID        pgtype.UUID
+	AssetID   pgtype.UUID
+	UserID    pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+	ExpiresAt pgtype.Timestamptz
+	Xmin      pgtype.Uint32
+}
+
+func (q *Queries) RedeemTicket(ctx context.Context, arg RedeemTicketParams) (RedeemTicketRow, error) {
+	row := q.db.QueryRow(ctx, redeemTicket, arg.Now, arg.ID)
+	var i RedeemTicketRow
+	err := row.Scan(
+		&i.ID,
+		&i.AssetID,
+		&i.UserID,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.Xmin,
+	)
+	return i, err
 }

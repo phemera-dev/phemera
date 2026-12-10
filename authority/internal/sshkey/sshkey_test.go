@@ -132,31 +132,70 @@ func TestCheckPrivateKeyRefusesAnOpenSSHKeyWithAPassphrase(t *testing.T) {
 	}
 }
 
-func TestCheckHostKeyAcceptsAPublicKey(t *testing.T) {
-	t.Parallel()
+const devHostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0"
 
-	// act
-	err := CheckHostKey("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0")
-
-	// assert
-	assert.NoError(t, err)
-}
-
-func TestCheckHostKeyRefusesWhatIsNoPublicKey(t *testing.T) {
+func TestHostKeyAcceptsASinglePublicKey(t *testing.T) {
 	t.Parallel()
 
 	for description, hostKey := range map[string]string{
-		"base64 that holds no key": "ssh-ed25519 AAAA",
-		"a key that is cut off":    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGVtcHR5",
+		"the same text":   devHostKey,
+		"with a comment":  devHostKey + " root@host",
+		"with a new line": devHostKey + "\n",
+		"with whitespace": "\r\n\t" + devHostKey + " root@host \r\n",
+		"tab separator":   "ssh-ed25519\t" + devHostKey[len("ssh-ed25519 "):],
 	} {
 		t.Run(description, func(t *testing.T) {
 			t.Parallel()
 
-			// act
-			err := CheckHostKey(hostKey)
-
-			// assert
-			assert.ErrorIs(t, err, ErrHostKeyInvalid)
+			assert.NoError(t, CheckHostKey(hostKey))
+			assert.True(t, SameHostKey(devHostKey, hostKey))
+			assert.True(t, SameHostKey(hostKey, devHostKey))
 		})
 	}
+}
+
+func TestHostKeyRefusesInvalidOrAmbiguousValues(t *testing.T) {
+	t.Parallel()
+
+	for description, hostKey := range map[string]string{
+		"no key":                   "",
+		"base64 that holds no key": "ssh-ed25519 AAAA",
+		"a key that is cut off":    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGVtcHR5",
+		"two key lines":            devHostKey + "\n" + devHostKey,
+		"comment line before key":  "# comment\r\n" + devHostKey,
+		"comment line after key":   devHostKey + "\n# comment",
+		"embedded CR":              devHostKey + " comment\rmore",
+		"authorized keys options":  "no-port-forwarding " + devHostKey,
+		"incorrect key type":       "ssh-rsa " + devHostKey[len("ssh-ed25519 "):],
+	} {
+		t.Run(description, func(t *testing.T) {
+			t.Parallel()
+
+			assert.ErrorIs(t, CheckHostKey(hostKey), ErrHostKeyInvalid)
+			assert.False(t, SameHostKey(devHostKey, hostKey))
+			assert.False(t, SameHostKey(hostKey, devHostKey))
+			assert.False(t, SameHostKey(hostKey, hostKey))
+		})
+	}
+}
+
+func TestSameHostKeyTellsKeysApart(t *testing.T) {
+	t.Parallel()
+
+	other := newHostKey(t)
+	require.NoError(t, CheckHostKey(other))
+	assert.False(t, SameHostKey(devHostKey, other))
+	assert.False(t, SameHostKey(other, devHostKey))
+}
+
+func newHostKey(t *testing.T) string {
+	t.Helper()
+
+	public, _, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+
+	key, err := ssh.NewPublicKey(public)
+	require.NoError(t, err)
+
+	return string(ssh.MarshalAuthorizedKey(key))
 }

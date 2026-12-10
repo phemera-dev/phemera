@@ -32,7 +32,7 @@ test-integration:
 # repository. Like the integration tests, they need Postgres.
 test-api:
     ../dev/with-test-authority.sh ../coverage/authority-api.out \
-        sh -c 'hurl --test --cacert "$PHEMERA_TEST_CA_FILE" --variable "authority=$PHEMERA_TEST_AUTHORITY" --variable "user=$PHEMERA_TEST_USER" --variable "password=$PHEMERA_TEST_PASSWORD" api-tests/*.hurl'
+        sh -c 'hurl --test --cacert "$PHEMERA_TEST_CA_FILE" --variable "authority=$PHEMERA_TEST_AUTHORITY" --variable "internal_authority=https://$PHEMERA_AUTHORITY__INTERNAL_API__LISTEN_ADDRESS" --variable "user=$PHEMERA_TEST_USER" --variable "password=$PHEMERA_TEST_PASSWORD" api-tests/*.hurl'
 
 # Lint the authority.
 lint:

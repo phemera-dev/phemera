@@ -3,7 +3,9 @@
 package sshkey
 
 import (
+	"bytes"
 	"errors"
+	"strings"
 
 	"golang.org/x/crypto/ssh"
 
@@ -21,16 +23,46 @@ var (
 	ErrHostKeyInvalid = errors.New("the SSH host key isn't a public key that phemera can read")
 )
 
-// CheckHostKey returns ErrHostKeyInvalid for a host key that isn't a public
-// key of the key type in front of it. hostKey is the key type and the key in
-// base64, like "ssh-ed25519 AAAAC3...".
+// CheckHostKey returns ErrHostKeyInvalid unless the input is a single SSH
+// public key (type and base64 data), with optional comment and whitespace.
 func CheckHostKey(hostKey string) error {
-	_, _, _, _, err := ssh.ParseAuthorizedKey([]byte(hostKey))
+	_, err := parseHostKey(hostKey)
+
+	return err
+}
+
+// SameHostKey compares valid public keys, ignoring comments and whitespace.
+func SameHostKey(a, b string) bool {
+	keyA, err := parseHostKey(a)
 	if err != nil {
-		return ErrHostKeyInvalid
+		return false
 	}
 
-	return nil
+	keyB, err := parseHostKey(b)
+	if err != nil {
+		return false
+	}
+
+	return bytes.Equal(keyA.Marshal(), keyB.Marshal())
+}
+
+func parseHostKey(hostKey string) (ssh.PublicKey, error) {
+	hostKey = strings.TrimSpace(hostKey)
+	if strings.ContainsAny(hostKey, "\r\n") {
+		return nil, ErrHostKeyInvalid
+	}
+
+	fields := strings.Fields(hostKey)
+	if len(fields) < 2 {
+		return nil, ErrHostKeyInvalid
+	}
+
+	key, _, options, rest, err := ssh.ParseAuthorizedKey([]byte(hostKey))
+	if err != nil || len(options) != 0 || len(rest) != 0 || fields[0] != key.Type() {
+		return nil, ErrHostKeyInvalid
+	}
+
+	return key, nil
 }
 
 // CheckPrivateKey returns ErrPrivateKeyEncrypted for a private key that needs
