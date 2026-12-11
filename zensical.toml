@@ -25,6 +25,7 @@ nav = [
   { "ssh-proxy" = "ssh-proxy/index.md" },
   { "session-gateway" = "session-gateway/index.md" },
   { "API reference" = "reference/api.md" },
+  { "Glossary" = "glossary.md" },
   { "Development" = "development.md" },
 ]
 
