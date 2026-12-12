@@ -29,6 +29,8 @@ setup() {
 --escalate escalate
 --create-bindings createBindings
 --bind bind
+--create-assets createAssets
+--update-asset-labels updateAssetLabels
 FLAGS
 }
 
@@ -41,7 +43,7 @@ FLAGS
     [ "$status" -eq 0 ]
     [ "$(jq -r .name <<<"$output")" = operator ]
     [ "$(jq -r .projectId <<<"$output")" = "$project_id" ]
-    [ "$(jq -c .permissions <<<"$output")" = '{"createRoles":false,"escalate":false,"createBindings":false,"bind":false}' ]
+    [ "$(jq -c .permissions <<<"$output")" = '{"createRoles":false,"escalate":false,"createBindings":false,"bind":false,"createAssets":false,"updateAssetLabels":false}' ]
 }
 
 @test "role create without an asset flag creates a role without asset rules" {
@@ -106,13 +108,13 @@ FLAGS
     [[ $stderr == *"the role name is taken"* ]]
 }
 
-@test "role create fails for a project that doesn't exist" {
+@test "role create fails with permission_denied for a project that doesn't exist" {
     sign_in login "$PHEMERA_TEST_AUTHORITY"
 
     run --separate-stderr phemera role create --project-name "$project" operator
     [ "$status" -eq 1 ]
     [ -z "$output" ]
-    [[ $stderr == *"project not found"* ]]
+    [[ $stderr == *"permission_denied: permission denied"* ]]
 }
 
 @test "role create wants exactly one name" {
@@ -152,21 +154,12 @@ FLAGS
 
     run phemera -o json role list --project-name "$project"
     [ "$status" -eq 0 ]
-    [ "$(jq -r '.roles | length' <<<"$output")" = 1 ]
+    [ "$(jq -r '.roles | length' <<<"$output")" = 2 ]
     [ "$(jq -r '.roles[0].id' <<<"$output")" = "$id" ]
     [ "$(jq -r '.roles[0].projectId' <<<"$output")" = "$project_id" ]
     [ "$(jq -r '.roles[0].name' <<<"$output")" = operator ]
-    [ "$(jq -c '.roles[0].permissions' <<<"$output")" = '{"createRoles":false,"escalate":true,"createBindings":false,"bind":false}' ]
+    [ "$(jq -c '.roles[0].permissions' <<<"$output")" = '{"createRoles":false,"escalate":true,"createBindings":false,"bind":false,"createAssets":false,"updateAssetLabels":false}' ]
     [ "$(jq -c '.roles[0].assetRules' <<<"$output")" = '[{"labelSelector":{"matchLabels":{"env":"prod"}}}]' ]
-}
-
-@test "role list of a project without roles says how to add one" {
-    sign_in login "$PHEMERA_TEST_AUTHORITY"
-    phemera project create "$project"
-
-    run phemera role list --project-name "$project"
-    [ "$status" -eq 0 ]
-    [[ $output == *"No roles in the project"* ]]
 }
 
 @test "role list shows only the roles of the project" {
@@ -177,7 +170,8 @@ FLAGS
 
     run phemera -o json role list --project-name "$project"
     [ "$status" -eq 0 ]
-    [ "$(jq -r '.roles | length' <<<"$output")" = 0 ]
+    [ "$(jq -r '.roles | length' <<<"$output")" = 1 ]
+    [ "$(jq -r '.roles[0].name' <<<"$output")" = project-administrator ]
 }
 
 @test "role list fails for a project that doesn't exist" {

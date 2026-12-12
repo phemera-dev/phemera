@@ -45,6 +45,8 @@ var _ = Describe("RoleReadWriter", func() {
 		Entry("that may escalate", model.ProjectPermissions{Escalate: true}),
 		Entry("that may create bindings", model.ProjectPermissions{CreateBindings: true}),
 		Entry("that may bind", model.ProjectPermissions{Bind: true}),
+		Entry("that may create assets", model.ProjectPermissions{CreateAssets: true}),
+		Entry("that may change asset labels", model.ProjectPermissions{UpdateAssetLabels: true}),
 	)
 
 	It("writes the asset rules as a JSON array into the asset_rules column", func(ctx SpecContext) {
@@ -119,8 +121,8 @@ var _ = Describe("RoleReadWriter", func() {
 			addProject(ctx, data, model.ProjectID{1}, "payments")
 
 			_, err := pool.Exec(ctx,
-				`INSERT INTO roles (id, project_id, name, create_roles, escalate, create_bindings, bind, asset_rules)
-				 VALUES ($1, $2, 'operator', false, false, false, false, $3)`,
+				`INSERT INTO roles (id, project_id, name, create_roles, escalate, create_bindings, bind, create_assets, update_asset_labels, asset_rules)
+				 VALUES ($1, $2, 'operator', false, false, false, false, false, false, $3)`,
 				databaseID(model.RoleID{2}), databaseID(model.ProjectID{1}), assetRules,
 			)
 
@@ -188,10 +190,17 @@ var _ = Describe("RoleReader", func() {
 	Describe("FindByProjectIDAndName", func() {
 		It("returns the role of the project with the name, ignoring letter case", func(ctx SpecContext) {
 			role := &model.Role{
-				ID:          model.RoleID{2},
-				ProjectID:   model.ProjectID{1},
-				Name:        "operator",
-				Permissions: model.ProjectPermissions{CreateRoles: true, Escalate: true, CreateBindings: true, Bind: true},
+				ID:        model.RoleID{2},
+				ProjectID: model.ProjectID{1},
+				Name:      "operator",
+				Permissions: model.ProjectPermissions{
+					CreateRoles:       true,
+					Escalate:          true,
+					CreateBindings:    true,
+					Bind:              true,
+					CreateAssets:      true,
+					UpdateAssetLabels: true,
+				},
 				AssetRules: []model.AssetRule{
 					{LabelSelector: &model.LabelSelector{MatchLabels: map[string]string{"env": "prod"}}},
 					{LabelSelector: &model.LabelSelector{MatchLabels: map[string]string{}}},
@@ -217,8 +226,8 @@ var _ = Describe("RoleReader", func() {
 		DescribeTable("fails to read a role whose stored asset rules hold",
 			func(ctx SpecContext, assetRules string, message string) {
 				_, err := pool.Exec(ctx,
-					`INSERT INTO roles (id, project_id, name, create_roles, escalate, create_bindings, bind, asset_rules)
-					 VALUES ($1, $2, 'operator', false, false, false, false, $3)`,
+					`INSERT INTO roles (id, project_id, name, create_roles, escalate, create_bindings, bind, create_assets, update_asset_labels, asset_rules)
+					 VALUES ($1, $2, 'operator', false, false, false, false, false, false, $3)`,
 					databaseID(model.RoleID{2}), databaseID(model.ProjectID{1}), assetRules,
 				)
 				Expect(err).NotTo(HaveOccurred())
@@ -256,10 +265,17 @@ var _ = Describe("RoleReader", func() {
 	Describe("ListForProjectID", func() {
 		It("returns the roles of the project with their permissions and asset rules", func(ctx SpecContext) {
 			role := &model.Role{
-				ID:          model.RoleID{2},
-				ProjectID:   model.ProjectID{1},
-				Name:        "operator",
-				Permissions: model.ProjectPermissions{CreateRoles: true, Escalate: true, CreateBindings: true, Bind: true},
+				ID:        model.RoleID{2},
+				ProjectID: model.ProjectID{1},
+				Name:      "operator",
+				Permissions: model.ProjectPermissions{
+					CreateRoles:       true,
+					Escalate:          true,
+					CreateBindings:    true,
+					Bind:              true,
+					CreateAssets:      true,
+					UpdateAssetLabels: true,
+				},
 				AssetRules: []model.AssetRule{
 					{LabelSelector: &model.LabelSelector{MatchLabels: map[string]string{"env": "prod"}}},
 					{LabelSelector: &model.LabelSelector{MatchLabels: map[string]string{}}},
@@ -299,8 +315,8 @@ var _ = Describe("RoleReader", func() {
 			addRole(ctx, data, model.RoleID{2}, model.ProjectID{1}, "auditor")
 
 			_, err := pool.Exec(ctx,
-				`INSERT INTO roles (id, project_id, name, create_roles, escalate, create_bindings, bind, asset_rules)
-				 VALUES ($1, $2, 'operator', false, false, false, false, $3)`,
+				`INSERT INTO roles (id, project_id, name, create_roles, escalate, create_bindings, bind, create_assets, update_asset_labels, asset_rules)
+				 VALUES ($1, $2, 'operator', false, false, false, false, false, false, $3)`,
 				databaseID(model.RoleID{3}), databaseID(model.ProjectID{1}),
 				`[{"label_selector": {"match_labels": {}, "match_expressions": []}}]`,
 			)
@@ -309,6 +325,71 @@ var _ = Describe("RoleReader", func() {
 			_, err = data.Roles().ListForProjectID(ctx, model.ProjectID{1})
 
 			Expect(err).To(MatchError(ContainSubstring(`unknown field "match_expressions"`)))
+		})
+	})
+
+	Describe("ListForProjectIDAndUserID", func() {
+		var alice *model.User
+
+		BeforeEach(func(ctx SpecContext) {
+			alice = addUser(ctx, data, "alice")
+		})
+
+		It("returns the roles that bindings give the user in the project, with their permissions and asset rules", func(ctx SpecContext) {
+			role := &model.Role{
+				ID:          model.RoleID{2},
+				ProjectID:   model.ProjectID{1},
+				Name:        "operator",
+				Permissions: model.ProjectPermissions{CreateRoles: true, Bind: true, CreateAssets: true},
+				AssetRules: []model.AssetRule{
+					{LabelSelector: &model.LabelSelector{MatchLabels: map[string]string{"env": "prod"}}},
+				},
+			}
+
+			unit := data.NewUnit()
+			unit.Roles().Add(role)
+			Expect(unit.Commit(ctx)).To(Succeed())
+			addRole(ctx, data, model.RoleID{3}, model.ProjectID{1}, "auditor")
+			addBinding(ctx, data, model.BindingID{4}, model.ProjectID{1}, model.RoleID{2}, alice.ID)
+			addBinding(ctx, data, model.BindingID{5}, model.ProjectID{1}, model.RoleID{3}, alice.ID)
+
+			roles, err := data.Roles().ListForProjectIDAndUserID(ctx, model.ProjectID{1}, alice.ID)
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(roles).To(HaveExactElements(HaveField("Name", "auditor"), Equal(role)))
+		})
+
+		It("leaves out a role of the project that no binding gives the user", func(ctx SpecContext) {
+			addRole(ctx, data, model.RoleID{2}, model.ProjectID{1}, "operator")
+
+			Expect(data.Roles().ListForProjectIDAndUserID(ctx, model.ProjectID{1}, alice.ID)).To(BeEmpty())
+		})
+
+		It("leaves out a role that a binding gives another user", func(ctx SpecContext) {
+			bob := addUser(ctx, data, "bob")
+			addRole(ctx, data, model.RoleID{2}, model.ProjectID{1}, "operator")
+			addBinding(ctx, data, model.BindingID{3}, model.ProjectID{1}, model.RoleID{2}, bob.ID)
+
+			Expect(data.Roles().ListForProjectIDAndUserID(ctx, model.ProjectID{1}, alice.ID)).To(BeEmpty())
+		})
+
+		It("leaves out a role that a binding gives the user in another project", func(ctx SpecContext) {
+			addProject(ctx, data, model.ProjectID{2}, "search")
+			addRole(ctx, data, model.RoleID{3}, model.ProjectID{2}, "operator")
+			addBinding(ctx, data, model.BindingID{4}, model.ProjectID{2}, model.RoleID{3}, alice.ID)
+
+			Expect(data.Roles().ListForProjectIDAndUserID(ctx, model.ProjectID{1}, alice.ID)).To(BeEmpty())
+		})
+
+		It("no longer returns a role after its binding is removed", func(ctx SpecContext) {
+			addRole(ctx, data, model.RoleID{2}, model.ProjectID{1}, "operator")
+			addBinding(ctx, data, model.BindingID{3}, model.ProjectID{1}, model.RoleID{2}, alice.ID)
+
+			unit := data.NewUnit()
+			unit.Bindings().Remove(&model.Binding{ID: model.BindingID{3}})
+			Expect(unit.Commit(ctx)).To(Succeed())
+
+			Expect(data.Roles().ListForProjectIDAndUserID(ctx, model.ProjectID{1}, alice.ID)).To(BeEmpty())
 		})
 	})
 })
@@ -340,7 +421,8 @@ func storedRole(ctx context.Context, pool *pgxpool.Pool, id model.RoleID) *model
 	role := &model.Role{ID: id}
 
 	Expect(pool.QueryRow(ctx,
-		"SELECT project_id, name, create_roles, escalate, create_bindings, bind FROM roles WHERE id = $1",
+		`SELECT project_id, name, create_roles, escalate, create_bindings, bind, create_assets, update_asset_labels
+		 FROM roles WHERE id = $1`,
 		databaseID(id),
 	).Scan(
 		&projectID,
@@ -349,6 +431,8 @@ func storedRole(ctx context.Context, pool *pgxpool.Pool, id model.RoleID) *model
 		&role.Permissions.Escalate,
 		&role.Permissions.CreateBindings,
 		&role.Permissions.Bind,
+		&role.Permissions.CreateAssets,
+		&role.Permissions.UpdateAssetLabels,
 	)).To(Succeed())
 
 	role.ProjectID = model.ProjectID(projectID.Bytes)

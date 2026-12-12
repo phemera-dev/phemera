@@ -255,3 +255,11 @@ func requestWithToken(token string) *connect.Request[emptypb.Empty] {
 
 	return request
 }
+
+func signedInContext(t *testing.T) context.Context {
+	t.Helper()
+
+	session := model.Session{ID: model.SessionID{1}, UserID: model.UserID{2}}
+
+	return context.WithValue(t.Context(), sessionKey{}, session)
+}

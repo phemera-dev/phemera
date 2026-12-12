@@ -26,6 +26,16 @@ func TestClientErrorLeavesOutTheReasonOfWrongCredentials(t *testing.T) {
 	assert.NotContains(t, err.Error(), "unknown user")
 }
 
+func TestClientErrorLeavesOutTheReasonOfADeniedPermission(t *testing.T) {
+	t.Parallel()
+
+	// act
+	err := clientError(fmt.Errorf("%w: the project doesn't exist", service.ErrPermissionDenied))
+
+	// assert
+	assert.Equal(t, "permission_denied: permission denied", err.Error())
+}
+
 func TestClientErrorGivesEachErrorItsCode(t *testing.T) {
 	t.Parallel()
 
@@ -36,6 +46,7 @@ func TestClientErrorGivesEachErrorItsCode(t *testing.T) {
 		"password too long":         {fmt.Errorf("checking: %w", password.ErrTooLong), connect.CodeInvalidArgument},
 		"not signed in":             {fmt.Errorf("%w: expired token", service.ErrNotSignedIn), connect.CodeUnauthenticated},
 		"busy":                      {service.ErrBusy, connect.CodeUnavailable},
+		"permission denied":         {fmt.Errorf("checking: %w", service.ErrPermissionDenied), connect.CodePermissionDenied},
 		"project name taken":        {model.ErrProjectNameTaken, connect.CodeAlreadyExists},
 		"project not found":         {fmt.Errorf("reading: %w", model.ErrProjectNotFound), connect.CodeNotFound},
 		"role name taken":           {model.ErrRoleNameTaken, connect.CodeAlreadyExists},

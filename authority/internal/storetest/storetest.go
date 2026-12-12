@@ -43,3 +43,27 @@ func AddUser(ctx context.Context, units model.UnitFactory, name string) model.Us
 
 	return id
 }
+
+// AddBoundRole stores a role with the name and the permissions in the
+// project, and a binding that gives the role to the user.
+func AddBoundRole(
+	ctx context.Context,
+	units model.UnitFactory,
+	projectID model.ProjectID,
+	userID model.UserID,
+	roleName string,
+	permissions model.ProjectPermissions,
+) {
+	GinkgoHelper()
+
+	roleID, err := model.NewRoleID()
+	Expect(err).NotTo(HaveOccurred())
+
+	bindingID, err := model.NewBindingID()
+	Expect(err).NotTo(HaveOccurred())
+
+	unit := units.NewUnit()
+	unit.Roles().Add(&model.Role{ID: roleID, ProjectID: projectID, Name: roleName, Permissions: permissions})
+	unit.Bindings().Add(&model.Binding{ID: bindingID, ProjectID: projectID, RoleID: roleID, UserID: userID})
+	Expect(unit.Commit(ctx)).To(Succeed())
+}

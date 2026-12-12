@@ -38,15 +38,17 @@ setup() {
 
     run phemera -o json binding list --project-name "$project"
     [ "$status" -eq 0 ]
-    [ "$(jq -r '.bindings | length' <<<"$output")" = 1 ]
+    [ "$(jq -r '.bindings | length' <<<"$output")" = 2 ]
     [ "$(jq -r '.bindings[0].id' <<<"$output")" = "$id" ]
     [ "$(jq -r '.bindings[0].roleName' <<<"$output")" = operator ]
     [ "$(jq -r '.bindings[0].userName' <<<"$output")" = "$PHEMERA_TEST_USER" ]
 }
 
-@test "binding list of a project without bindings says how to add one" {
+@test "binding list of a project whose only binding is deleted says how to add one" {
     sign_in login "$PHEMERA_TEST_AUTHORITY"
     phemera project create "$project"
+    id=$(phemera -o json binding list --project-name "$project" | jq -r '.bindings[0].id')
+    phemera binding delete --project-name "$project" "$id"
 
     run phemera binding list --project-name "$project"
     [ "$status" -eq 0 ]
@@ -62,7 +64,8 @@ setup() {
 
     run phemera -o json binding list --project-name "$project"
     [ "$status" -eq 0 ]
-    [ "$(jq -r '.bindings | length' <<<"$output")" = 0 ]
+    [ "$(jq -r '.bindings | length' <<<"$output")" = 1 ]
+    [ "$(jq -r '.bindings[0].roleName' <<<"$output")" = project-administrator ]
 }
 
 @test "binding create fails for a role that the user already has" {
@@ -83,7 +86,7 @@ setup() {
     run --separate-stderr phemera binding create --project-name "$project" --role-name operator --user-name "$PHEMERA_TEST_USER"
     [ "$status" -eq 1 ]
     [ -z "$output" ]
-    [[ $stderr == *"project not found"* ]]
+    [[ $stderr == *"permission_denied: permission denied"* ]]
 
     phemera project create "$project"
 
@@ -149,7 +152,7 @@ setup() {
 
     run phemera -o json binding list --project-name "$project"
     [ "$status" -eq 0 ]
-    [ "$(jq -r '.bindings | length' <<<"$output")" = 0 ]
+    [ "$(jq -r --arg id "$id" '[.bindings[] | select(.id == $id)] | length' <<<"$output")" = 0 ]
 }
 
 @test "binding delete fails for a project or a binding that doesn't exist" {
@@ -158,7 +161,7 @@ setup() {
     run --separate-stderr phemera binding delete --project-name "$project" 5b0e7c1a-3f52-4d0c-9a41-6f2d8c7e9b13
     [ "$status" -eq 1 ]
     [ -z "$output" ]
-    [[ $stderr == *"project not found"* ]]
+    [[ $stderr == *"permission_denied: permission denied"* ]]
 
     phemera project create "$project"
 

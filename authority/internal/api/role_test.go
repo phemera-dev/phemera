@@ -1,17 +1,26 @@
 package api
 
 import (
+	"bytes"
+	"context"
+	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
+	"connectrpc.com/validate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/encoding/protowire"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/phemera-dev/phemera/authority/internal/model"
+	"github.com/phemera-dev/phemera/authority/internal/service"
 	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
+	"github.com/phemera-dev/phemera/gen/phemera/authority/v1/authorityv1connect"
 )
 
 func TestCreateRoleRequestAcceptsNamesOfLowercaseLettersDigitsAndDashes(t *testing.T) {
@@ -183,6 +192,11 @@ func TestPermissionsTakesEachPermissionFromItsOwnField(t *testing.T) {
 		"escalate":        {&authorityv1.ProjectPermissions{Escalate: true}, model.ProjectPermissions{Escalate: true}},
 		"create bindings": {&authorityv1.ProjectPermissions{CreateBindings: true}, model.ProjectPermissions{CreateBindings: true}},
 		"bind":            {&authorityv1.ProjectPermissions{Bind: true}, model.ProjectPermissions{Bind: true}},
+		"create assets":   {&authorityv1.ProjectPermissions{CreateAssets: true}, model.ProjectPermissions{CreateAssets: true}},
+		"update asset labels": {
+			&authorityv1.ProjectPermissions{UpdateAssetLabels: true},
+			model.ProjectPermissions{UpdateAssetLabels: true},
+		},
 	} {
 		t.Run(description, func(t *testing.T) {
 			t.Parallel()
@@ -200,10 +214,12 @@ func TestNewCreateRoleResponseGivesEachPermissionItsOwnField(t *testing.T) {
 	t.Parallel()
 
 	for description, granted := range map[string]model.ProjectPermissions{
-		"create roles":    {CreateRoles: true},
-		"escalate":        {Escalate: true},
-		"create bindings": {CreateBindings: true},
-		"bind":            {Bind: true},
+		"create roles":        {CreateRoles: true},
+		"escalate":            {Escalate: true},
+		"create bindings":     {CreateBindings: true},
+		"bind":                {Bind: true},
+		"create assets":       {CreateAssets: true},
+		"update asset labels": {UpdateAssetLabels: true},
 	} {
 		t.Run(description, func(t *testing.T) {
 			t.Parallel()
@@ -312,14 +328,160 @@ func TestCreateRoleRefusesAnAssetRuleWithoutALabelSelectorThatNoInterceptorCheck
 	t.Parallel()
 
 	// arrange
-	service := NewRoleService(nil)
+	handler := NewRoleService(nil)
 	request := connect.NewRequest(createRoleRequestWithLabelSelector(nil))
 
 	// act
-	_, err := service.CreateRole(t.Context(), request)
+	_, err := handler.CreateRole(signedInContext(t), request)
 
 	// assert
 	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+}
+
+func TestCreateRoleRefusesACallWithoutASession(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	handler := NewRoleService(nil)
+	request := connect.NewRequest(&authorityv1.CreateRoleRequest{ProjectName: "payments", Name: "operator"})
+
+	// act
+	_, err := handler.CreateRole(t.Context(), request)
+
+	// assert
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+}
+
+func TestCreateRoleCreatesTheRoleForTheUserOfTheSession(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	ctx := signedInContext(t)
+	session, err := sessionFromContext(ctx)
+	require.NoError(t, err)
+
+	roles := &fakeRoles{created: &model.Role{}}
+	handler := NewRoleService(roles)
+	request := connect.NewRequest(&authorityv1.CreateRoleRequest{ProjectName: "payments", Name: "operator"})
+
+	// act
+	_, err = handler.CreateRole(ctx, request)
+
+	// assert
+	require.NoError(t, err)
+	assert.Equal(t, session.UserID, roles.signedInUserID)
+}
+
+func TestCreateRoleCreatesTheRoleWithTheNamesAndThePermissionsOfTheRequest(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	roles := &fakeRoles{created: &model.Role{}}
+	handler := NewRoleService(roles)
+	request := connect.NewRequest(&authorityv1.CreateRoleRequest{
+		ProjectName: "payments",
+		Name:        "operator",
+		Permissions: &authorityv1.ProjectPermissions{CreateRoles: true, Bind: true},
+	})
+
+	// act
+	_, err := handler.CreateRole(signedInContext(t), request)
+
+	// assert
+	require.NoError(t, err)
+	assert.Equal(t, "payments", roles.projectName)
+	assert.Equal(t, "operator", roles.roleName)
+	assert.Equal(t, model.ProjectPermissions{CreateRoles: true, Bind: true}, roles.permissions)
+}
+
+func TestCreateRoleAnswersPermissionDeniedToAUserWithoutThePermissions(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	handler := NewRoleService(&fakeRoles{err: service.ErrPermissionDenied})
+	request := connect.NewRequest(&authorityv1.CreateRoleRequest{ProjectName: "payments", Name: "operator"})
+
+	// act
+	_, err := handler.CreateRole(signedInContext(t), request)
+
+	// assert
+	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+}
+
+func TestCreateRoleReadsAnAssetRuleTheSameFromJSONAndBinaryProtobuf(t *testing.T) {
+	t.Parallel()
+
+	for description, test := range map[string]struct {
+		contentType string
+		body        []byte
+		matchLabels map[string]string
+	}{
+		"an empty label selector from JSON": {
+			contentTypeJSON,
+			jsonCreateRoleRequest(`[{"labelSelector": {}}]`),
+			nil,
+		},
+		"an empty label selector from binary protobuf": {
+			contentTypeBinary,
+			binaryCreateRoleRequest(t, &authorityv1.CreateRoleRequest_AssetRule{
+				LabelSelector: &authorityv1.CreateRoleRequest_LabelSelector{},
+			}),
+			nil,
+		},
+		"labels to match from JSON": {
+			contentTypeJSON,
+			jsonCreateRoleRequest(`[{"labelSelector": {"matchLabels": {"env": "prod"}}}]`),
+			map[string]string{"env": "prod"},
+		},
+		"labels to match from binary protobuf": {
+			contentTypeBinary,
+			binaryCreateRoleRequest(t, &authorityv1.CreateRoleRequest_AssetRule{
+				LabelSelector: &authorityv1.CreateRoleRequest_LabelSelector{MatchLabels: map[string]string{"env": "prod"}},
+			}),
+			map[string]string{"env": "prod"},
+		},
+	} {
+		t.Run(description, func(t *testing.T) {
+			t.Parallel()
+
+			// arrange
+			roles := &fakeRoles{created: &model.Role{}}
+
+			// act
+			response := serveCreateRole(t, roles, test.contentType, test.body)
+
+			// assert
+			require.Equal(t, http.StatusOK, response.Code)
+			assert.Equal(t, []model.AssetRule{{LabelSelector: &model.LabelSelector{MatchLabels: test.matchLabels}}}, roles.assetRules)
+		})
+	}
+}
+
+func TestCreateRoleRefusesAnAssetRuleWithoutALabelSelectorFromJSONAndBinaryProtobuf(t *testing.T) {
+	t.Parallel()
+
+	for description, test := range map[string]struct {
+		contentType string
+		body        []byte
+	}{
+		"from JSON":            {contentTypeJSON, jsonCreateRoleRequest(`[{}]`)},
+		"from binary protobuf": {contentTypeBinary, binaryCreateRoleRequest(t, &authorityv1.CreateRoleRequest_AssetRule{})},
+	} {
+		t.Run(description, func(t *testing.T) {
+			t.Parallel()
+
+			// arrange
+			roles := &fakeRoles{created: &model.Role{}}
+
+			// act
+			response := serveCreateRole(t, roles, test.contentType, test.body)
+
+			// assert
+			assert.Equal(t, http.StatusBadRequest, response.Code)
+			assert.Equal(t, "invalid_argument", errorCode(t, response.Body.Bytes()))
+			assert.False(t, roles.createCalled)
+		})
+	}
 }
 
 func TestNewCreateRoleResponseHoldsTheLabelsToMatchOfEachAssetRule(t *testing.T) {
@@ -491,4 +653,99 @@ func numberedLabels(count int) map[string]string {
 	}
 
 	return labels
+}
+
+const (
+	contentTypeJSON   = "application/json"
+	contentTypeBinary = "application/proto"
+)
+
+func jsonCreateRoleRequest(assetRules string) []byte {
+	return []byte(`{"projectName": "payments", "name": "operator", "assetRules": ` + assetRules + `}`)
+}
+
+func binaryCreateRoleRequest(t *testing.T, assetRule *authorityv1.CreateRoleRequest_AssetRule) []byte {
+	t.Helper()
+
+	body, err := proto.Marshal(&authorityv1.CreateRoleRequest{
+		ProjectName: "payments",
+		Name:        "operator",
+		AssetRules:  []*authorityv1.CreateRoleRequest_AssetRule{assetRule},
+	})
+	require.NoError(t, err)
+
+	return body
+}
+
+// serveCreateRole sends the body to CreateRole behind the interceptors for the
+// session and the validation, as a signed-in user.
+func serveCreateRole(t *testing.T, roles Roles, contentType string, body []byte) *httptest.ResponseRecorder {
+	t.Helper()
+
+	sessions := &fakeSessions{byToken: map[string]model.Session{"abc": {ID: model.SessionID{1}, UserID: model.UserID{2}}}}
+	_, handler := authorityv1connect.NewRoleServiceHandler(
+		NewRoleService(roles),
+		connect.WithInterceptors(NewSessionInterceptor(sessions), validate.NewInterceptor()),
+	)
+
+	request := httptest.NewRequestWithContext(
+		t.Context(),
+		http.MethodPost,
+		authorityv1connect.RoleServiceCreateRoleProcedure,
+		bytes.NewReader(body),
+	)
+	request.Header.Set("Content-Type", contentType)
+	request.Header.Set("Authorization", "Bearer abc")
+
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+
+	return response
+}
+
+// The Connect protocol answers a failed call with JSON, whatever the request's encoding was.
+func errorCode(t *testing.T, responseBody []byte) string {
+	t.Helper()
+
+	var failure struct {
+		Code string `json:"code"`
+	}
+
+	require.NoError(t, json.Unmarshal(responseBody, &failure))
+
+	return failure.Code
+}
+
+type fakeRoles struct {
+	created *model.Role
+	err     error
+
+	createCalled   bool
+	signedInUserID model.UserID
+	projectName    string
+	roleName       string
+	permissions    model.ProjectPermissions
+	assetRules     []model.AssetRule
+}
+
+func (f *fakeRoles) Create(
+	_ context.Context,
+	signedInUserID model.UserID,
+	projectName string,
+	roleName string,
+	permissions model.ProjectPermissions,
+	assetRules []model.AssetRule,
+) (*model.Role, error) {
+	f.createCalled = true
+	f.signedInUserID = signedInUserID
+	f.projectName = projectName
+	f.roleName = roleName
+	f.permissions = permissions
+	f.assetRules = assetRules
+
+	return f.created, f.err
+}
+
+func (*fakeRoles) List(context.Context, string) ([]*model.Role, error) {
+	return nil, nil
 }

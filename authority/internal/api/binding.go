@@ -12,13 +12,26 @@ import (
 	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
 )
 
+// Bindings creates, lists and deletes bindings.
+type Bindings interface {
+	Create(
+		ctx context.Context,
+		signedInUserID model.UserID,
+		projectName string,
+		roleName string,
+		userName string,
+	) (*model.BindingWithNames, error)
+	List(ctx context.Context, projectName string) ([]*model.BindingWithNames, error)
+	Delete(ctx context.Context, signedInUserID model.UserID, projectName string, bindingID model.BindingID) error
+}
+
 // BindingService creates, lists and deletes bindings.
 type BindingService struct {
-	bindings *service.Bindings
+	bindings Bindings
 }
 
 // NewBindingService returns a BindingService.
-func NewBindingService(bindings *service.Bindings) *BindingService {
+func NewBindingService(bindings Bindings) *BindingService {
 	return &BindingService{bindings: bindings}
 }
 
@@ -27,7 +40,18 @@ func (s *BindingService) CreateBinding(
 	ctx context.Context,
 	req *connect.Request[authorityv1.CreateBindingRequest],
 ) (*connect.Response[authorityv1.CreateBindingResponse], error) {
-	binding, err := s.bindings.Create(ctx, req.Msg.GetProjectName(), req.Msg.GetRoleName(), req.Msg.GetUserName())
+	session, err := sessionFromContext(ctx)
+	if err != nil {
+		return nil, clientError(service.ErrNotSignedIn)
+	}
+
+	binding, err := s.bindings.Create(
+		ctx,
+		session.UserID,
+		req.Msg.GetProjectName(),
+		req.Msg.GetRoleName(),
+		req.Msg.GetUserName(),
+	)
 	if err != nil {
 		return nil, clientError(err)
 	}
@@ -58,12 +82,17 @@ func (s *BindingService) DeleteBinding(
 	ctx context.Context,
 	req *connect.Request[authorityv1.DeleteBindingRequest],
 ) (*connect.Response[authorityv1.DeleteBindingResponse], error) {
+	session, err := sessionFromContext(ctx)
+	if err != nil {
+		return nil, clientError(service.ErrNotSignedIn)
+	}
+
 	bindingID, err := uuid.Parse(req.Msg.GetBindingId())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("binding_id must be a UUID"))
 	}
 
-	err = s.bindings.Delete(ctx, req.Msg.GetProjectName(), model.BindingID(bindingID))
+	err = s.bindings.Delete(ctx, session.UserID, req.Msg.GetProjectName(), model.BindingID(bindingID))
 	if err != nil {
 		return nil, clientError(err)
 	}

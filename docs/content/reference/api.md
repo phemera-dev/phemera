@@ -9,7 +9,7 @@ that phemera gives access to, like an SSH host.
 
 | Method | Request | Response | Description |
 | ------ | ------- | -------- | ----------- |
-| `CreateAsset` | [phemera.authority.v1.CreateAssetRequest](#phemera.authority.v1.CreateAssetRequest) | [phemera.authority.v1.CreateAssetResponse](#phemera.authority.v1.CreateAssetResponse) | CreateAsset creates an asset in a project and returns it. A project that doesn't exist fails with not_found. A name that another asset of the project has fails with already_exists. |
+| `CreateAsset` | [phemera.authority.v1.CreateAssetRequest](#phemera.authority.v1.CreateAssetRequest) | [phemera.authority.v1.CreateAssetResponse](#phemera.authority.v1.CreateAssetResponse) | CreateAsset creates an asset in a project and returns it. The caller needs the permission create_assets in the project, and for an asset with labels also update_asset_labels. Without them the call fails with permission_denied, also for a project that doesn't exist. A name that another asset of the project has fails with already_exists. |
 | `ListAssets` | [phemera.authority.v1.ListAssetsRequest](#phemera.authority.v1.ListAssetsRequest) | [phemera.authority.v1.ListAssetsResponse](#phemera.authority.v1.ListAssetsResponse) | ListAssets returns every asset of a project. A project that doesn't exist fails with not_found. |
 
 ## phemera.authority.v1.BindingService { #phemera.authority.v1.BindingService }
@@ -19,9 +19,9 @@ of one project to a user.
 
 | Method | Request | Response | Description |
 | ------ | ------- | -------- | ----------- |
-| `CreateBinding` | [phemera.authority.v1.CreateBindingRequest](#phemera.authority.v1.CreateBindingRequest) | [phemera.authority.v1.CreateBindingResponse](#phemera.authority.v1.CreateBindingResponse) | CreateBinding gives a role of a project to a user. It fails with not_found if the project, the role or the user doesn't exist, and with already_exists if the user already has the role. |
+| `CreateBinding` | [phemera.authority.v1.CreateBindingRequest](#phemera.authority.v1.CreateBindingRequest) | [phemera.authority.v1.CreateBindingResponse](#phemera.authority.v1.CreateBindingResponse) | CreateBinding gives a role of a project to a user. The caller always needs the permissions create_bindings and bind in the project. Without them the call fails with permission_denied, also for a project that doesn't exist. It fails with not_found if the role or the user doesn't exist, and with already_exists if the user already has the role. |
 | `ListBindings` | [phemera.authority.v1.ListBindingsRequest](#phemera.authority.v1.ListBindingsRequest) | [phemera.authority.v1.ListBindingsResponse](#phemera.authority.v1.ListBindingsResponse) | ListBindings returns every binding of a project. It fails with not_found if the project doesn't exist. |
-| `DeleteBinding` | [phemera.authority.v1.DeleteBindingRequest](#phemera.authority.v1.DeleteBindingRequest) | [phemera.authority.v1.DeleteBindingResponse](#phemera.authority.v1.DeleteBindingResponse) | DeleteBinding deletes a binding of a project, so the user no longer has the role. It fails with not_found if the project doesn't exist or has no binding with the ID. |
+| `DeleteBinding` | [phemera.authority.v1.DeleteBindingRequest](#phemera.authority.v1.DeleteBindingRequest) | [phemera.authority.v1.DeleteBindingResponse](#phemera.authority.v1.DeleteBindingResponse) | DeleteBinding deletes a binding of a project, so the user no longer has the role. The caller needs the permissions create_bindings and bind in the project, also to delete their own binding. Without them the call fails with permission_denied, also for a project that doesn't exist. It fails with not_found if the project has no binding with the ID. |
 
 ## phemera.authority.v1.LoginService { #phemera.authority.v1.LoginService }
 
@@ -39,7 +39,7 @@ bindings.
 
 | Method | Request | Response | Description |
 | ------ | ------- | -------- | ----------- |
-| `CreateProject` | [phemera.authority.v1.CreateProjectRequest](#phemera.authority.v1.CreateProjectRequest) | [phemera.authority.v1.CreateProjectResponse](#phemera.authority.v1.CreateProjectResponse) | CreateProject creates a project and returns it. A name that another project has fails with already_exists. |
+| `CreateProject` | [phemera.authority.v1.CreateProjectRequest](#phemera.authority.v1.CreateProjectRequest) | [phemera.authority.v1.CreateProjectResponse](#phemera.authority.v1.CreateProjectResponse) | CreateProject creates a project and returns it. It also creates the role project-administrator in the project, with every permission and no asset rules, and gives that role to the caller. A name that another project has fails with already_exists. |
 | `ListProjects` | [phemera.authority.v1.ListProjectsRequest](#phemera.authority.v1.ListProjectsRequest) | [phemera.authority.v1.ListProjectsResponse](#phemera.authority.v1.ListProjectsResponse) | ListProjects returns every project. |
 
 ## phemera.authority.v1.RoleService { #phemera.authority.v1.RoleService }
@@ -49,7 +49,7 @@ in one project.
 
 | Method | Request | Response | Description |
 | ------ | ------- | -------- | ----------- |
-| `CreateRole` | [phemera.authority.v1.CreateRoleRequest](#phemera.authority.v1.CreateRoleRequest) | [phemera.authority.v1.CreateRoleResponse](#phemera.authority.v1.CreateRoleResponse) | CreateRole creates a role in a project and returns it. A project that doesn't exist fails with not_found. A name that another role of the project has fails with already_exists. |
+| `CreateRole` | [phemera.authority.v1.CreateRoleRequest](#phemera.authority.v1.CreateRoleRequest) | [phemera.authority.v1.CreateRoleResponse](#phemera.authority.v1.CreateRoleResponse) | CreateRole creates a role in a project and returns it. The caller always needs the permissions create_roles and escalate in the project. Without them the call fails with permission_denied, also for a project that doesn't exist. A name that another role of the project has fails with already_exists. |
 | `ListRoles` | [phemera.authority.v1.ListRolesRequest](#phemera.authority.v1.ListRolesRequest) | [phemera.authority.v1.ListRolesResponse](#phemera.authority.v1.ListRolesResponse) | ListRoles returns every role of a project. It fails with not_found if the project doesn't exist. |
 
 ## phemera.authority.v1.TicketService { #phemera.authority.v1.TicketService }
@@ -459,15 +459,18 @@ Role is one role in the list.
 
 ### phemera.authority.v1.ProjectPermissions { #phemera.authority.v1.ProjectPermissions }
 
-ProjectPermissions says what the holders of a role may do with the roles
-and bindings of its project.
+ProjectPermissions says what the holders of a role may do with the roles,
+bindings and assets of its project. A user holds a permission in a project
+if one of their roles in that project has it.
 
 | Field | Type | Description | Rules |
 | ----- | ---- | ----------- | ----- |
-| `create_roles` | `bool` | CreateRoles means the holders may create roles in the project. |  |
+| `create_roles` | `bool` | CreateRoles means the holders may create roles in the project. RoleService.CreateRole needs it together with Escalate. |  |
 | `escalate` | `bool` | Escalate means the holders may create roles with permissions that they don't have themselves. |  |
-| `create_bindings` | `bool` | CreateBindings means the holders may create bindings in the project. |  |
+| `create_bindings` | `bool` | CreateBindings means the holders may create bindings in the project. BindingService.CreateBinding and BindingService.DeleteBinding need it together with Bind. |  |
 | `bind` | `bool` | Bind means the holders may bind roles with permissions that they don't have themselves. |  |
+| `create_assets` | `bool` | CreateAssets means the holders may create assets in the project. AssetService.CreateAsset needs it. |  |
+| `update_asset_labels` | `bool` | UpdateAssetLabels means the holders may set and change the labels of the project's assets. AssetService.CreateAsset needs it for an asset with labels. |  |
 
 ### phemera.authority.v1.CreateTicketRequest { #phemera.authority.v1.CreateTicketRequest }
 

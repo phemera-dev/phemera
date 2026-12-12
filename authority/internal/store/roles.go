@@ -60,6 +60,28 @@ func (r *RoleReader) ListForProjectID(ctx context.Context, projectID model.Proje
 		return nil, fmt.Errorf("reading the roles: %w", err)
 	}
 
+	return rolesFromRows(rows)
+}
+
+// ListForProjectIDAndUserID returns the roles of the project that a binding
+// gives to the user. It orders them and fails like ListForProjectID.
+func (r *RoleReader) ListForProjectIDAndUserID(
+	ctx context.Context,
+	projectID model.ProjectID,
+	userID model.UserID,
+) ([]*model.Role, error) {
+	rows, err := r.queries.ListRolesOfUserInProject(ctx, sqlc.ListRolesOfUserInProjectParams{
+		ProjectID: databaseID(projectID),
+		UserID:    databaseID(userID),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("reading the roles of the user: %w", err)
+	}
+
+	return rolesFromRows(rows)
+}
+
+func rolesFromRows(rows []sqlc.Role) ([]*model.Role, error) {
 	roles := make([]*model.Role, 0, len(rows))
 
 	for _, row := range rows {
@@ -87,10 +109,12 @@ func roleFromRow(row sqlc.Role) (*model.Role, error) {
 		ProjectID: model.ProjectID(row.ProjectID.Bytes),
 		Name:      row.Name,
 		Permissions: model.ProjectPermissions{
-			CreateRoles:    row.CreateRoles,
-			Escalate:       row.Escalate,
-			CreateBindings: row.CreateBindings,
-			Bind:           row.Bind,
+			CreateRoles:       row.CreateRoles,
+			Escalate:          row.Escalate,
+			CreateBindings:    row.CreateBindings,
+			Bind:              row.Bind,
+			CreateAssets:      row.CreateAssets,
+			UpdateAssetLabels: row.UpdateAssetLabels,
 		},
 		AssetRules: assetRules,
 	}, nil
@@ -164,14 +188,16 @@ func (r *RoleReadWriter) Add(role *model.Role) {
 		}
 
 		err = queries.InsertRole(ctx, sqlc.InsertRoleParams{
-			ID:             databaseID(role.ID),
-			ProjectID:      databaseID(role.ProjectID),
-			Name:           role.Name,
-			CreateRoles:    role.Permissions.CreateRoles,
-			Escalate:       role.Permissions.Escalate,
-			CreateBindings: role.Permissions.CreateBindings,
-			Bind:           role.Permissions.Bind,
-			AssetRules:     encodedAssetRules,
+			ID:                databaseID(role.ID),
+			ProjectID:         databaseID(role.ProjectID),
+			Name:              role.Name,
+			CreateRoles:       role.Permissions.CreateRoles,
+			Escalate:          role.Permissions.Escalate,
+			CreateBindings:    role.Permissions.CreateBindings,
+			Bind:              role.Permissions.Bind,
+			CreateAssets:      role.Permissions.CreateAssets,
+			UpdateAssetLabels: role.Permissions.UpdateAssetLabels,
+			AssetRules:        encodedAssetRules,
 		})
 
 		switch {

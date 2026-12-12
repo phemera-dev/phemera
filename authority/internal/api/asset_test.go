@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/phemera-dev/phemera/authority/internal/model"
+	"github.com/phemera-dev/phemera/authority/internal/service"
 	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
 )
 
@@ -659,12 +661,120 @@ func TestCreateAssetRefusesARequestWhoseTargetTheHandlerDoesNotKnow(t *testing.T
 	t.Parallel()
 
 	// arrange
-	service := NewAssetService(nil)
+	handler := NewAssetService(nil)
 	request := connect.NewRequest(&authorityv1.CreateAssetRequest{ProjectName: "payments", Name: "bastion"})
 
 	// act
-	_, err := service.CreateAsset(t.Context(), request)
+	_, err := handler.CreateAsset(signedInContext(t), request)
 
 	// assert
 	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+}
+
+func TestCreateAssetRefusesACallWithoutASession(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	handler := NewAssetService(nil)
+	request := connect.NewRequest(&authorityv1.CreateAssetRequest{ProjectName: "payments", Name: "bastion"})
+
+	// act
+	_, err := handler.CreateAsset(t.Context(), request)
+
+	// assert
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+}
+
+func TestCreateAssetCreatesTheAssetForTheUserOfTheSession(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	ctx := signedInContext(t)
+	session, err := sessionFromContext(ctx)
+	require.NoError(t, err)
+
+	assets := &fakeAssets{created: &model.Asset{SSH: &model.SSHTarget{}}}
+	handler := NewAssetService(assets)
+
+	// act
+	_, err = handler.CreateAsset(ctx, connect.NewRequest(validCreateAssetRequest()))
+
+	// assert
+	require.NoError(t, err)
+	assert.Equal(t, session.UserID, assets.signedInUserID)
+}
+
+func TestCreateAssetCreatesTheSSHAssetWithTheValuesOfTheRequest(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	assets := &fakeAssets{created: &model.Asset{SSH: &model.SSHTarget{}}}
+	handler := NewAssetService(assets)
+	message := validCreateAssetRequest()
+	message.Labels = map[string]string{"env": "prod"}
+
+	// act
+	_, err := handler.CreateAsset(signedInContext(t), connect.NewRequest(message))
+
+	// assert
+	require.NoError(t, err)
+	assert.Equal(t, "payments", assets.projectName)
+	assert.Equal(t, "bastion", assets.assetName)
+	assert.Equal(t, map[string]string{"env": "prod"}, assets.labels)
+	assert.Equal(t, model.SSHTarget{
+		Host:     "bastion.example",
+		Port:     22,
+		HostKey:  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGVtcHR5",
+		UserName: "deploy",
+	}, assets.target)
+	assert.Equal(t, model.SSHSecretKindPassword, assets.secretInput.Kind)
+	assert.Equal(t, []byte("a password"), assets.secretInput.Value.Reveal())
+}
+
+func TestCreateAssetAnswersPermissionDeniedToAUserWithoutThePermissions(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	handler := NewAssetService(&fakeAssets{err: service.ErrPermissionDenied})
+
+	// act
+	_, err := handler.CreateAsset(signedInContext(t), connect.NewRequest(validCreateAssetRequest()))
+
+	// assert
+	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+}
+
+type fakeAssets struct {
+	created *model.Asset
+	err     error
+
+	signedInUserID model.UserID
+	projectName    string
+	assetName      string
+	labels         map[string]string
+	target         model.SSHTarget
+	secretInput    service.SSHSecretInput
+}
+
+func (f *fakeAssets) CreateSSH(
+	_ context.Context,
+	signedInUserID model.UserID,
+	projectName string,
+	assetName string,
+	labels map[string]string,
+	target model.SSHTarget,
+	secretInput service.SSHSecretInput,
+) (*model.Asset, error) {
+	f.signedInUserID = signedInUserID
+	f.projectName = projectName
+	f.assetName = assetName
+	f.labels = labels
+	f.target = target
+	f.secretInput = secretInput
+
+	return f.created, f.err
+}
+
+func (*fakeAssets) List(context.Context, string) ([]*model.Asset, error) {
+	return nil, nil
 }

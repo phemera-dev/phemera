@@ -5,17 +5,25 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/phemera-dev/phemera/authority/internal/model"
 	"github.com/phemera-dev/phemera/authority/internal/service"
 	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
 )
 
+// Projects creates and lists projects.
+type Projects interface {
+	// Create makes the user with creatorUserID the administrator of the new project.
+	Create(ctx context.Context, creatorUserID model.UserID, projectName string) (*model.Project, error)
+	List(ctx context.Context) ([]*model.Project, error)
+}
+
 // ProjectService creates and lists projects.
 type ProjectService struct {
-	projects *service.Projects
+	projects Projects
 }
 
 // NewProjectService returns a ProjectService.
-func NewProjectService(projects *service.Projects) *ProjectService {
+func NewProjectService(projects Projects) *ProjectService {
 	return &ProjectService{projects: projects}
 }
 
@@ -24,7 +32,12 @@ func (s *ProjectService) CreateProject(
 	ctx context.Context,
 	req *connect.Request[authorityv1.CreateProjectRequest],
 ) (*connect.Response[authorityv1.CreateProjectResponse], error) {
-	project, err := s.projects.Create(ctx, req.Msg.GetName())
+	session, err := sessionFromContext(ctx)
+	if err != nil {
+		return nil, clientError(service.ErrNotSignedIn)
+	}
+
+	project, err := s.projects.Create(ctx, session.UserID, req.Msg.GetName())
 	if err != nil {
 		return nil, clientError(err)
 	}

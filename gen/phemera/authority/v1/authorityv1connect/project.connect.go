@@ -43,8 +43,10 @@ const (
 
 // ProjectServiceClient is a client for the phemera.authority.v1.ProjectService service.
 type ProjectServiceClient interface {
-	// CreateProject creates a project and returns it. A name that another
-	// project has fails with already_exists.
+	// CreateProject creates a project and returns it. It also creates the role
+	// project-administrator in the project, with every permission and no asset
+	// rules, and gives that role to the caller. A name that another project has
+	// fails with already_exists.
 	CreateProject(context.Context, *connect.Request[v1.CreateProjectRequest]) (*connect.Response[v1.CreateProjectResponse], error)
 	// ListProjects returns every project.
 	ListProjects(context.Context, *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error)
@@ -94,8 +96,10 @@ func (c *projectServiceClient) ListProjects(ctx context.Context, req *connect.Re
 
 // ProjectServiceHandler is an implementation of the phemera.authority.v1.ProjectService service.
 type ProjectServiceHandler interface {
-	// CreateProject creates a project and returns it. A name that another
-	// project has fails with already_exists.
+	// CreateProject creates a project and returns it. It also creates the role
+	// project-administrator in the project, with every permission and no asset
+	// rules, and gives that role to the caller. A name that another project has
+	// fails with already_exists.
 	CreateProject(context.Context, *connect.Request[v1.CreateProjectRequest]) (*connect.Response[v1.CreateProjectResponse], error)
 	// ListProjects returns every project.
 	ListProjects(context.Context, *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error)

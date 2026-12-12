@@ -12,7 +12,7 @@ import (
 )
 
 const getRoleByName = `-- name: GetRoleByName :one
-SELECT id, project_id, name, create_roles, escalate, create_bindings, bind, asset_rules
+SELECT id, project_id, name, create_roles, escalate, create_bindings, bind, create_assets, update_asset_labels, asset_rules
 FROM roles
 WHERE project_id = $1 AND lower(name) = lower($2)
 `
@@ -33,25 +33,29 @@ func (q *Queries) GetRoleByName(ctx context.Context, arg GetRoleByNameParams) (R
 		&i.Escalate,
 		&i.CreateBindings,
 		&i.Bind,
+		&i.CreateAssets,
+		&i.UpdateAssetLabels,
 		&i.AssetRules,
 	)
 	return i, err
 }
 
 const insertRole = `-- name: InsertRole :exec
-INSERT INTO roles (id, project_id, name, create_roles, escalate, create_bindings, bind, asset_rules)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO roles (id, project_id, name, create_roles, escalate, create_bindings, bind, create_assets, update_asset_labels, asset_rules)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 `
 
 type InsertRoleParams struct {
-	ID             pgtype.UUID
-	ProjectID      pgtype.UUID
-	Name           string
-	CreateRoles    bool
-	Escalate       bool
-	CreateBindings bool
-	Bind           bool
-	AssetRules     []byte
+	ID                pgtype.UUID
+	ProjectID         pgtype.UUID
+	Name              string
+	CreateRoles       bool
+	Escalate          bool
+	CreateBindings    bool
+	Bind              bool
+	CreateAssets      bool
+	UpdateAssetLabels bool
+	AssetRules        []byte
 }
 
 func (q *Queries) InsertRole(ctx context.Context, arg InsertRoleParams) error {
@@ -63,13 +67,15 @@ func (q *Queries) InsertRole(ctx context.Context, arg InsertRoleParams) error {
 		arg.Escalate,
 		arg.CreateBindings,
 		arg.Bind,
+		arg.CreateAssets,
+		arg.UpdateAssetLabels,
 		arg.AssetRules,
 	)
 	return err
 }
 
 const listRolesOfProject = `-- name: ListRolesOfProject :many
-SELECT id, project_id, name, create_roles, escalate, create_bindings, bind, asset_rules
+SELECT id, project_id, name, create_roles, escalate, create_bindings, bind, create_assets, update_asset_labels, asset_rules
 FROM roles
 WHERE project_id = $1
 ORDER BY lower(name)
@@ -92,6 +98,52 @@ func (q *Queries) ListRolesOfProject(ctx context.Context, projectID pgtype.UUID)
 			&i.Escalate,
 			&i.CreateBindings,
 			&i.Bind,
+			&i.CreateAssets,
+			&i.UpdateAssetLabels,
+			&i.AssetRules,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRolesOfUserInProject = `-- name: ListRolesOfUserInProject :many
+SELECT roles.id, roles.project_id, roles.name, roles.create_roles, roles.escalate, roles.create_bindings, roles.bind, roles.create_assets, roles.update_asset_labels, roles.asset_rules
+FROM roles
+JOIN bindings ON bindings.project_id = roles.project_id AND bindings.role_id = roles.id
+WHERE bindings.project_id = $1 AND bindings.user_id = $2
+ORDER BY lower(roles.name)
+`
+
+type ListRolesOfUserInProjectParams struct {
+	ProjectID pgtype.UUID
+	UserID    pgtype.UUID
+}
+
+func (q *Queries) ListRolesOfUserInProject(ctx context.Context, arg ListRolesOfUserInProjectParams) ([]Role, error) {
+	rows, err := q.db.Query(ctx, listRolesOfUserInProject, arg.ProjectID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Role
+	for rows.Next() {
+		var i Role
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectID,
+			&i.Name,
+			&i.CreateRoles,
+			&i.Escalate,
+			&i.CreateBindings,
+			&i.Bind,
+			&i.CreateAssets,
+			&i.UpdateAssetLabels,
 			&i.AssetRules,
 		); err != nil {
 			return nil, err

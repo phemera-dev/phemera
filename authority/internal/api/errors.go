@@ -24,6 +24,8 @@ func clientError(err error) error {
 		return connect.NewError(connect.CodeInvalidArgument, password.ErrTooLong)
 	case errors.Is(err, service.ErrAssetAccessDenied):
 		return connect.NewError(connect.CodePermissionDenied, service.ErrAssetAccessDenied)
+	case errors.Is(err, service.ErrPermissionDenied):
+		return connect.NewError(connect.CodePermissionDenied, service.ErrPermissionDenied)
 	case errors.Is(err, service.ErrBusy):
 		return connect.NewError(connect.CodeUnavailable, service.ErrBusy)
 	case errors.Is(err, model.ErrProjectNameTaken):

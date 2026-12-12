@@ -35,6 +35,11 @@ func TestNewRoleResultTakesEachPermissionFromItsOwnField(t *testing.T) {
 		"escalate":        {&authorityv1.ProjectPermissions{Escalate: true}, permissionsResult{Escalate: true}},
 		"create bindings": {&authorityv1.ProjectPermissions{CreateBindings: true}, permissionsResult{CreateBindings: true}},
 		"bind":            {&authorityv1.ProjectPermissions{Bind: true}, permissionsResult{Bind: true}},
+		"create assets":   {&authorityv1.ProjectPermissions{CreateAssets: true}, permissionsResult{CreateAssets: true}},
+		"update asset labels": {
+			&authorityv1.ProjectPermissions{UpdateAssetLabels: true},
+			permissionsResult{UpdateAssetLabels: true},
+		},
 	} {
 		t.Run(description, func(t *testing.T) {
 			t.Parallel()
@@ -160,6 +165,7 @@ func TestRolesResultTextShowsTheIDTheNameThePermissionsAndTheAssetRulesOfEachRol
 			},
 		},
 		{ID: "3", Name: "viewer", Permissions: permissionsResult{Bind: true}},
+		{ID: "4", Name: "curator", Permissions: permissionsResult{CreateAssets: true, UpdateAssetLabels: true}},
 	}}
 
 	// act
@@ -169,7 +175,8 @@ func TestRolesResultTextShowsTheIDTheNameThePermissionsAndTheAssetRulesOfEachRol
 	assert.Equal(t, "ID  NAME      PERMISSIONS                                 ASSET RULES\n"+
 		"1   auditor\n"+
 		"2   operator  create-roles,escalate,create-bindings,bind  env=prod,team=payments; canary=\n"+
-		"3   viewer    bind", text)
+		"3   viewer    bind\n"+
+		"4   curator   create-assets,update-asset-labels", text)
 }
 
 func TestRolesResultTextShowsAnAssetRuleWithAnEmptyLabelSelectorAsAllAssets(t *testing.T) {

@@ -16,7 +16,7 @@ Global flags work before or after the command.
 | `phemera connections list` | Prints the name and the URL of every saved connection and whether it holds a session token |
 | `phemera connections current` | Prints the saved connection that a command selects |
 | `phemera connections remove <name>` | Revokes the session token and deletes the connection |
-| `phemera project create <name>` | Creates a project and prints its ID and name |
+| `phemera project create <name>` | Creates a project and prints its ID and name. It also creates the role `project-administrator` in the project, with every permission and no asset rules, and gives it to you. |
 | `phemera project list` | Prints the ID and the name of every project |
 | `phemera role create --project-name <project> <name>` | Creates a role in the project and prints its ID and name |
 | `phemera role list --project-name <project>` | Prints the ID, the name, the permissions and the asset rules of every role of the project. In the `text` format, a permission has the name of its `role create` flag, and an asset rule is its labels, or `all-assets` if it selects every asset. Several asset rules are separated by `; `. |
@@ -26,6 +26,27 @@ Global flags work before or after the command.
 | `phemera binding create --project-name <project> --role-name <role> --user-name <user>` | Gives the role of the project to the user and prints the binding's ID, the role and the user |
 | `phemera binding list --project-name <project>` | Prints the ID, the role and the user of every binding of the project |
 | `phemera binding delete --project-name <project> <binding-id>` | Deletes the binding of the project, so the user no longer has the role. `binding list` prints the binding's ID. |
+
+## Permissions
+
+```sh
+phemera role create --project-name payments operator
+```
+
+```text
+Error: creating the role at https://phemera.example: permission_denied: permission denied
+```
+
+A command that creates something in a project or deletes a binding needs permissions in that project. You hold a permission in a project if a binding gives you a role of that project that has it. Two permissions can come from two roles. The role `project-administrator`, which you get in a project that you create, has every permission.
+
+Without the permissions, the command fails as above, whether or not the role and the user that `binding create` names or the binding that `binding delete` names exist. It fails the same way for a project that doesn't exist.
+
+| Command | Permissions that it needs |
+|---|---|
+| `role create` | `create-roles` and `escalate`, whatever the new role grants |
+| `asset create ssh` | `create-assets`, and with `--label` also `update-asset-labels` |
+| `binding create` | `create-bindings` and `bind`, whatever the role grants |
+| `binding delete` | `create-bindings` and `bind`, also for a binding of your own |
 
 ## Flags
 
@@ -39,6 +60,8 @@ Global flags work before or after the command.
 | `--escalate` | `role create` | The holders of the role may create roles with permissions that they don't have themselves. |
 | `--create-bindings` | `role create` | The holders of the role may create bindings in the project. |
 | `--bind` | `role create` | The holders of the role may bind roles with permissions that they don't have themselves. |
+| `--create-assets` | `role create` | The holders of the role may create assets in the project. |
+| `--update-asset-labels` | `role create` | The holders of the role may set and change the labels of the project's assets. |
 | `--asset-labels <key>=<value>[,<key>=<value>...]` | `role create` | Adds an asset rule to the role that selects the assets with all of these labels, like `env=prod,team=payments`. Can be given several times, and each one adds a rule of its own. An empty value is an error. phemera stores asset rules and doesn't check them yet when a user connects. |
 | `--all-assets` | `role create` | Adds an asset rule to the role that selects every asset of the project. phemera stores asset rules and doesn't check them yet when a user connects. |
 | `--address <address>` | `asset create ssh` | The host's DNS name or IP address, as `host` or `host:port`. Without a port, it's 22. An IPv6 address with a port needs brackets, like `[2001:db8::7]:2222`. Required. |

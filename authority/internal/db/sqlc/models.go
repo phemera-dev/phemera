@@ -30,14 +30,16 @@ type Project struct {
 }
 
 type Role struct {
-	ID             pgtype.UUID
-	ProjectID      pgtype.UUID
-	Name           string
-	CreateRoles    bool
-	Escalate       bool
-	CreateBindings bool
-	Bind           bool
-	AssetRules     []byte
+	ID                pgtype.UUID
+	ProjectID         pgtype.UUID
+	Name              string
+	CreateRoles       bool
+	Escalate          bool
+	CreateBindings    bool
+	Bind              bool
+	CreateAssets      bool
+	UpdateAssetLabels bool
+	AssetRules        []byte
 }
 
 type Session struct {

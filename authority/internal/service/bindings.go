@@ -23,33 +23,44 @@ type BindingReader interface {
 
 // Bindings creates, lists and deletes bindings.
 type Bindings struct {
-	projects ProjectFinder
-	roles    RoleFinder
-	users    UserFinder
-	bindings BindingReader
-	units    model.UnitFactory
+	authorizer *Authorizer
+	projects   ProjectFinder
+	roles      RoleFinder
+	users      UserFinder
+	bindings   BindingReader
+	units      model.UnitFactory
 }
 
 // NewBindings returns Bindings.
 func NewBindings(
+	authorizer *Authorizer,
 	projects ProjectFinder,
 	roles RoleFinder,
 	users UserFinder,
 	bindings BindingReader,
 	units model.UnitFactory,
 ) *Bindings {
-	return &Bindings{projects: projects, roles: roles, users: users, bindings: bindings, units: units}
+	return &Bindings{
+		authorizer: authorizer,
+		projects:   projects,
+		roles:      roles,
+		users:      users,
+		bindings:   bindings,
+		units:      units,
+	}
 }
 
-// Create gives a role of a project to a user. It doesn't check the form of the
-// names, because the API has done that.
+// Create gives a role of a project to a user. It returns ErrPermissionDenied
+// if the signed-in user may not create the binding in that project. It
+// doesn't check the form of the names, because the API has done that.
 func (b *Bindings) Create(
 	ctx context.Context,
+	signedInUserID model.UserID,
 	projectName string,
 	roleName string,
 	userName string,
 ) (*model.BindingWithNames, error) {
-	project, err := b.projects.FindByName(ctx, projectName)
+	project, err := b.authorizer.authorizeInProject(ctx, signedInUserID, projectName, canCreateBindings, canBind)
 	if err != nil {
 		return nil, err
 	}
@@ -91,10 +102,16 @@ func (b *Bindings) List(ctx context.Context, projectName string) ([]*model.Bindi
 	return b.bindings.ListForProjectID(ctx, project.ID)
 }
 
-// Delete removes a binding from a project. It returns
+// Delete removes a binding from a project. It returns ErrPermissionDenied if
+// the signed-in user may not delete bindings in that project, and
 // model.ErrBindingNotFound if the project has no binding with the ID.
-func (b *Bindings) Delete(ctx context.Context, projectName string, bindingID model.BindingID) error {
-	project, err := b.projects.FindByName(ctx, projectName)
+func (b *Bindings) Delete(
+	ctx context.Context,
+	signedInUserID model.UserID,
+	projectName string,
+	bindingID model.BindingID,
+) error {
+	project, err := b.authorizer.authorizeInProject(ctx, signedInUserID, projectName, canCreateBindings, canBind)
 	if err != nil {
 		return err
 	}

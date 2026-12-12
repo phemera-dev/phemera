@@ -25,10 +25,10 @@ POST {{authority}}/phemera.authority.v1.RoleService/CreateRole
 Content-Type: application/json
 Authorization: Bearer {{token}}
 {"projectName": "api-tests-roles", "name": "operator"}
-HTTP 404
+HTTP 403
 [Asserts]
-jsonpath "$.code" == "not_found"
-jsonpath "$.message" == "project not found"
+jsonpath "$.code" == "permission_denied"
+jsonpath "$.message" == "permission denied"
 
 POST {{authority}}/phemera.authority.v1.RoleService/ListRoles
 Content-Type: application/json
@@ -53,7 +53,8 @@ Authorization: Bearer {{token}}
 {"projectName": "api-tests-roles"}
 HTTP 200
 [Asserts]
-jsonpath "$.roles" not exists
+jsonpath "$.roles" count == 1
+jsonpath "$.roles[0].name" == "project-administrator"
 
 POST {{authority}}/phemera.authority.v1.RoleService/CreateRole
 Content-Type: application/json
@@ -162,7 +163,7 @@ Authorization: Bearer {{token}}
 {"projectName": "api-tests-roles"}
 HTTP 200
 [Asserts]
-jsonpath "$.roles" count == 4
+jsonpath "$.roles" count == 5
 jsonpath "$.roles[0].name" == "every-asset"
 jsonpath "$.roles[0].assetRules" count == 1
 jsonpath "$.roles[0].assetRules[0].labelSelector" exists
@@ -181,3 +182,4 @@ jsonpath "$.roles[3].assetRules" count == 2
 jsonpath "$.roles[3].assetRules[0].labelSelector.matchLabels.env" == "prod"
 jsonpath "$.roles[3].assetRules[0].labelSelector.matchLabels.team" == "payments"
 jsonpath "$.roles[3].assetRules[1].labelSelector.matchLabels.canary" == ""
+jsonpath "$.roles[4].name" == "project-administrator"

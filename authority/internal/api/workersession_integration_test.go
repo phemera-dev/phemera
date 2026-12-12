@@ -43,14 +43,15 @@ var _ = Describe("WorkerSessionService", func() {
 
 		clk, setNow = clock.NewMockClock(start)
 		engines := secretengine.NewEngines(map[string]secretengine.Engine{"test-engine": postgres.New(pool)})
-		assets := service.NewAssets(data.Projects(), data.Assets(), data, engines, "test-engine")
+		authorizer := service.NewAuthorizer(data.Projects(), data.Roles())
+		assets := service.NewAssets(authorizer, data.Projects(), data.Assets(), data, engines, "test-engine")
 		tickets = service.NewTickets(data, clk)
 		alice = storetest.AddUser(ctx, data, "alice")
 
-		_, err := service.NewProjects(data.Projects(), data).Create(ctx, "payments")
+		_, err := service.NewProjects(data.Projects(), data).Create(ctx, alice, "payments")
 		Expect(err).NotTo(HaveOccurred())
 
-		asset, err = assets.CreateSSH(ctx, "payments", "host", nil,
+		asset, err = assets.CreateSSH(ctx, alice, "payments", "host", nil,
 			model.SSHTarget{Host: "host.example.com", Port: 2222, HostKey: hostKey, UserName: "deploy"},
 			service.SSHSecretInput{Kind: model.SSHSecretKindPassword, Value: secret.NewBytes([]byte("test-password"))})
 		Expect(err).NotTo(HaveOccurred())

@@ -13,13 +13,27 @@ import (
 	"github.com/phemera-dev/phemera/internal/secret"
 )
 
+// Assets creates and lists assets.
+type Assets interface {
+	CreateSSH(
+		ctx context.Context,
+		signedInUserID model.UserID,
+		projectName string,
+		assetName string,
+		labels map[string]string,
+		target model.SSHTarget,
+		secretInput service.SSHSecretInput,
+	) (*model.Asset, error)
+	List(ctx context.Context, projectName string) ([]*model.Asset, error)
+}
+
 // AssetService creates and lists assets.
 type AssetService struct {
-	assets *service.Assets
+	assets Assets
 }
 
 // NewAssetService returns an AssetService.
-func NewAssetService(assets *service.Assets) *AssetService {
+func NewAssetService(assets Assets) *AssetService {
 	return &AssetService{assets: assets}
 }
 
@@ -28,10 +42,12 @@ func (s *AssetService) CreateAsset(
 	ctx context.Context,
 	req *connect.Request[authorityv1.CreateAssetRequest],
 ) (*connect.Response[authorityv1.CreateAssetResponse], error) {
-	var (
-		asset *model.Asset
-		err   error
-	)
+	session, err := sessionFromContext(ctx)
+	if err != nil {
+		return nil, clientError(service.ErrNotSignedIn)
+	}
+
+	var asset *model.Asset
 
 	switch target := req.Msg.GetTarget().(type) {
 	case *authorityv1.CreateAssetRequest_Ssh:
@@ -46,12 +62,20 @@ func (s *AssetService) CreateAsset(
 
 		sshTarget := sshAsset.GetTarget()
 
-		asset, err = s.assets.CreateSSH(ctx, req.Msg.GetProjectName(), req.Msg.GetName(), req.Msg.GetLabels(), model.SSHTarget{
-			Host:     sshTarget.GetHost(),
-			Port:     uint16(sshTarget.GetPort()), //nolint:gosec // The API definition allows 1 to 65535.
-			HostKey:  sshTarget.GetHostKey(),
-			UserName: sshLogin.GetUserName(),
-		}, secretInput)
+		asset, err = s.assets.CreateSSH(
+			ctx,
+			session.UserID,
+			req.Msg.GetProjectName(),
+			req.Msg.GetName(),
+			req.Msg.GetLabels(),
+			model.SSHTarget{
+				Host:     sshTarget.GetHost(),
+				Port:     uint16(sshTarget.GetPort()), //nolint:gosec // The API definition allows 1 to 65535.
+				HostKey:  sshTarget.GetHostKey(),
+				UserName: sshLogin.GetUserName(),
+			},
+			secretInput,
+		)
 	default:
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("the asset needs a target of a known kind"))
 	}

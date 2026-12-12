@@ -42,9 +42,11 @@ const (
 
 // AssetServiceClient is a client for the phemera.authority.v1.AssetService service.
 type AssetServiceClient interface {
-	// CreateAsset creates an asset in a project and returns it. A project that
-	// doesn't exist fails with not_found. A name that another asset of the
-	// project has fails with already_exists.
+	// CreateAsset creates an asset in a project and returns it. The caller
+	// needs the permission create_assets in the project, and for an asset with
+	// labels also update_asset_labels. Without them the call fails with
+	// permission_denied, also for a project that doesn't exist. A name that
+	// another asset of the project has fails with already_exists.
 	CreateAsset(context.Context, *connect.Request[v1.CreateAssetRequest]) (*connect.Response[v1.CreateAssetResponse], error)
 	// ListAssets returns every asset of a project. A project that doesn't
 	// exist fails with not_found.
@@ -95,9 +97,11 @@ func (c *assetServiceClient) ListAssets(ctx context.Context, req *connect.Reques
 
 // AssetServiceHandler is an implementation of the phemera.authority.v1.AssetService service.
 type AssetServiceHandler interface {
-	// CreateAsset creates an asset in a project and returns it. A project that
-	// doesn't exist fails with not_found. A name that another asset of the
-	// project has fails with already_exists.
+	// CreateAsset creates an asset in a project and returns it. The caller
+	// needs the permission create_assets in the project, and for an asset with
+	// labels also update_asset_labels. Without them the call fails with
+	// permission_denied, also for a project that doesn't exist. A name that
+	// another asset of the project has fails with already_exists.
 	CreateAsset(context.Context, *connect.Request[v1.CreateAssetRequest]) (*connect.Response[v1.CreateAssetResponse], error)
 	// ListAssets returns every asset of a project. A project that doesn't
 	// exist fails with not_found.

@@ -1,13 +1,16 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
+	"github.com/phemera-dev/phemera/authority/internal/model"
 	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
 )
 
@@ -68,4 +71,70 @@ func TestCreateProjectRequestRefusesEveryOtherName(t *testing.T) {
 			assert.ErrorContains(t, err, "must start with a lowercase letter")
 		})
 	}
+}
+
+func TestCreateProjectRefusesACallWithoutASession(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	service := NewProjectService(nil)
+	request := connect.NewRequest(&authorityv1.CreateProjectRequest{Name: "payments"})
+
+	// act
+	_, err := service.CreateProject(t.Context(), request)
+
+	// assert
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+}
+
+func TestCreateProjectCreatesTheProjectForTheUserOfTheSession(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	ctx := signedInContext(t)
+	session, err := sessionFromContext(ctx)
+	require.NoError(t, err)
+
+	projects := &fakeProjects{created: &model.Project{ID: model.ProjectID{1}, Name: "payments"}}
+	service := NewProjectService(projects)
+	request := connect.NewRequest(&authorityv1.CreateProjectRequest{Name: "payments"})
+
+	// act
+	_, err = service.CreateProject(ctx, request)
+
+	// assert
+	require.NoError(t, err)
+	assert.Equal(t, session.UserID, projects.creatorUserID)
+}
+
+func TestCreateProjectReturnsTheProjectThatWasCreated(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	created := &model.Project{ID: model.ProjectID{1}, Name: "the-stored-name"}
+	service := NewProjectService(&fakeProjects{created: created})
+	request := connect.NewRequest(&authorityv1.CreateProjectRequest{Name: "payments"})
+
+	// act
+	response, err := service.CreateProject(signedInContext(t), request)
+
+	// assert
+	require.NoError(t, err)
+	assert.Equal(t, created.ID.String(), response.Msg.GetId())
+	assert.Equal(t, "the-stored-name", response.Msg.GetName())
+}
+
+type fakeProjects struct {
+	created       *model.Project
+	creatorUserID model.UserID
+}
+
+func (f *fakeProjects) Create(_ context.Context, creatorUserID model.UserID, _ string) (*model.Project, error) {
+	f.creatorUserID = creatorUserID
+
+	return f.created, nil
+}
+
+func (*fakeProjects) List(context.Context) ([]*model.Project, error) {
+	return nil, nil
 }

@@ -43,15 +43,15 @@ var _ = Describe("AccessSessions", func() {
 		clk, setNow = clock.NewMockClock(start)
 		engine = &enginetest.FakeEngine{Values: map[secretengine.Reference][]byte{}}
 		engines := secretengine.NewEngines(map[string]secretengine.Engine{"test-engine": engine})
-		assets = NewAssets(data.Projects(), data.Assets(), data, engines, "test-engine")
+		assets = NewAssets(NewAuthorizer(data.Projects(), data.Roles()), data.Projects(), data.Assets(), data, engines, "test-engine")
 		tickets = NewTickets(data, clk)
 		sessions = NewAccessSessions(data, data.Assets(), engines, clk)
 		alice = storetest.AddUser(ctx, data, "alice")
 
-		_, err := NewProjects(data.Projects(), data).Create(ctx, "payments")
+		_, err := NewProjects(data.Projects(), data).Create(ctx, alice, "payments")
 		Expect(err).NotTo(HaveOccurred())
 
-		asset, err = assets.CreateSSH(ctx, "payments", "bastion", nil,
+		asset, err = assets.CreateSSH(ctx, alice, "payments", "bastion", nil,
 			model.SSHTarget{Host: "bastion.example", Port: 2222, HostKey: hostKey, UserName: "deploy"},
 			SSHSecretInput{Kind: model.SSHSecretKindPassword, Value: secret.NewBytes([]byte("the password"))})
 		Expect(err).NotTo(HaveOccurred())
@@ -249,7 +249,7 @@ var _ = Describe("AccessSessions", func() {
 		})
 
 		It("refuses an asset whose user logs in with a private key", func(ctx SpecContext) {
-			keyAsset, err := assets.CreateSSH(ctx, "payments", "keyed", nil,
+			keyAsset, err := assets.CreateSSH(ctx, alice, "payments", "keyed", nil,
 				model.SSHTarget{Host: "keyed.example", Port: 22, HostKey: hostKey, UserName: "deploy"},
 				SSHSecretInput{Kind: model.SSHSecretKindPrivateKey, Value: secret.NewBytes(newPrivateKey())})
 			Expect(err).NotTo(HaveOccurred())

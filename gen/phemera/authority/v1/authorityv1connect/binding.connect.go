@@ -46,16 +46,20 @@ const (
 
 // BindingServiceClient is a client for the phemera.authority.v1.BindingService service.
 type BindingServiceClient interface {
-	// CreateBinding gives a role of a project to a user. It fails with not_found
-	// if the project, the role or the user doesn't exist, and with
-	// already_exists if the user already has the role.
+	// CreateBinding gives a role of a project to a user. The caller always
+	// needs the permissions create_bindings and bind in the project. Without
+	// them the call fails with permission_denied, also for a project that
+	// doesn't exist. It fails with not_found if the role or the user doesn't
+	// exist, and with already_exists if the user already has the role.
 	CreateBinding(context.Context, *connect.Request[v1.CreateBindingRequest]) (*connect.Response[v1.CreateBindingResponse], error)
 	// ListBindings returns every binding of a project. It fails with not_found
 	// if the project doesn't exist.
 	ListBindings(context.Context, *connect.Request[v1.ListBindingsRequest]) (*connect.Response[v1.ListBindingsResponse], error)
 	// DeleteBinding deletes a binding of a project, so the user no longer has
-	// the role. It fails with not_found if the project doesn't exist or has no
-	// binding with the ID.
+	// the role. The caller needs the permissions create_bindings and bind in
+	// the project, also to delete their own binding. Without them the call
+	// fails with permission_denied, also for a project that doesn't exist. It
+	// fails with not_found if the project has no binding with the ID.
 	DeleteBinding(context.Context, *connect.Request[v1.DeleteBindingRequest]) (*connect.Response[v1.DeleteBindingResponse], error)
 }
 
@@ -115,16 +119,20 @@ func (c *bindingServiceClient) DeleteBinding(ctx context.Context, req *connect.R
 
 // BindingServiceHandler is an implementation of the phemera.authority.v1.BindingService service.
 type BindingServiceHandler interface {
-	// CreateBinding gives a role of a project to a user. It fails with not_found
-	// if the project, the role or the user doesn't exist, and with
-	// already_exists if the user already has the role.
+	// CreateBinding gives a role of a project to a user. The caller always
+	// needs the permissions create_bindings and bind in the project. Without
+	// them the call fails with permission_denied, also for a project that
+	// doesn't exist. It fails with not_found if the role or the user doesn't
+	// exist, and with already_exists if the user already has the role.
 	CreateBinding(context.Context, *connect.Request[v1.CreateBindingRequest]) (*connect.Response[v1.CreateBindingResponse], error)
 	// ListBindings returns every binding of a project. It fails with not_found
 	// if the project doesn't exist.
 	ListBindings(context.Context, *connect.Request[v1.ListBindingsRequest]) (*connect.Response[v1.ListBindingsResponse], error)
 	// DeleteBinding deletes a binding of a project, so the user no longer has
-	// the role. It fails with not_found if the project doesn't exist or has no
-	// binding with the ID.
+	// the role. The caller needs the permissions create_bindings and bind in
+	// the project, also to delete their own binding. Without them the call
+	// fails with permission_denied, also for a project that doesn't exist. It
+	// fails with not_found if the project has no binding with the ID.
 	DeleteBinding(context.Context, *connect.Request[v1.DeleteBindingRequest]) (*connect.Response[v1.DeleteBindingResponse], error)
 }
 

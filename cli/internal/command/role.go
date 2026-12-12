@@ -15,10 +15,12 @@ import (
 )
 
 type permissionsResult struct {
-	CreateRoles    bool `json:"createRoles"    yaml:"createRoles"`
-	Escalate       bool `json:"escalate"       yaml:"escalate"`
-	CreateBindings bool `json:"createBindings" yaml:"createBindings"`
-	Bind           bool `json:"bind"           yaml:"bind"`
+	CreateRoles       bool `json:"createRoles"       yaml:"createRoles"`
+	Escalate          bool `json:"escalate"          yaml:"escalate"`
+	CreateBindings    bool `json:"createBindings"    yaml:"createBindings"`
+	Bind              bool `json:"bind"              yaml:"bind"`
+	CreateAssets      bool `json:"createAssets"      yaml:"createAssets"`
+	UpdateAssetLabels bool `json:"updateAssetLabels" yaml:"updateAssetLabels"`
 }
 
 type labelSelectorResult struct {
@@ -55,10 +57,12 @@ func newRoleResult(response *authorityv1.CreateRoleResponse) roleResult {
 
 func newPermissionsResult(permissions *authorityv1.ProjectPermissions) permissionsResult {
 	return permissionsResult{
-		CreateRoles:    permissions.GetCreateRoles(),
-		Escalate:       permissions.GetEscalate(),
-		CreateBindings: permissions.GetCreateBindings(),
-		Bind:           permissions.GetBind(),
+		CreateRoles:       permissions.GetCreateRoles(),
+		Escalate:          permissions.GetEscalate(),
+		CreateBindings:    permissions.GetCreateBindings(),
+		Bind:              permissions.GetBind(),
+		CreateAssets:      permissions.GetCreateAssets(),
+		UpdateAssetLabels: permissions.GetUpdateAssetLabels(),
 	}
 }
 
@@ -101,7 +105,7 @@ func (result roleResult) tableRow() []string {
 }
 
 func (result permissionsResult) text() string {
-	granted := make([]string, 0, 4)
+	granted := make([]string, 0, 6)
 
 	if result.CreateRoles {
 		granted = append(granted, "create-roles")
@@ -117,6 +121,14 @@ func (result permissionsResult) text() string {
 
 	if result.Bind {
 		granted = append(granted, "bind")
+	}
+
+	if result.CreateAssets {
+		granted = append(granted, "create-assets")
+	}
+
+	if result.UpdateAssetLabels {
+		granted = append(granted, "update-asset-labels")
 	}
 
 	return strings.Join(granted, ",")
@@ -214,6 +226,14 @@ func roleCommand(store connections.Store) *cli.Command {
 						Name:  "bind",
 						Usage: "the holders may bind roles with permissions that they don't have themselves",
 					},
+					&cli.BoolFlag{
+						Name:  "create-assets",
+						Usage: "the holders may create assets in the project",
+					},
+					&cli.BoolFlag{
+						Name:  "update-asset-labels",
+						Usage: "the holders may set and change the labels of the project's assets",
+					},
 					&cli.StringSliceFlag{
 						Name: "asset-labels",
 						Usage: "an asset rule that selects the assets with all of these labels, as key=value pairs " +
@@ -285,10 +305,12 @@ func roleCreate(ctx context.Context, cmd *cli.Command, store connections.Store) 
 		ProjectName: cmd.String("project-name"),
 		Name:        cmd.Args().First(),
 		Permissions: &authorityv1.ProjectPermissions{
-			CreateRoles:    cmd.Bool("create-roles"),
-			Escalate:       cmd.Bool("escalate"),
-			CreateBindings: cmd.Bool("create-bindings"),
-			Bind:           cmd.Bool("bind"),
+			CreateRoles:       cmd.Bool("create-roles"),
+			Escalate:          cmd.Bool("escalate"),
+			CreateBindings:    cmd.Bool("create-bindings"),
+			Bind:              cmd.Bool("bind"),
+			CreateAssets:      cmd.Bool("create-assets"),
+			UpdateAssetLabels: cmd.Bool("update-asset-labels"),
 		},
 		AssetRules: assetRules,
 	}))
