@@ -16,8 +16,8 @@ import (
 	"github.com/phemera-dev/phemera/authority/internal/secretengine/postgres"
 	"github.com/phemera-dev/phemera/authority/internal/service"
 	"github.com/phemera-dev/phemera/authority/internal/storetest"
-	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
-	"github.com/phemera-dev/phemera/gen/phemera/authority/v1/authorityv1connect"
+	authorityinternalv1 "github.com/phemera-dev/phemera/gen/phemera/authorityinternal/v1"
+	"github.com/phemera-dev/phemera/gen/phemera/authorityinternal/v1/authorityinternalv1connect"
 	"github.com/phemera-dev/phemera/internal/secret"
 	"github.com/phemera-dev/phemera/internal/secretengine"
 )
@@ -28,7 +28,7 @@ var _ = Describe("WorkerSessionService", func() {
 	start := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
 
 	var (
-		client  authorityv1connect.WorkerSessionServiceClient
+		client  authorityinternalv1connect.WorkerSessionServiceClient
 		tickets *service.Tickets
 		setNow  func(time.Time)
 		alice   model.UserID
@@ -58,11 +58,11 @@ var _ = Describe("WorkerSessionService", func() {
 		Expect(err).NotTo(HaveOccurred())
 
 		sessions := service.NewAccessSessions(authorizer, data, engines, clk)
-		_, handler := authorityv1connect.NewWorkerSessionServiceHandler(NewWorkerSessionService(sessions),
+		_, handler := authorityinternalv1connect.NewWorkerSessionServiceHandler(NewWorkerSessionService(sessions),
 			connect.WithInterceptors(validate.NewInterceptor()))
 		server := httptest.NewServer(handler)
 		DeferCleanup(server.Close)
-		client = authorityv1connect.NewWorkerSessionServiceClient(server.Client(), server.URL)
+		client = authorityinternalv1connect.NewWorkerSessionServiceClient(server.Client(), server.URL)
 	})
 
 	newTicket := func(ctx SpecContext) string {
@@ -74,12 +74,12 @@ var _ = Describe("WorkerSessionService", func() {
 		return ticket.ID.String()
 	}
 
-	prepare := func(ctx SpecContext, ticket string) (*connect.Response[authorityv1.PrepareSessionResponse], error) {
-		return client.PrepareSession(ctx, connect.NewRequest(&authorityv1.PrepareSessionRequest{Ticket: ticket}))
+	prepare := func(ctx SpecContext, ticket string) (*connect.Response[authorityinternalv1.PrepareSessionResponse], error) {
+		return client.PrepareSession(ctx, connect.NewRequest(&authorityinternalv1.PrepareSessionRequest{Ticket: ticket}))
 	}
 
-	issue := func(ctx SpecContext, ticketID, observedHostKey string) (*connect.Response[authorityv1.IssueSessionCredentialResponse], error) {
-		return client.IssueSessionCredential(ctx, connect.NewRequest(&authorityv1.IssueSessionCredentialRequest{
+	issue := func(ctx SpecContext, ticketID, observedHostKey string) (*connect.Response[authorityinternalv1.IssueSessionCredentialResponse], error) {
+		return client.IssueSessionCredential(ctx, connect.NewRequest(&authorityinternalv1.IssueSessionCredentialRequest{
 			Ticket:          ticketID,
 			ObservedHostKey: observedHostKey,
 		}))

@@ -17,8 +17,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/phemera-dev/phemera/authority/internal/config"
-	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
-	"github.com/phemera-dev/phemera/gen/phemera/authority/v1/authorityv1connect"
+	authorityinternalv1 "github.com/phemera-dev/phemera/gen/phemera/authorityinternal/v1"
+	"github.com/phemera-dev/phemera/gen/phemera/authorityinternal/v1/authorityinternalv1connect"
 	"github.com/phemera-dev/phemera/internal/certreload"
 )
 
@@ -218,13 +218,13 @@ func TestNewAuthorityServersRequiresWorkloadAuthenticationUnlessDevelopmentBypas
 			server := httptest.NewTLSServer(servers.internalAPI.Handler)
 			t.Cleanup(server.Close)
 
-			client := authorityv1connect.NewWorkerSessionServiceClient(server.Client(), server.URL)
+			client := authorityinternalv1connect.NewWorkerSessionServiceClient(server.Client(), server.URL)
 
 			// act and assert: invalid requests reach validation only with the bypass.
-			_, err = client.PrepareSession(t.Context(), connect.NewRequest(&authorityv1.PrepareSessionRequest{}))
+			_, err = client.PrepareSession(t.Context(), connect.NewRequest(&authorityinternalv1.PrepareSessionRequest{}))
 			assert.Equal(t, tt.want, connect.CodeOf(err))
 
-			_, err = client.IssueSessionCredential(t.Context(), connect.NewRequest(&authorityv1.IssueSessionCredentialRequest{}))
+			_, err = client.IssueSessionCredential(t.Context(), connect.NewRequest(&authorityinternalv1.IssueSessionCredentialRequest{}))
 			assert.Equal(t, tt.want, connect.CodeOf(err))
 		})
 	}

@@ -27,6 +27,8 @@ import (
 	"github.com/phemera-dev/phemera/authority/internal/storetest"
 	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
 	"github.com/phemera-dev/phemera/gen/phemera/authority/v1/authorityv1connect"
+	authorityinternalv1 "github.com/phemera-dev/phemera/gen/phemera/authorityinternal/v1"
+	"github.com/phemera-dev/phemera/gen/phemera/authorityinternal/v1/authorityinternalv1connect"
 	"github.com/phemera-dev/phemera/internal/certreload"
 	"github.com/phemera-dev/phemera/internal/secret"
 )
@@ -100,16 +102,16 @@ var _ = Describe("the authority", func() {
 		}, NodeTimeout(30*time.Second))
 
 		It("refuses unauthenticated WorkerSessionService calls over TLS", func(ctx SpecContext) {
-			client := authorityv1connect.NewWorkerSessionServiceClient(
+			client := authorityinternalv1connect.NewWorkerSessionServiceClient(
 				clientTrusting(authority.internalCertFile), "https://"+authority.internalAddress)
 
-			_, err := client.PrepareSession(ctx, connect.NewRequest(&authorityv1.PrepareSessionRequest{
+			_, err := client.PrepareSession(ctx, connect.NewRequest(&authorityinternalv1.PrepareSessionRequest{
 				Ticket: "00000000-0000-4000-8000-000000000000",
 			}))
 
 			Expect(connect.CodeOf(err)).To(Equal(connect.CodeUnauthenticated))
 
-			_, err = client.IssueSessionCredential(ctx, connect.NewRequest(&authorityv1.IssueSessionCredentialRequest{
+			_, err = client.IssueSessionCredential(ctx, connect.NewRequest(&authorityinternalv1.IssueSessionCredentialRequest{
 				Ticket:          "00000000-0000-4000-8000-000000000000",
 				ObservedHostKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0",
 			}))
@@ -119,8 +121,8 @@ var _ = Describe("the authority", func() {
 
 		It("doesn't find the WorkerSessionService on the external API", func(ctx SpecContext) {
 			procedures := []string{
-				authorityv1connect.WorkerSessionServicePrepareSessionProcedure,
-				authorityv1connect.WorkerSessionServiceIssueSessionCredentialProcedure,
+				authorityinternalv1connect.WorkerSessionServicePrepareSessionProcedure,
+				authorityinternalv1connect.WorkerSessionServiceIssueSessionCredentialProcedure,
 			}
 
 			for _, procedure := range procedures {

@@ -13,6 +13,7 @@ import (
 	"github.com/phemera-dev/phemera/authority/internal/config"
 	"github.com/phemera-dev/phemera/authority/internal/service"
 	"github.com/phemera-dev/phemera/gen/phemera/authority/v1/authorityv1connect"
+	"github.com/phemera-dev/phemera/gen/phemera/authorityinternal/v1/authorityinternalv1connect"
 	"github.com/phemera-dev/phemera/internal/certreload"
 	"github.com/phemera-dev/phemera/internal/handlererrors"
 	"github.com/phemera-dev/phemera/internal/requestlog"
@@ -78,7 +79,7 @@ func internalAPIServer(
 	)
 
 	mux := http.NewServeMux()
-	mux.Handle(authorityv1connect.NewWorkerSessionServiceHandler(api.NewWorkerSessionService(accessSessions), options))
+	mux.Handle(authorityinternalv1connect.NewWorkerSessionServiceHandler(api.NewWorkerSessionService(accessSessions), options))
 
 	return newServer(cfg.ListenAddress, &tls.Config{GetCertificate: certificate.Get}, mux)
 }

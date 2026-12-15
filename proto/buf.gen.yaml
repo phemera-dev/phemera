@@ -3,11 +3,13 @@ clean: true
 plugins:
   - local: protoc-gen-go
     out: ../gen
-    opt: paths=source_relative
+    opt: module=github.com/phemera-dev/phemera/gen
   - local: protoc-gen-connect-go
     out: ../gen
-    opt: paths=source_relative
+    opt: module=github.com/phemera-dev/phemera/gen
   # clean empties each plugin's out folder, so the reference has its own.
   - local: protoc-gen-doc
     out: ../docs/content/reference
     opt: reference.md.tmpl,api.md
+    # buf runs a plugin once for each folder by default, and every run writes api.md.
+    strategy: all

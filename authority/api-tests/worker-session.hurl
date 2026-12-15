@@ -60,13 +60,13 @@ HTTP 200
 [Captures]
 ticket: jsonpath "$.id"
 
-POST {{authority}}/phemera.authority.v1.WorkerSessionService/PrepareSession
+POST {{authority}}/phemera.authority.internal.v1.WorkerSessionService/PrepareSession
 Authorization: Bearer {{token}}
 Content-Type: application/json
 {"ticket":"{{ticket}}"}
 HTTP 404
 
-POST {{internal_authority}}/phemera.authority.v1.WorkerSessionService/PrepareSession
+POST {{internal_authority}}/phemera.authority.internal.v1.WorkerSessionService/PrepareSession
 Content-Type: application/json
 {"ticket":"{{ticket}}"}
 HTTP 200
@@ -77,27 +77,27 @@ jsonpath "$.userName" == "deploy"
 jsonpath "$.hostKey" == "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0"
 body not contains "worker-test-password"
 
-POST {{internal_authority}}/phemera.authority.v1.WorkerSessionService/PrepareSession
+POST {{internal_authority}}/phemera.authority.internal.v1.WorkerSessionService/PrepareSession
 Content-Type: application/json
 {"ticket":"{{ticket}}"}
 HTTP 403
 [Asserts]
 jsonpath "$.code" == "permission_denied"
 
-POST {{authority}}/phemera.authority.v1.WorkerSessionService/IssueSessionCredential
+POST {{authority}}/phemera.authority.internal.v1.WorkerSessionService/IssueSessionCredential
 Authorization: Bearer {{token}}
 Content-Type: application/json
 {"ticket":"{{ticket}}","observedHostKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0"}
 HTTP 404
 
-POST {{internal_authority}}/phemera.authority.v1.WorkerSessionService/IssueSessionCredential
+POST {{internal_authority}}/phemera.authority.internal.v1.WorkerSessionService/IssueSessionCredential
 Content-Type: application/json
 {"ticket":"{{ticket}}","observedHostKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0"}
 HTTP 200
 [Asserts]
 jsonpath "$.password" == "worker-test-password"
 
-POST {{internal_authority}}/phemera.authority.v1.WorkerSessionService/IssueSessionCredential
+POST {{internal_authority}}/phemera.authority.internal.v1.WorkerSessionService/IssueSessionCredential
 Content-Type: application/json
 {"ticket":"{{ticket}}","observedHostKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0"}
 HTTP 404
@@ -121,7 +121,7 @@ HTTP 200
 [Captures]
 redeemed_ticket: jsonpath "$.id"
 
-POST {{internal_authority}}/phemera.authority.v1.WorkerSessionService/PrepareSession
+POST {{internal_authority}}/phemera.authority.internal.v1.WorkerSessionService/PrepareSession
 Content-Type: application/json
 {"ticket":"{{redeemed_ticket}}"}
 HTTP 200
@@ -132,7 +132,7 @@ Content-Type: application/json
 {"projectName":"api-tests-worker-session","bindingId":"{{operator_binding_id}}"}
 HTTP 200
 
-POST {{internal_authority}}/phemera.authority.v1.WorkerSessionService/PrepareSession
+POST {{internal_authority}}/phemera.authority.internal.v1.WorkerSessionService/PrepareSession
 Content-Type: application/json
 {"ticket":"{{unredeemed_ticket}}"}
 HTTP 403
@@ -141,7 +141,7 @@ jsonpath "$.code" == "permission_denied"
 jsonpath "$.message" == "access to the asset is denied"
 body not contains "bastion.example"
 
-POST {{internal_authority}}/phemera.authority.v1.WorkerSessionService/IssueSessionCredential
+POST {{internal_authority}}/phemera.authority.internal.v1.WorkerSessionService/IssueSessionCredential
 Content-Type: application/json
 {"ticket":"{{redeemed_ticket}}","observedHostKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0"}
 HTTP 403
