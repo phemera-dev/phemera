@@ -22,7 +22,7 @@ Global flags work before or after the command.
 | `phemera role list --project-name <project>` | Prints the ID, the name, the permissions and the asset rules of every role of the project. In the `text` format, a permission has the name of its `role create` flag, and an asset rule is its labels, or `all-assets` if it selects every asset. Several asset rules are separated by `; `. |
 | `phemera asset create ssh --project-name <project> --address <address> --host-key <key> --user-name <user> (--password \| --private-key-file <file>) <name>` | Adds an SSH host to the project as an asset and prints the asset's ID and name |
 | `phemera asset list --project-name <project>` | Prints the ID, the name, the address and the labels of every asset of the project |
-| `phemera connect <asset-id>` | Requests a ticket for the asset and opens a shell through the ssh-proxy on `127.0.0.1:2022`. Issuance currently assumes the user has a binding whose role permits access. The ssh-proxy is a prototype that connects every session to the test SSH host of the development environment, whatever the asset is. |
+| `phemera connect <asset-id>` | Requests a ticket for the asset and opens a shell through the ssh-proxy on `127.0.0.1:2022`. The authority only issues the ticket if a binding gives you a role with an asset rule that selects the asset. Otherwise, and for an asset that doesn't exist, `phemera connect` fails with `permission_denied`. The ssh-proxy is a prototype that connects every session to the test SSH host of the development environment, whatever the asset is. |
 | `phemera binding create --project-name <project> --role-name <role> --user-name <user>` | Gives the role of the project to the user and prints the binding's ID, the role and the user |
 | `phemera binding list --project-name <project>` | Prints the ID, the role and the user of every binding of the project |
 | `phemera binding delete --project-name <project> <binding-id>` | Deletes the binding of the project, so the user no longer has the role. `binding list` prints the binding's ID. |
@@ -62,8 +62,8 @@ Without the permissions, the command fails as above, whether or not the role and
 | `--bind` | `role create` | The holders of the role may bind roles with permissions that they don't have themselves. |
 | `--create-assets` | `role create` | The holders of the role may create assets in the project. |
 | `--update-asset-labels` | `role create` | The holders of the role may set and change the labels of the project's assets. |
-| `--asset-labels <key>=<value>[,<key>=<value>...]` | `role create` | Adds an asset rule to the role that selects the assets with all of these labels, like `env=prod,team=payments`. Can be given several times, and each one adds a rule of its own. An empty value is an error. phemera stores asset rules and doesn't check them yet when a user connects. |
-| `--all-assets` | `role create` | Adds an asset rule to the role that selects every asset of the project. phemera stores asset rules and doesn't check them yet when a user connects. |
+| `--asset-labels <key>=<value>[,<key>=<value>...]` | `role create` | Adds an asset rule to the role that selects the assets with all of these labels, like `env=prod,team=payments`. Can be given several times, and each one adds a rule of its own. An empty value is an error. |
+| `--all-assets` | `role create` | Adds an asset rule to the role that selects every asset of the project. |
 | `--address <address>` | `asset create ssh` | The host's DNS name or IP address, as `host` or `host:port`. Without a port, it's 22. An IPv6 address with a port needs brackets, like `[2001:db8::7]:2222`. Required. |
 | `--host-key <key>` | `asset create ssh` | The host's public key, like the content of `/etc/ssh/ssh_host_ed25519_key.pub`. A comment after the key is dropped. Required. |
 | `--label <key>=<value>` | `asset create ssh` | A label that roles select the asset by, like `env=prod`. Can be given several times. |

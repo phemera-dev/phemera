@@ -140,8 +140,7 @@ type CreateRoleRequest struct {
 	// gives its holders nothing.
 	Permissions *ProjectPermissions `protobuf:"bytes,3,opt,name=permissions,proto3" json:"permissions,omitempty"`
 	// AssetRules say which assets of the project the holders of the new role
-	// may reach. An asset that one of the rules selects is enough. phemera
-	// stores the rules and doesn't check them yet when a user connects.
+	// may reach. An asset that one of the rules selects is enough.
 	//
 	// Rules: At most 64 rules.
 	AssetRules    []*CreateRoleRequest_AssetRule `protobuf:"bytes,4,rep,name=asset_rules,json=assetRules,proto3" json:"asset_rules,omitempty"`

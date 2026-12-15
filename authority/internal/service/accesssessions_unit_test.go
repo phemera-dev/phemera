@@ -22,20 +22,20 @@ func TestIssueCredentialReturnsTheErrorFromCommit(t *testing.T) {
 	clk, _ := clock.NewMockClock(now)
 	ticketID := model.TicketID{1}
 	ticket := credentialClaimTicket()
-	finder := &fakeAssetFinder{asset: credentialClaimAsset()}
+	asset := credentialClaimAsset()
 	unit := &fakeTicketUnit{result: ticket, commitErr: model.ErrTicketCredentialUnavailable}
 	engine := &enginetest.FakeEngine{Values: map[secretengine.Reference][]byte{"reference-1": []byte("the password")}}
 	engines := secretengine.NewEngines(map[string]secretengine.Engine{"test-engine": engine})
-	sessions := NewAccessSessions(unit, finder, engines, clk)
 	checks := 0
-	sessions.authorize = func(context.Context, model.UserID, model.AssetID) bool {
+	authorizer := assetAccessFunc(func(context.Context, model.UserID, model.AssetID) (*model.Asset, error) {
 		checks++
 
-		return true
-	}
+		return asset, nil
+	})
+	sessions := NewAccessSessions(authorizer, unit, engines, clk)
 
 	// act
-	password, err := sessions.IssueCredential(t.Context(), ticketID, finder.asset.SSH.HostKey)
+	password, err := sessions.IssueCredential(t.Context(), ticketID, asset.SSH.HostKey)
 
 	// assert
 	require.ErrorIs(t, err, model.ErrTicketCredentialUnavailable)
@@ -46,7 +46,6 @@ func TestIssueCredentialReturnsTheErrorFromCommit(t *testing.T) {
 	assert.Equal(t, now, unit.now)
 	assert.Empty(t, password.Reveal())
 	assert.Zero(t, checks)
-	assert.Zero(t, finder.calls)
 	assert.Zero(t, engine.Fetches)
 }
 
@@ -58,26 +57,25 @@ func TestIssueCredentialFetchesTheSecretAfterCommit(t *testing.T) {
 	clk, _ := clock.NewMockClock(now)
 	ticketID := model.TicketID{1}
 	ticket := credentialClaimTicket()
-	finder := &fakeAssetFinder{asset: credentialClaimAsset()}
+	asset := credentialClaimAsset()
 	unit := &fakeTicketUnit{result: ticket}
 	engine := &enginetest.FakeEngine{Values: map[secretengine.Reference][]byte{"reference-1": []byte("the password")}}
 	engines := secretengine.NewEngines(map[string]secretengine.Engine{"test-engine": engine})
-	sessions := NewAccessSessions(unit, finder, engines, clk)
 	checks := 0
-	sessions.authorize = func(_ context.Context, userID model.UserID, assetID model.AssetID) bool {
+	authorizer := assetAccessFunc(func(_ context.Context, userID model.UserID, assetID model.AssetID) (*model.Asset, error) {
 		checks++
 
 		assert.True(t, unit.commitCalled)
 		assert.Zero(t, engine.Fetches)
-		assert.Zero(t, finder.calls)
 		assert.Equal(t, ticket.UserID, userID)
 		assert.Equal(t, ticket.AssetID, assetID)
 
-		return true
-	}
+		return asset, nil
+	})
+	sessions := NewAccessSessions(authorizer, unit, engines, clk)
 
 	// act
-	password, err := sessions.IssueCredential(t.Context(), ticketID, finder.asset.SSH.HostKey)
+	password, err := sessions.IssueCredential(t.Context(), ticketID, asset.SSH.HostKey)
 
 	// assert
 	require.NoError(t, err)
@@ -88,9 +86,24 @@ func TestIssueCredentialFetchesTheSecretAfterCommit(t *testing.T) {
 	assert.Equal(t, now, unit.now)
 	assert.Equal(t, "the password", string(password.Reveal()))
 	assert.Equal(t, 1, checks)
-	assert.Equal(t, 1, finder.calls)
-	assert.Equal(t, ticket.AssetID, finder.id)
 	assert.Equal(t, 1, engine.Fetches)
+}
+
+// assetAccessFunc is a function that takes the place of an Authorizer.
+type assetAccessFunc func(ctx context.Context, userID model.UserID, assetID model.AssetID) (*model.Asset, error)
+
+func (f assetAccessFunc) authorizeAssetAccess(
+	ctx context.Context,
+	userID model.UserID,
+	assetID model.AssetID,
+) (*model.Asset, error) {
+	return f(ctx, userID, assetID)
+}
+
+func allowAccessTo(asset *model.Asset) assetAccessFunc {
+	return func(context.Context, model.UserID, model.AssetID) (*model.Asset, error) {
+		return asset, nil
+	}
 }
 
 func credentialClaimTicket() model.Ticket {
@@ -194,16 +207,15 @@ func TestIssueCredentialReturnsUnknownEngineError(t *testing.T) {
 	t.Parallel()
 
 	// arrange
-	ticket := credentialClaimTicket()
-	finder := &fakeAssetFinder{asset: credentialClaimAsset()}
-	unit := &fakeTicketUnit{result: ticket}
+	asset := credentialClaimAsset()
+	unit := &fakeTicketUnit{result: credentialClaimTicket()}
 	engine := &enginetest.FakeEngine{Values: map[secretengine.Reference][]byte{"reference-1": []byte("the password")}}
 	engines := secretengine.NewEngines(map[string]secretengine.Engine{"another-engine": engine})
 	clk, _ := clock.NewMockClock(time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC))
-	sessions := NewAccessSessions(unit, finder, engines, clk)
+	sessions := NewAccessSessions(allowAccessTo(asset), unit, engines, clk)
 
 	// act
-	password, err := sessions.IssueCredential(t.Context(), model.TicketID{1}, finder.asset.SSH.HostKey)
+	password, err := sessions.IssueCredential(t.Context(), model.TicketID{1}, asset.SSH.HostKey)
 
 	// assert
 	require.ErrorIs(t, err, secretengine.ErrUnknownEngine)
@@ -217,15 +229,15 @@ func TestIssueCredentialReturnsTheErrorFromFetchingThePassword(t *testing.T) {
 
 	// arrange
 	ticket := credentialClaimTicket()
-	finder := &fakeAssetFinder{asset: credentialClaimAsset()}
+	asset := credentialClaimAsset()
 	unit := &fakeTicketUnit{result: ticket}
 	engine := &enginetest.FakeEngine{Values: map[secretengine.Reference][]byte{}}
 	engines := secretengine.NewEngines(map[string]secretengine.Engine{"test-engine": engine})
 	clk, _ := clock.NewMockClock(time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC))
-	sessions := NewAccessSessions(unit, finder, engines, clk)
+	sessions := NewAccessSessions(allowAccessTo(asset), unit, engines, clk)
 
 	// act
-	password, err := sessions.IssueCredential(t.Context(), model.TicketID{1}, finder.asset.SSH.HostKey)
+	password, err := sessions.IssueCredential(t.Context(), model.TicketID{1}, asset.SSH.HostKey)
 
 	// assert
 	require.ErrorIs(t, err, secretengine.ErrNotFound)
@@ -235,64 +247,82 @@ func TestIssueCredentialReturnsTheErrorFromFetchingThePassword(t *testing.T) {
 	assert.Equal(t, 1, engine.Fetches)
 }
 
-// fakeAssetFinder records asset lookups independently of the unit of work.
-type fakeAssetFinder struct {
-	asset *model.Asset
-	err   error
-	id    model.AssetID
-	calls int
+func denyAccess(context.Context, model.UserID, model.AssetID) (*model.Asset, error) {
+	return nil, ErrAssetAccessDenied
 }
 
-func (f *fakeAssetFinder) FindByID(_ context.Context, id model.AssetID) (*model.Asset, error) {
-	f.id = id
-	f.calls++
-
-	return f.asset, f.err
-}
-
-func TestIssueCredentialReturnsTheErrorFromFindingTheAsset(t *testing.T) {
+func TestIssueCredentialReturnsTheErrorFromTheAccessCheck(t *testing.T) {
 	t.Parallel()
 
 	// arrange
 	ticket := credentialClaimTicket()
 	unit := &fakeTicketUnit{result: ticket}
-	finder := &fakeAssetFinder{err: model.ErrAssetNotFound}
 	clk, _ := clock.NewMockClock(time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC))
-	engine := &enginetest.FakeEngine{Values: map[secretengine.Reference][]byte{}}
+	engine := &enginetest.FakeEngine{Values: map[secretengine.Reference][]byte{"reference-1": []byte("the password")}}
 	engines := secretengine.NewEngines(map[string]secretengine.Engine{"test-engine": engine})
-	sessions := NewAccessSessions(unit, finder, engines, clk)
+	sessions := NewAccessSessions(assetAccessFunc(denyAccess), unit, engines, clk)
 
 	// act
 	password, err := sessions.IssueCredential(t.Context(), ticket.ID, credentialClaimAsset().SSH.HostKey)
 
 	// assert
-	require.ErrorIs(t, err, model.ErrAssetNotFound)
+	require.ErrorIs(t, err, ErrAssetAccessDenied)
 	assert.Empty(t, password.Reveal())
 	assert.True(t, unit.commitCalled)
-	assert.Equal(t, ticket.AssetID, finder.id)
+	assert.True(t, unit.claimCalled)
 	assert.Zero(t, engine.Fetches)
 }
 
-func TestPrepareReturnsTheErrorFromFindingTheAsset(t *testing.T) {
+func TestPrepareReturnsTheErrorFromTheAccessCheck(t *testing.T) {
 	t.Parallel()
 
 	// arrange
 	ticket := credentialClaimTicket()
 	unit := &fakeTicketUnit{result: ticket}
-	finder := &fakeAssetFinder{err: model.ErrAssetNotFound}
 	clk, _ := clock.NewMockClock(time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC))
-	sessions := NewAccessSessions(unit, finder, nil, clk)
+	sessions := NewAccessSessions(assetAccessFunc(denyAccess), unit, nil, clk)
 
 	// act
 	target, err := sessions.Prepare(t.Context(), ticket.ID)
 
 	// assert
-	require.ErrorIs(t, err, model.ErrAssetNotFound)
+	require.ErrorIs(t, err, ErrAssetAccessDenied)
 	assert.Zero(t, target)
 	assert.True(t, unit.commitCalled)
 	assert.True(t, unit.redeemCalled)
 	assert.False(t, unit.claimCalled)
-	assert.Equal(t, ticket.AssetID, finder.id)
+}
+
+func TestPrepareAsksTheAccessCheckForTheUserAndTheAssetOfTheTicket(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	ticket := credentialClaimTicket()
+	asset := credentialClaimAsset()
+	unit := &fakeTicketUnit{result: ticket}
+	clk, _ := clock.NewMockClock(time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC))
+
+	var (
+		checkedUserID  model.UserID
+		checkedAssetID model.AssetID
+	)
+
+	authorizer := assetAccessFunc(func(_ context.Context, userID model.UserID, assetID model.AssetID) (*model.Asset, error) {
+		checkedUserID, checkedAssetID = userID, assetID
+
+		return asset, nil
+	})
+	sessions := NewAccessSessions(authorizer, unit, nil, clk)
+
+	// act
+	target, err := sessions.Prepare(t.Context(), ticket.ID)
+
+	// assert
+	require.NoError(t, err)
+	assert.Equal(t, ticket.UserID, checkedUserID)
+	assert.Equal(t, ticket.AssetID, checkedAssetID)
+	assert.Equal(t, asset.SSH.Host, target.Host)
+	assert.Empty(t, target.Secret)
 }
 
 func TestIssueCredentialRejectsAnAssetWithoutAnSSHTarget(t *testing.T) {
@@ -301,9 +331,8 @@ func TestIssueCredentialRejectsAnAssetWithoutAnSSHTarget(t *testing.T) {
 	// arrange
 	ticket := credentialClaimTicket()
 	unit := &fakeTicketUnit{result: ticket}
-	finder := &fakeAssetFinder{asset: &model.Asset{ID: ticket.AssetID}}
 	clk, _ := clock.NewMockClock(time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC))
-	sessions := NewAccessSessions(unit, finder, nil, clk)
+	sessions := NewAccessSessions(allowAccessTo(&model.Asset{ID: ticket.AssetID}), unit, nil, clk)
 
 	// act
 	password, err := sessions.IssueCredential(t.Context(), ticket.ID, credentialClaimAsset().SSH.HostKey)

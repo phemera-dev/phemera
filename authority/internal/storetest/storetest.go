@@ -56,14 +56,88 @@ func AddBoundRole(
 ) {
 	GinkgoHelper()
 
-	roleID, err := model.NewRoleID()
+	addBoundRole(ctx, units, userID, &model.Role{ProjectID: projectID, Name: roleName, Permissions: permissions})
+}
+
+// AddBoundAssetRole stores a role with the name in the project, and a
+// binding that gives the role to the user. The role has no permissions and
+// one asset rule for each element of matchLabels, which selects the assets
+// with these labels. An empty element selects every asset of the project.
+func AddBoundAssetRole(
+	ctx context.Context,
+	units model.UnitFactory,
+	projectID model.ProjectID,
+	userID model.UserID,
+	roleName string,
+	matchLabels ...map[string]string,
+) {
+	GinkgoHelper()
+
+	assetRules := make([]model.AssetRule, 0, len(matchLabels))
+	for _, labels := range matchLabels {
+		assetRules = append(assetRules, model.AssetRule{LabelSelector: &model.LabelSelector{MatchLabels: labels}})
+	}
+
+	addBoundRole(ctx, units, userID, &model.Role{ProjectID: projectID, Name: roleName, AssetRules: assetRules})
+}
+
+func addBoundRole(ctx context.Context, units model.UnitFactory, userID model.UserID, role *model.Role) {
+	GinkgoHelper()
+
+	var err error
+
+	role.ID, err = model.NewRoleID()
 	Expect(err).NotTo(HaveOccurred())
 
 	bindingID, err := model.NewBindingID()
 	Expect(err).NotTo(HaveOccurred())
 
 	unit := units.NewUnit()
-	unit.Roles().Add(&model.Role{ID: roleID, ProjectID: projectID, Name: roleName, Permissions: permissions})
-	unit.Bindings().Add(&model.Binding{ID: bindingID, ProjectID: projectID, RoleID: roleID, UserID: userID})
+	unit.Roles().Add(role)
+	unit.Bindings().Add(&model.Binding{ID: bindingID, ProjectID: role.ProjectID, RoleID: role.ID, UserID: userID})
 	Expect(unit.Commit(ctx)).To(Succeed())
+}
+
+// AddSSHAsset stores an SSH asset with the name and the labels in the
+// project and returns it. No secret engine holds the secret that it names.
+func AddSSHAsset(
+	ctx context.Context,
+	units model.UnitFactory,
+	projectID model.ProjectID,
+	assetName string,
+	labels map[string]string,
+) *model.Asset {
+	GinkgoHelper()
+
+	assetID, err := model.NewAssetID()
+	Expect(err).NotTo(HaveOccurred())
+
+	if labels == nil {
+		labels = map[string]string{}
+	}
+
+	asset := &model.Asset{
+		ID:        assetID,
+		ProjectID: projectID,
+		Name:      assetName,
+		Kind:      model.AssetKindSSH,
+		Labels:    labels,
+		SSH: &model.SSHTarget{
+			Host:     "bastion.example",
+			Port:     22,
+			HostKey:  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0",
+			UserName: "deploy",
+			Secret: model.StoredSSHSecret{
+				EngineName: "test-engine",
+				Reference:  "reference-of-" + assetID.String(),
+				Kind:       model.SSHSecretKindPassword,
+			},
+		},
+	}
+
+	unit := units.NewUnit()
+	unit.Assets().Add(asset)
+	Expect(unit.Commit(ctx)).To(Succeed())
+
+	return asset
 }

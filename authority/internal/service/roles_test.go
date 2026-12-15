@@ -24,7 +24,7 @@ var _ = Describe("Roles", func() {
 	BeforeEach(func(ctx SpecContext) {
 		_, data = storetest.New(ctx)
 		projects = NewProjects(data.Projects(), data)
-		roles = NewRoles(NewAuthorizer(data.Projects(), data.Roles()), data.Projects(), data.Roles(), data)
+		roles = NewRoles(NewAuthorizer(data.Projects(), data.Roles(), data.Assets()), data.Projects(), data.Roles(), data)
 		alice = storetest.AddUser(ctx, data, "alice")
 	})
 

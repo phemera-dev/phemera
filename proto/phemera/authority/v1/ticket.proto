@@ -9,9 +9,9 @@ option go_package = "github.com/phemera-dev/phemera/gen/phemera/authority/v1;aut
 // TicketService records asset access requests.
 service TicketService {
   // CreateTicket issues a ticket for the signed-in user and the requested
-  // asset. For now, the authority assumes the user has a project binding
-  // whose role permits access to the asset. If the asset does not exist,
-  // the call fails with not_found.
+  // asset. If no binding in the asset's project gives the user a role with
+  // an asset rule that selects the asset, or if the asset doesn't exist, the
+  // call fails with permission_denied.
   rpc CreateTicket(CreateTicketRequest) returns (CreateTicketResponse);
 }
 

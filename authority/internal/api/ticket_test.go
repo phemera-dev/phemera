@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/phemera-dev/phemera/authority/internal/model"
+	"github.com/phemera-dev/phemera/authority/internal/service"
 	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
 )
 
@@ -92,18 +93,19 @@ func TestCreateTicketReturnsTheTicketThatWasIssued(t *testing.T) {
 	assert.Equal(t, issued.UserID.String(), response.Msg.GetUserId())
 }
 
-func TestCreateTicketAnswersNotFoundForAnAssetThatDoesNotExist(t *testing.T) {
+func TestCreateTicketAnswersPermissionDeniedWhenAccessToTheAssetIsDenied(t *testing.T) {
 	t.Parallel()
 
 	// arrange
-	handler := NewTicketService(&fakeTickets{err: model.ErrAssetNotFound})
+	handler := NewTicketService(&fakeTickets{err: service.ErrAssetAccessDenied})
 	request := connect.NewRequest(&authorityv1.CreateTicketRequest{AssetId: ticketAssetID})
 
 	// act
 	_, err := handler.CreateTicket(signedInContext(t), request)
 
 	// assert
-	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+	assert.EqualError(t, err, "permission_denied: access to the asset is denied")
 }
 
 type fakeTickets struct {

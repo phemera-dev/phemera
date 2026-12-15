@@ -110,8 +110,7 @@ message CreateRoleRequest {
   // gives its holders nothing.
   ProjectPermissions permissions = 3;
   // AssetRules say which assets of the project the holders of the new role
-  // may reach. An asset that one of the rules selects is enough. phemera
-  // stores the rules and doesn't check them yet when a user connects.
+  // may reach. An asset that one of the rules selects is enough.
   //
   // Rules: At most 64 rules.
   repeated AssetRule asset_rules = 4 [(buf.validate.field).repeated.max_items = 64];

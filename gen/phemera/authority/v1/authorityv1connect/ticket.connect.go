@@ -41,9 +41,9 @@ const (
 // TicketServiceClient is a client for the phemera.authority.v1.TicketService service.
 type TicketServiceClient interface {
 	// CreateTicket issues a ticket for the signed-in user and the requested
-	// asset. For now, the authority assumes the user has a project binding
-	// whose role permits access to the asset. If the asset does not exist,
-	// the call fails with not_found.
+	// asset. If no binding in the asset's project gives the user a role with
+	// an asset rule that selects the asset, or if the asset doesn't exist, the
+	// call fails with permission_denied.
 	CreateTicket(context.Context, *connect.Request[v1.CreateTicketRequest]) (*connect.Response[v1.CreateTicketResponse], error)
 }
 
@@ -80,9 +80,9 @@ func (c *ticketServiceClient) CreateTicket(ctx context.Context, req *connect.Req
 // TicketServiceHandler is an implementation of the phemera.authority.v1.TicketService service.
 type TicketServiceHandler interface {
 	// CreateTicket issues a ticket for the signed-in user and the requested
-	// asset. For now, the authority assumes the user has a project binding
-	// whose role permits access to the asset. If the asset does not exist,
-	// the call fails with not_found.
+	// asset. If no binding in the asset's project gives the user a role with
+	// an asset rule that selects the asset, or if the asset doesn't exist, the
+	// call fails with permission_denied.
 	CreateTicket(context.Context, *connect.Request[v1.CreateTicketRequest]) (*connect.Response[v1.CreateTicketResponse], error)
 }
 

@@ -58,7 +58,7 @@ TicketService records asset access requests.
 
 | Method | Request | Response | Description |
 | ------ | ------- | -------- | ----------- |
-| `CreateTicket` | [phemera.authority.v1.CreateTicketRequest](#phemera.authority.v1.CreateTicketRequest) | [phemera.authority.v1.CreateTicketResponse](#phemera.authority.v1.CreateTicketResponse) | CreateTicket issues a ticket for the signed-in user and the requested asset. For now, the authority assumes the user has a project binding whose role permits access to the asset. If the asset does not exist, the call fails with not_found. |
+| `CreateTicket` | [phemera.authority.v1.CreateTicketRequest](#phemera.authority.v1.CreateTicketRequest) | [phemera.authority.v1.CreateTicketResponse](#phemera.authority.v1.CreateTicketResponse) | CreateTicket issues a ticket for the signed-in user and the requested asset. If no binding in the asset's project gives the user a role with an asset rule that selects the asset, or if the asset doesn't exist, the call fails with permission_denied. |
 
 ## phemera.authority.v1.WorkerSessionService { #phemera.authority.v1.WorkerSessionService }
 
@@ -337,7 +337,7 @@ CreateRoleRequest is the input of RoleService.CreateRole.
 | `project_name` | `string` | ProjectName is the name of the project that gets the role. | Starts with a lowercase letter, goes on with lowercase letters, digits and dashes, and ends with a letter or digit. At most 63 characters. |
 | `name` | `string` | Name is the name of the new role. | Starts with a lowercase letter, goes on with lowercase letters, digits and dashes, and ends with a letter or digit. At most 63 characters. |
 | `permissions` | `phemera.authority.v1.ProjectPermissions` | Permissions are the permissions of the new role. A role without them gives its holders nothing. |  |
-| `asset_rules` | `repeated phemera.authority.v1.CreateRoleRequest.AssetRule` | AssetRules say which assets of the project the holders of the new role may reach. An asset that one of the rules selects is enough. phemera stores the rules and doesn't check them yet when a user connects. | At most 64 rules. |
+| `asset_rules` | `repeated phemera.authority.v1.CreateRoleRequest.AssetRule` | AssetRules say which assets of the project the holders of the new role may reach. An asset that one of the rules selects is enough. | At most 64 rules. |
 
 ### phemera.authority.v1.CreateRoleRequest.AssetRule { #phemera.authority.v1.CreateRoleRequest.AssetRule }
 

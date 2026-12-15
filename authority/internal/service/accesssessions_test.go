@@ -43,13 +43,15 @@ var _ = Describe("AccessSessions", func() {
 		clk, setNow = clock.NewMockClock(start)
 		engine = &enginetest.FakeEngine{Values: map[secretengine.Reference][]byte{}}
 		engines := secretengine.NewEngines(map[string]secretengine.Engine{"test-engine": engine})
-		assets = NewAssets(NewAuthorizer(data.Projects(), data.Roles()), data.Projects(), data.Assets(), data, engines, "test-engine")
-		tickets = NewTickets(data, clk)
-		sessions = NewAccessSessions(data, data.Assets(), engines, clk)
+		authorizer := NewAuthorizer(data.Projects(), data.Roles(), data.Assets())
+		assets = NewAssets(authorizer, data.Projects(), data.Assets(), data, engines, "test-engine")
+		tickets = NewTickets(authorizer, data, clk)
+		sessions = NewAccessSessions(authorizer, data, engines, clk)
 		alice = storetest.AddUser(ctx, data, "alice")
 
-		_, err := NewProjects(data.Projects(), data).Create(ctx, alice, "payments")
+		payments, err := NewProjects(data.Projects(), data).Create(ctx, alice, "payments")
 		Expect(err).NotTo(HaveOccurred())
+		storetest.AddBoundAssetRole(ctx, data, payments.ID, alice, "operator", map[string]string{})
 
 		asset, err = assets.CreateSSH(ctx, alice, "payments", "bastion", nil,
 			model.SSHTarget{Host: "bastion.example", Port: 2222, HostKey: hostKey, UserName: "deploy"},
@@ -81,19 +83,20 @@ var _ = Describe("AccessSessions", func() {
 
 		It("consumes the ticket if its owner's access was revoked before preparation", func(ctx SpecContext) {
 			ticketID := newTicket(ctx, asset.ID)
-			sessions.authorize = func(_ context.Context, userID model.UserID, assetID model.AssetID) bool {
+			authorizer := sessions.authorizer
+			sessions.authorizer = assetAccessFunc(func(_ context.Context, userID model.UserID, assetID model.AssetID) (*model.Asset, error) {
 				Expect(userID).To(Equal(alice))
 				Expect(assetID).To(Equal(asset.ID))
 
-				return false
-			}
+				return nil, ErrAssetAccessDenied
+			})
 
 			prepared, err := sessions.Prepare(ctx, ticketID)
 
 			Expect(err).To(MatchError(ErrAssetAccessDenied))
 			Expect(prepared).To(BeZero())
 
-			sessions.authorize = bindingsAllowAssetAccess
+			sessions.authorizer = authorizer
 			_, err = sessions.Prepare(ctx, ticketID)
 
 			Expect(err).To(MatchError(model.ErrTicketNotRedeemable))
@@ -155,22 +158,28 @@ var _ = Describe("AccessSessions", func() {
 		})
 
 		It("refuses to issue a credential after the ticket owner's access is revoked", func(ctx SpecContext) {
-			allowed := true
+			var denied error
+
 			checks := 0
-			sessions.authorize = func(_ context.Context, userID model.UserID, assetID model.AssetID) bool {
+			authorizer := sessions.authorizer
+			sessions.authorizer = assetAccessFunc(func(ctx context.Context, userID model.UserID, assetID model.AssetID) (*model.Asset, error) {
 				Expect(userID).To(Equal(alice))
 				Expect(assetID).To(Equal(asset.ID))
 
 				checks++
 
-				return allowed
-			}
+				if denied != nil {
+					return nil, denied
+				}
+
+				return authorizer.authorizeAssetAccess(ctx, userID, assetID)
+			})
 
 			ticketID := prepare(ctx, asset.ID)
 
 			Expect(checks).To(Equal(1))
 
-			allowed = false
+			denied = ErrAssetAccessDenied
 			password, err := sessions.IssueCredential(ctx, ticketID, hostKey)
 
 			Expect(err).To(MatchError(ErrAssetAccessDenied))
@@ -179,7 +188,7 @@ var _ = Describe("AccessSessions", func() {
 			Expect(engine.Fetches).To(BeZero())
 
 			// Restoring access must not revive the consumed credential claim.
-			allowed = true
+			denied = nil
 			_, err = sessions.IssueCredential(ctx, ticketID, hostKey)
 
 			Expect(err).To(MatchError(model.ErrTicketCredentialUnavailable))

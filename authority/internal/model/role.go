@@ -41,9 +41,24 @@ type Role struct {
 	Name        string
 	Permissions ProjectPermissions
 	// AssetRules say which assets of the project the holders may reach. An
-	// asset that one of the rules selects is enough. Nothing checks them yet
-	// when a user connects.
+	// asset that one of the rules selects is enough.
 	AssetRules []AssetRule
+}
+
+// SelectsAsset reports whether one of the role's asset rules selects asset.
+// It never selects an asset of another project.
+func (r *Role) SelectsAsset(asset *Asset) bool {
+	if r.ProjectID != asset.ProjectID {
+		return false
+	}
+
+	for _, rule := range r.AssetRules {
+		if rule.LabelSelector.Selects(asset.Labels) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // AssetRule lets the holders of a role reach the assets that it selects.
@@ -60,6 +75,23 @@ type LabelSelector struct {
 	// value, for the selector to select it. A selector without them selects
 	// every asset of the project.
 	MatchLabels map[string]string
+}
+
+// Selects reports whether labels hold every label of the selector with the
+// same value. A nil selector selects nothing.
+func (s *LabelSelector) Selects(labels map[string]string) bool {
+	if s == nil {
+		return false
+	}
+
+	for key, value := range s.MatchLabels {
+		found, ok := labels[key]
+		if !ok || found != value {
+			return false
+		}
+	}
+
+	return true
 }
 
 // ProjectPermissions says what the holders of a role may do with the roles,

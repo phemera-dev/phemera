@@ -139,14 +139,14 @@ func newAuthorityServers(
 	sessions := service.NewSessions(data.Sessions(), data, rnd, clk, cfg.Login.TokenLifetime)
 	logins := service.NewLogins(authenticator, sessions)
 	projects := service.NewProjects(data.Projects(), data)
-	authorizer := service.NewAuthorizer(data.Projects(), data.Roles())
+	authorizer := service.NewAuthorizer(data.Projects(), data.Roles(), data.Assets())
 	roles := service.NewRoles(authorizer, data.Projects(), data.Roles(), data)
 	engines := secretengine.NewEngines(map[string]secretengine.Engine{builtInEngineName: postgres.New(pool)})
 	assets := service.NewAssets(authorizer, data.Projects(), data.Assets(), data, engines, builtInEngineName)
 	bindings := service.NewBindings(authorizer, data.Projects(), data.Roles(), data.Users(), data.Bindings(), data)
 
-	tickets := service.NewTickets(data, clk)
-	accessSessions := service.NewAccessSessions(data, data.Assets(), engines, clk)
+	tickets := service.NewTickets(authorizer, data, clk)
+	accessSessions := service.NewAccessSessions(authorizer, data, engines, clk)
 
 	return authorityServers{
 		externalAPI: externalAPIServer(cfg.ExternalAPI.ListenAddress, externalCertificate, clk, logins, projects, roles, assets, bindings, tickets, sessions),

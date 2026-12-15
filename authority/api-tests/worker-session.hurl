@@ -19,6 +19,39 @@ HTTP 200
 [Captures]
 asset_id: jsonpath "$.id"
 
+# The user holds only the role project-administrator, which has no asset rule.
+POST {{authority}}/phemera.authority.v1.TicketService/CreateTicket
+Authorization: Bearer {{token}}
+Content-Type: application/json
+{"assetId":"{{asset_id}}"}
+HTTP 403
+[Asserts]
+jsonpath "$.code" == "permission_denied"
+jsonpath "$.message" == "access to the asset is denied"
+
+POST {{authority}}/phemera.authority.v1.RoleService/CreateRole
+Authorization: Bearer {{token}}
+Content-Type: application/json
+{"projectName":"api-tests-worker-session","name":"operator","assetRules":[{"labelSelector":{}}]}
+HTTP 200
+
+POST {{authority}}/phemera.authority.v1.BindingService/CreateBinding
+Authorization: Bearer {{token}}
+Content-Type: application/json
+{"projectName":"api-tests-worker-session","roleName":"operator","userName":"{{user}}"}
+HTTP 200
+[Captures]
+operator_binding_id: jsonpath "$.id"
+
+POST {{authority}}/phemera.authority.v1.TicketService/CreateTicket
+Authorization: Bearer {{token}}
+Content-Type: application/json
+{"assetId":"00000000-0000-4000-8000-000000000000"}
+HTTP 403
+[Asserts]
+jsonpath "$.code" == "permission_denied"
+jsonpath "$.message" == "access to the asset is denied"
+
 POST {{authority}}/phemera.authority.v1.TicketService/CreateTicket
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -70,4 +103,49 @@ Content-Type: application/json
 HTTP 404
 [Asserts]
 jsonpath "$.code" == "not_found"
+body not contains "worker-test-password"
+
+POST {{authority}}/phemera.authority.v1.TicketService/CreateTicket
+Authorization: Bearer {{token}}
+Content-Type: application/json
+{"assetId":"{{asset_id}}"}
+HTTP 200
+[Captures]
+unredeemed_ticket: jsonpath "$.id"
+
+POST {{authority}}/phemera.authority.v1.TicketService/CreateTicket
+Authorization: Bearer {{token}}
+Content-Type: application/json
+{"assetId":"{{asset_id}}"}
+HTTP 200
+[Captures]
+redeemed_ticket: jsonpath "$.id"
+
+POST {{internal_authority}}/phemera.authority.v1.WorkerSessionService/PrepareSession
+Content-Type: application/json
+{"ticket":"{{redeemed_ticket}}"}
+HTTP 200
+
+POST {{authority}}/phemera.authority.v1.BindingService/DeleteBinding
+Authorization: Bearer {{token}}
+Content-Type: application/json
+{"projectName":"api-tests-worker-session","bindingId":"{{operator_binding_id}}"}
+HTTP 200
+
+POST {{internal_authority}}/phemera.authority.v1.WorkerSessionService/PrepareSession
+Content-Type: application/json
+{"ticket":"{{unredeemed_ticket}}"}
+HTTP 403
+[Asserts]
+jsonpath "$.code" == "permission_denied"
+jsonpath "$.message" == "access to the asset is denied"
+body not contains "bastion.example"
+
+POST {{internal_authority}}/phemera.authority.v1.WorkerSessionService/IssueSessionCredential
+Content-Type: application/json
+{"ticket":"{{redeemed_ticket}}","observedHostKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0"}
+HTTP 403
+[Asserts]
+jsonpath "$.code" == "permission_denied"
+jsonpath "$.message" == "access to the asset is denied"
 body not contains "worker-test-password"

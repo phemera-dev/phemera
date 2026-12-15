@@ -24,7 +24,7 @@ var _ = Describe("Bindings", func() {
 	BeforeEach(func(ctx SpecContext) {
 		_, data := storetest.New(ctx)
 		units = data
-		authorizer := NewAuthorizer(data.Projects(), data.Roles())
+		authorizer := NewAuthorizer(data.Projects(), data.Roles(), data.Assets())
 		projects = NewProjects(data.Projects(), data)
 		roles = NewRoles(authorizer, data.Projects(), data.Roles(), data)
 		bindings = NewBindings(authorizer, data.Projects(), data.Roles(), data.Users(), data.Bindings(), data)

@@ -20,29 +20,22 @@ var (
 	ErrCredentialUnsupported = errors.New("the asset's user logs in with a private key, which a worker can't get yet")
 )
 
-// AssetFinder reads an asset by ID.
-type AssetFinder interface {
-	// FindByID returns the asset or model.ErrAssetNotFound.
-	FindByID(ctx context.Context, id model.AssetID) (*model.Asset, error)
-}
-
 // AccessSessions manages ticket redemption and credential issuance.
 type AccessSessions struct {
-	units     model.UnitFactory
-	assets    AssetFinder
-	engines   *secretengine.Engines
-	clk       clock.Service
-	authorize func(context.Context, model.UserID, model.AssetID) bool
+	authorizer assetAccessAuthorizer
+	units      model.UnitFactory
+	engines    *secretengine.Engines
+	clk        clock.Service
 }
 
 // NewAccessSessions returns an AccessSessions service.
 func NewAccessSessions(
+	authorizer assetAccessAuthorizer,
 	units model.UnitFactory,
-	assets AssetFinder,
 	engines *secretengine.Engines,
 	clk clock.Service,
 ) *AccessSessions {
-	return &AccessSessions{units: units, assets: assets, engines: engines, clk: clk, authorize: bindingsAllowAssetAccess}
+	return &AccessSessions{authorizer: authorizer, units: units, engines: engines, clk: clk}
 }
 
 // Prepare redeems an unexpired ticket once and returns the SSH target.
@@ -59,11 +52,12 @@ func (a *AccessSessions) Prepare(ctx context.Context, ticketID model.TicketID) (
 		return model.SSHTarget{}, err
 	}
 
-	if !a.authorize(ctx, ticket.UserID, ticket.AssetID) {
-		return model.SSHTarget{}, ErrAssetAccessDenied
+	asset, err := a.authorizer.authorizeAssetAccess(ctx, ticket.UserID, ticket.AssetID)
+	if err != nil {
+		return model.SSHTarget{}, err
 	}
 
-	target, err := a.sshTarget(ctx, ticket.AssetID)
+	target, err := sshTarget(asset)
 	if err != nil {
 		return model.SSHTarget{}, err
 	}
@@ -92,11 +86,12 @@ func (a *AccessSessions) IssueCredential(
 		return secret.Bytes{}, err
 	}
 
-	if !a.authorize(ctx, ticket.UserID, ticket.AssetID) {
-		return secret.Bytes{}, ErrAssetAccessDenied
+	asset, err := a.authorizer.authorizeAssetAccess(ctx, ticket.UserID, ticket.AssetID)
+	if err != nil {
+		return secret.Bytes{}, err
 	}
 
-	target, err := a.sshTarget(ctx, ticket.AssetID)
+	target, err := sshTarget(asset)
 	if err != nil {
 		return secret.Bytes{}, err
 	}
@@ -123,12 +118,7 @@ func (a *AccessSessions) IssueCredential(
 	return password, nil
 }
 
-func (a *AccessSessions) sshTarget(ctx context.Context, id model.AssetID) (model.SSHTarget, error) {
-	asset, err := a.assets.FindByID(ctx, id)
-	if err != nil {
-		return model.SSHTarget{}, err
-	}
-
+func sshTarget(asset *model.Asset) (model.SSHTarget, error) {
 	if asset.SSH == nil {
 		return model.SSHTarget{}, model.ErrAssetNotFound
 	}

@@ -43,20 +43,21 @@ var _ = Describe("WorkerSessionService", func() {
 
 		clk, setNow = clock.NewMockClock(start)
 		engines := secretengine.NewEngines(map[string]secretengine.Engine{"test-engine": postgres.New(pool)})
-		authorizer := service.NewAuthorizer(data.Projects(), data.Roles())
+		authorizer := service.NewAuthorizer(data.Projects(), data.Roles(), data.Assets())
 		assets := service.NewAssets(authorizer, data.Projects(), data.Assets(), data, engines, "test-engine")
-		tickets = service.NewTickets(data, clk)
+		tickets = service.NewTickets(authorizer, data, clk)
 		alice = storetest.AddUser(ctx, data, "alice")
 
-		_, err := service.NewProjects(data.Projects(), data).Create(ctx, alice, "payments")
+		payments, err := service.NewProjects(data.Projects(), data).Create(ctx, alice, "payments")
 		Expect(err).NotTo(HaveOccurred())
+		storetest.AddBoundAssetRole(ctx, data, payments.ID, alice, "operator", map[string]string{})
 
 		asset, err = assets.CreateSSH(ctx, alice, "payments", "host", nil,
 			model.SSHTarget{Host: "host.example.com", Port: 2222, HostKey: hostKey, UserName: "deploy"},
 			service.SSHSecretInput{Kind: model.SSHSecretKindPassword, Value: secret.NewBytes([]byte("test-password"))})
 		Expect(err).NotTo(HaveOccurred())
 
-		sessions := service.NewAccessSessions(data, data.Assets(), engines, clk)
+		sessions := service.NewAccessSessions(authorizer, data, engines, clk)
 		_, handler := authorityv1connect.NewWorkerSessionServiceHandler(NewWorkerSessionService(sessions),
 			connect.WithInterceptors(validate.NewInterceptor()))
 		server := httptest.NewServer(handler)

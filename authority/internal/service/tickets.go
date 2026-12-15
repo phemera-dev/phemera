@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/The127/go-clock"
@@ -10,27 +9,28 @@ import (
 	"github.com/phemera-dev/phemera/authority/internal/model"
 )
 
-// ErrAssetAccessDenied means the user may not access the requested asset.
-var ErrAssetAccessDenied = errors.New("access to the asset is denied")
-
 // TicketLifetime limits redemption and credential claims from ticket issuance.
 const TicketLifetime = time.Minute
 
 // Tickets issues tickets for asset access requests.
 type Tickets struct {
-	units model.UnitFactory
-	clk   clock.Service
+	authorizer assetAccessAuthorizer
+	units      model.UnitFactory
+	clk        clock.Service
 }
 
 // NewTickets returns a ticket service.
-func NewTickets(units model.UnitFactory, clk clock.Service) *Tickets {
-	return &Tickets{units: units, clk: clk}
+func NewTickets(authorizer assetAccessAuthorizer, units model.UnitFactory, clk clock.Service) *Tickets {
+	return &Tickets{authorizer: authorizer, units: units, clk: clk}
 }
 
-// Create records the authenticated user's request and returns the committed ticket.
+// Create records the authenticated user's request and returns the committed
+// ticket. It returns ErrAssetAccessDenied if no role of the user selects the
+// asset or the asset doesn't exist.
 func (t *Tickets) Create(ctx context.Context, userID model.UserID, assetID model.AssetID) (*model.Ticket, error) {
-	if !bindingsAllowAssetAccess(ctx, userID, assetID) {
-		return nil, ErrAssetAccessDenied
+	_, err := t.authorizer.authorizeAssetAccess(ctx, userID, assetID)
+	if err != nil {
+		return nil, err
 	}
 
 	id, err := model.NewTicketID()
@@ -55,9 +55,4 @@ func (t *Tickets) Create(ctx context.Context, userID model.UserID, assetID model
 	}
 
 	return ticket, nil
-}
-
-// TODO: Check asset access against the user's role bindings. Currently allows all requests.
-func bindingsAllowAssetAccess(_ context.Context, _ model.UserID, _ model.AssetID) bool {
-	return true
 }
