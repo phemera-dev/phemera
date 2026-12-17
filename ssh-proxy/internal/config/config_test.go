@@ -129,6 +129,14 @@ func TestInvalidVariableFailsWithItsNameAndTheReason(t *testing.T) {
 			variable: "PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS=:8081",
 			message:  `PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS: invalid address ":8081", want host:port`,
 		},
+		"authority address with a path": {
+			variable: "PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS=authority.example/api:8081",
+			message:  `PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS: invalid address "authority.example/api:8081", want host:port`,
+		},
+		"authority address with a user": {
+			variable: "PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS=user@authority.example:8081",
+			message:  `PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS: invalid address "user@authority.example:8081", want host:port`,
+		},
 		"authority address with a port name": {
 			variable: "PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS=authority.example:https",
 			message:  `PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS: invalid port in address "authority.example:https"`,

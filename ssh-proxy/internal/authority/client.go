@@ -14,7 +14,10 @@ import (
 	"github.com/phemera-dev/phemera/internal/secret"
 )
 
-var errNoPassword = errors.New("the authority returned no password")
+var (
+	errIncompleteHost = errors.New("the authority's answer lacks the host, the user name or the host key")
+	errNoPassword     = errors.New("the authority returned no password")
+)
 
 // Client makes the ssh-proxy's calls on the internal API of an authority.
 type Client struct {
@@ -26,7 +29,16 @@ type Client struct {
 // system trusts.
 func NewClient(address string) *Client {
 	// The internal API only serves TLS.
-	return NewClientWith(authorityinternalv1connect.NewWorkerSessionServiceClient(http.DefaultClient, "https://"+address))
+	return NewClientWith(authorityinternalv1connect.NewWorkerSessionServiceClient(newHTTPClient(), "https://"+address))
+}
+
+func newHTTPClient() *http.Client {
+	return &http.Client{
+		// Go sends the body of a request again when it follows a 307 or 308 redirect.
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
 }
 
 // NewClientWith returns a Client that makes its calls with sessions.
@@ -44,16 +56,21 @@ func (c *Client) PrepareSession(ctx context.Context, ticket secret.String) (Prep
 		return PreparedSession{}, err
 	}
 
-	port := response.Msg.GetPort()
+	answer := response.Msg
+	if answer.GetHost() == "" || answer.GetUserName() == "" || answer.GetHostKey() == "" {
+		return PreparedSession{}, errIncompleteHost
+	}
+
+	port := answer.GetPort()
 	if port < 1 || port > math.MaxUint16 {
 		return PreparedSession{}, fmt.Errorf("the authority returned %d as the host's port, which is no TCP port", port)
 	}
 
 	return PreparedSession{
-		Host:     response.Msg.GetHost(),
+		Host:     answer.GetHost(),
 		Port:     uint16(port),
-		UserName: response.Msg.GetUserName(),
-		HostKey:  response.Msg.GetHostKey(),
+		UserName: answer.GetUserName(),
+		HostKey:  answer.GetHostKey(),
 	}, nil
 }
 
@@ -70,7 +87,7 @@ func (c *Client) IssueSessionCredential(ctx context.Context, ticket secret.Strin
 	}
 
 	password, ok := response.Msg.GetCredential().(*authorityinternalv1.IssueSessionCredentialResponse_Password)
-	if !ok {
+	if !ok || password.Password == "" {
 		return secret.String{}, errNoPassword
 	}
 

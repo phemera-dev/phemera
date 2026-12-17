@@ -46,11 +46,11 @@ SSL_CERT_FILE=dev/tls/ca.pem \
 bin/ssh-proxy
 ```
 
-This ssh-proxy asks the authority which host a ticket is for, and trusts the CA of the development environment.
+The second ssh-proxy listens on port 2023 and trusts the CA of the development environment.
 
 With the address set, the ssh-proxy redeems each ticket with the authority's `PrepareSession` call, which names the host, the user to log in as and the host key to expect. After the host presented that key, the ssh-proxy fetches the password with `IssueSessionCredential`. If the authority refuses a call or doesn't answer, the ssh-proxy opens no session.
 
-The ssh-proxy calls the internal API over TLS and checks the authority's certificate against the CAs that the system trusts. On Linux, `SSL_CERT_FILE` names a file with the CAs to trust instead. The ssh-proxy has no certificate of its own yet, so the authority has to accept callers without one. [The authority's settings](../authority/config.md) describe how.
+The ssh-proxy calls the internal API over TLS and checks the authority's certificate against the CAs that the system trusts. On Linux, it also trusts the CAs in the file that `SSL_CERT_FILE` names. The ssh-proxy has no certificate of its own yet, so the authority has to accept callers without one. [The authority's settings](../authority/config.md) describe how.
 
 Note that no session opens this way yet. The authority only redeems a ticket that it issued, and the ssh-proxy still reads a ticket as the fingerprint of the client's key.
 

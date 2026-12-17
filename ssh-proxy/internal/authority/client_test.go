@@ -74,6 +74,34 @@ func TestPrepareSessionFailsForAPortThatIsNoTCPPort(t *testing.T) {
 	}
 }
 
+func TestPrepareSessionFailsForAnAnswerThatLacksAPartOfTheHost(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]func(*authorityinternalv1.PrepareSessionResponse){
+		"host":      func(answer *authorityinternalv1.PrepareSessionResponse) { answer.Host = "" },
+		"user name": func(answer *authorityinternalv1.PrepareSessionResponse) { answer.UserName = "" },
+		"host key":  func(answer *authorityinternalv1.PrepareSessionResponse) { answer.HostKey = "" },
+	}
+
+	for name, remove := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// arrange
+			answer := preparedSession(22)
+			remove(answer)
+
+			client := authority.NewClientWith(&workerSessions{prepared: answer})
+
+			// act
+			_, err := client.PrepareSession(t.Context(), secret.New("the-ticket"))
+
+			// assert
+			require.EqualError(t, err, "the authority's answer lacks the host, the user name or the host key")
+		})
+	}
+}
+
 func TestPrepareSessionFailsWhenTheAuthorityRefusesTheTicket(t *testing.T) {
 	t.Parallel()
 
@@ -121,14 +149,25 @@ func TestIssueSessionCredentialReturnsThePassword(t *testing.T) {
 func TestIssueSessionCredentialFailsForAnAnswerWithoutAPassword(t *testing.T) {
 	t.Parallel()
 
-	// arrange
-	client := authority.NewClientWith(&workerSessions{credential: &authorityinternalv1.IssueSessionCredentialResponse{}})
+	tests := map[string]*authorityinternalv1.IssueSessionCredentialResponse{
+		"no credential":     {},
+		"an empty password": passwordCredential(""),
+	}
 
-	// act
-	_, err := client.IssueSessionCredential(t.Context(), secret.New("the-ticket"), hostKey)
+	for name, answer := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 
-	// assert
-	require.EqualError(t, err, "the authority returned no password")
+			// arrange
+			client := authority.NewClientWith(&workerSessions{credential: answer})
+
+			// act
+			_, err := client.IssueSessionCredential(t.Context(), secret.New("the-ticket"), hostKey)
+
+			// assert
+			require.EqualError(t, err, "the authority returned no password")
+		})
+	}
 }
 
 func TestIssueSessionCredentialFailsWhenTheAuthorityRefuses(t *testing.T) {

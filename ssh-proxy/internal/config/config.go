@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -116,6 +117,12 @@ func checkAddress(value string) error {
 	number, err := strconv.ParseUint(port, 10, 16)
 	if err != nil || number == 0 {
 		return fmt.Errorf("invalid port in address %q", value)
+	}
+
+	// net.SplitHostPort takes a user, a path, a query and a fragment as parts of the host.
+	parsed, err := url.Parse("//" + value)
+	if err != nil || parsed.Host != value {
+		return fmt.Errorf("invalid address %q, want host:port", value)
 	}
 
 	return nil
