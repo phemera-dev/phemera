@@ -169,7 +169,6 @@ func (s *Server) handle(ctx context.Context, connection net.Conn) {
 		_ = host.Close()
 	})
 
-	logger = logger.With("session_id", string(session.SessionID))
 	logger.Info("session opened", "user_name", session.UserName)
 
 	var relays sync.WaitGroup
@@ -271,10 +270,10 @@ func (s *Server) openHost(ctx context.Context, admissionTicket secret.String) (*
 		UserName: session.UserName,
 		HostKey:  session.HostKey,
 	}, func(ctx context.Context, observedHostKey string) (secret.String, error) {
-		return s.sessions.IssueSessionCredential(ctx, session.SessionID, observedHostKey)
+		return s.sessions.IssueSessionCredential(ctx, admissionTicket, observedHostKey)
 	})
 	if err != nil {
-		return nil, authority.PreparedSession{}, fmt.Errorf("session %s: %w", session.SessionID, err)
+		return nil, authority.PreparedSession{}, err
 	}
 
 	return host, session, nil

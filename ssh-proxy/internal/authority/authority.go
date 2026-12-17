@@ -8,13 +8,9 @@ import (
 	"github.com/phemera-dev/phemera/internal/secret"
 )
 
-// SessionID identifies a session at the authority.
-type SessionID string
-
-// PreparedSession is what the authority returns for a ticket: the session and
-// the SSH host to connect to. It holds nothing to log in with.
+// PreparedSession is what the authority returns for a ticket: the SSH host to
+// connect to. It holds nothing to log in with.
 type PreparedSession struct {
-	SessionID SessionID
 	// Host is the SSH host's DNS name or IP address.
 	Host string
 	Port uint16
@@ -29,12 +25,13 @@ type PreparedSession struct {
 // ssh-proxy makes them. The ssh-proxy logs their errors, so an error must
 // hold neither the ticket nor the password.
 type Sessions interface {
-	// PrepareSession redeems the ticket and returns the session and the SSH
-	// host to connect to.
+	// PrepareSession redeems the ticket and returns the SSH host to connect
+	// to.
 	PrepareSession(ctx context.Context, ticket secret.String) (PreparedSession, error)
 
-	// IssueSessionCredential returns the password to log in to the session's
-	// host with. observedHostKey is the public key that the host presented,
-	// in the form of PreparedSession.HostKey.
-	IssueSessionCredential(ctx context.Context, sessionID SessionID, observedHostKey string) (secret.String, error)
+	// IssueSessionCredential returns the password to log in to the host
+	// with. ticket is the ticket that PrepareSession redeemed, which names
+	// the session. observedHostKey is the public key that the host
+	// presented, in the form of PreparedSession.HostKey.
+	IssueSessionCredential(ctx context.Context, ticket secret.String, observedHostKey string) (secret.String, error)
 }
