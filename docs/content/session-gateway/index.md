@@ -1,6 +1,8 @@
 # session-gateway
 
-The session-gateway accepts HTTP/1.1 `CONNECT` requests over TLS. It sends the ticket from the `Authorization: Bearer <ticket>` header to the configured [ssh-proxy](../ssh-proxy/index.md) in the preamble the worker expects. It then relays SSH in both directions. The address in the request never determines which worker the gateway connects to.
+The session-gateway is the planned public entry point for sessions. Its role is to validate admission tickets and route sessions to workers. It must not connect to target assets, retrieve target credentials or call `WorkerSessionService`. The [ssh-proxy](../ssh-proxy/index.md) handles SSH, verifies the target host key and logs in to the target. Today, `phemera connect` still connects directly to the ssh-proxy.
+
+The session-gateway accepts HTTP/1.1 `CONNECT` requests over TLS. It sends the ticket from the `Authorization: Bearer <ticket>` header to the configured ssh-proxy in the preamble the worker expects. It then relays SSH in both directions. The address in the request never determines which worker the gateway connects to.
 
 Only run this prototype in development. The gateway checks the ticket's format. The ssh-proxy expects the fingerprint of the client's SSH key and checks that the client holds the key. Neither component checks the authority's signature yet. The connection from the gateway to the worker runs without TLS.
 
