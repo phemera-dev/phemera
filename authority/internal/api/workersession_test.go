@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
+	authorityinternalv1 "github.com/phemera-dev/phemera/gen/phemera/authorityinternal/v1"
 )
 
 func TestIssueSessionCredentialRejectsAnInvalidTicketID(t *testing.T) {
@@ -15,7 +15,7 @@ func TestIssueSessionCredentialRejectsAnInvalidTicketID(t *testing.T) {
 
 	// arrange
 	api := NewWorkerSessionService(nil)
-	request := connect.NewRequest(&authorityv1.IssueSessionCredentialRequest{Ticket: "invalid"})
+	request := connect.NewRequest(&authorityinternalv1.IssueSessionCredentialRequest{Ticket: "invalid"})
 
 	// act
 	response, err := api.IssueSessionCredential(t.Context(), request)

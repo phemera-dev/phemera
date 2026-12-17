@@ -2,9 +2,9 @@
 // versions:
 // 	protoc-gen-go v1.36.12
 // 	protoc        (unknown)
-// source: phemera/authority/v1/worker_session.proto
+// source: phemera/authority/internal/v1/worker_session.proto
 
-package authorityv1
+package authorityinternalv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
@@ -36,7 +36,7 @@ type PrepareSessionRequest struct {
 
 func (x *PrepareSessionRequest) Reset() {
 	*x = PrepareSessionRequest{}
-	mi := &file_phemera_authority_v1_worker_session_proto_msgTypes[0]
+	mi := &file_phemera_authority_internal_v1_worker_session_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -48,7 +48,7 @@ func (x *PrepareSessionRequest) String() string {
 func (*PrepareSessionRequest) ProtoMessage() {}
 
 func (x *PrepareSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_phemera_authority_v1_worker_session_proto_msgTypes[0]
+	mi := &file_phemera_authority_internal_v1_worker_session_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -61,7 +61,7 @@ func (x *PrepareSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareSessionRequest.ProtoReflect.Descriptor instead.
 func (*PrepareSessionRequest) Descriptor() ([]byte, []int) {
-	return file_phemera_authority_v1_worker_session_proto_rawDescGZIP(), []int{0}
+	return file_phemera_authority_internal_v1_worker_session_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *PrepareSessionRequest) GetTicket() string {
@@ -89,7 +89,7 @@ type PrepareSessionResponse struct {
 
 func (x *PrepareSessionResponse) Reset() {
 	*x = PrepareSessionResponse{}
-	mi := &file_phemera_authority_v1_worker_session_proto_msgTypes[1]
+	mi := &file_phemera_authority_internal_v1_worker_session_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -101,7 +101,7 @@ func (x *PrepareSessionResponse) String() string {
 func (*PrepareSessionResponse) ProtoMessage() {}
 
 func (x *PrepareSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_phemera_authority_v1_worker_session_proto_msgTypes[1]
+	mi := &file_phemera_authority_internal_v1_worker_session_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -114,7 +114,7 @@ func (x *PrepareSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareSessionResponse.ProtoReflect.Descriptor instead.
 func (*PrepareSessionResponse) Descriptor() ([]byte, []int) {
-	return file_phemera_authority_v1_worker_session_proto_rawDescGZIP(), []int{1}
+	return file_phemera_authority_internal_v1_worker_session_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *PrepareSessionResponse) GetHost() string {
@@ -161,7 +161,7 @@ type IssueSessionCredentialRequest struct {
 
 func (x *IssueSessionCredentialRequest) Reset() {
 	*x = IssueSessionCredentialRequest{}
-	mi := &file_phemera_authority_v1_worker_session_proto_msgTypes[2]
+	mi := &file_phemera_authority_internal_v1_worker_session_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -173,7 +173,7 @@ func (x *IssueSessionCredentialRequest) String() string {
 func (*IssueSessionCredentialRequest) ProtoMessage() {}
 
 func (x *IssueSessionCredentialRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_phemera_authority_v1_worker_session_proto_msgTypes[2]
+	mi := &file_phemera_authority_internal_v1_worker_session_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -186,7 +186,7 @@ func (x *IssueSessionCredentialRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IssueSessionCredentialRequest.ProtoReflect.Descriptor instead.
 func (*IssueSessionCredentialRequest) Descriptor() ([]byte, []int) {
-	return file_phemera_authority_v1_worker_session_proto_rawDescGZIP(), []int{2}
+	return file_phemera_authority_internal_v1_worker_session_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *IssueSessionCredentialRequest) GetTicket() string {
@@ -219,7 +219,7 @@ type IssueSessionCredentialResponse struct {
 
 func (x *IssueSessionCredentialResponse) Reset() {
 	*x = IssueSessionCredentialResponse{}
-	mi := &file_phemera_authority_v1_worker_session_proto_msgTypes[3]
+	mi := &file_phemera_authority_internal_v1_worker_session_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -231,7 +231,7 @@ func (x *IssueSessionCredentialResponse) String() string {
 func (*IssueSessionCredentialResponse) ProtoMessage() {}
 
 func (x *IssueSessionCredentialResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_phemera_authority_v1_worker_session_proto_msgTypes[3]
+	mi := &file_phemera_authority_internal_v1_worker_session_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -244,7 +244,7 @@ func (x *IssueSessionCredentialResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IssueSessionCredentialResponse.ProtoReflect.Descriptor instead.
 func (*IssueSessionCredentialResponse) Descriptor() ([]byte, []int) {
-	return file_phemera_authority_v1_worker_session_proto_rawDescGZIP(), []int{3}
+	return file_phemera_authority_internal_v1_worker_session_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *IssueSessionCredentialResponse) GetCredential() isIssueSessionCredentialResponse_Credential {
@@ -274,11 +274,11 @@ type IssueSessionCredentialResponse_Password struct {
 
 func (*IssueSessionCredentialResponse_Password) isIssueSessionCredentialResponse_Credential() {}
 
-var File_phemera_authority_v1_worker_session_proto protoreflect.FileDescriptor
+var File_phemera_authority_internal_v1_worker_session_proto protoreflect.FileDescriptor
 
-const file_phemera_authority_v1_worker_session_proto_rawDesc = "" +
+const file_phemera_authority_internal_v1_worker_session_proto_rawDesc = "" +
 	"\n" +
-	")phemera/authority/v1/worker_session.proto\x12\x14phemera.authority.v1\x1a\x1bbuf/validate/validate.proto\";\n" +
+	"2phemera/authority/internal/v1/worker_session.proto\x12\x1dphemera.authority.internal.v1\x1a\x1bbuf/validate/validate.proto\";\n" +
 	"\x15PrepareSessionRequest\x12\"\n" +
 	"\x06ticket\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05 \x01(\x80 R\x06ticket\"\x8a\x01\n" +
@@ -295,35 +295,35 @@ const file_phemera_authority_v1_worker_session_proto_rawDesc = "" +
 	"\x1eIssueSessionCredentialResponse\x12\x1c\n" +
 	"\bpassword\x18\x01 \x01(\tH\x00R\bpasswordB\f\n" +
 	"\n" +
-	"credential2\x89\x02\n" +
-	"\x14WorkerSessionService\x12k\n" +
-	"\x0ePrepareSession\x12+.phemera.authority.v1.PrepareSessionRequest\x1a,.phemera.authority.v1.PrepareSessionResponse\x12\x83\x01\n" +
-	"\x16IssueSessionCredential\x123.phemera.authority.v1.IssueSessionCredentialRequest\x1a4.phemera.authority.v1.IssueSessionCredentialResponseBEZCgithub.com/phemera-dev/phemera/gen/phemera/authority/v1;authorityv1b\x06proto3"
+	"credential2\xad\x02\n" +
+	"\x14WorkerSessionService\x12}\n" +
+	"\x0ePrepareSession\x124.phemera.authority.internal.v1.PrepareSessionRequest\x1a5.phemera.authority.internal.v1.PrepareSessionResponse\x12\x95\x01\n" +
+	"\x16IssueSessionCredential\x12<.phemera.authority.internal.v1.IssueSessionCredentialRequest\x1a=.phemera.authority.internal.v1.IssueSessionCredentialResponseBUZSgithub.com/phemera-dev/phemera/gen/phemera/authorityinternal/v1;authorityinternalv1b\x06proto3"
 
 var (
-	file_phemera_authority_v1_worker_session_proto_rawDescOnce sync.Once
-	file_phemera_authority_v1_worker_session_proto_rawDescData []byte
+	file_phemera_authority_internal_v1_worker_session_proto_rawDescOnce sync.Once
+	file_phemera_authority_internal_v1_worker_session_proto_rawDescData []byte
 )
 
-func file_phemera_authority_v1_worker_session_proto_rawDescGZIP() []byte {
-	file_phemera_authority_v1_worker_session_proto_rawDescOnce.Do(func() {
-		file_phemera_authority_v1_worker_session_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_phemera_authority_v1_worker_session_proto_rawDesc), len(file_phemera_authority_v1_worker_session_proto_rawDesc)))
+func file_phemera_authority_internal_v1_worker_session_proto_rawDescGZIP() []byte {
+	file_phemera_authority_internal_v1_worker_session_proto_rawDescOnce.Do(func() {
+		file_phemera_authority_internal_v1_worker_session_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_phemera_authority_internal_v1_worker_session_proto_rawDesc), len(file_phemera_authority_internal_v1_worker_session_proto_rawDesc)))
 	})
-	return file_phemera_authority_v1_worker_session_proto_rawDescData
+	return file_phemera_authority_internal_v1_worker_session_proto_rawDescData
 }
 
-var file_phemera_authority_v1_worker_session_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
-var file_phemera_authority_v1_worker_session_proto_goTypes = []any{
-	(*PrepareSessionRequest)(nil),          // 0: phemera.authority.v1.PrepareSessionRequest
-	(*PrepareSessionResponse)(nil),         // 1: phemera.authority.v1.PrepareSessionResponse
-	(*IssueSessionCredentialRequest)(nil),  // 2: phemera.authority.v1.IssueSessionCredentialRequest
-	(*IssueSessionCredentialResponse)(nil), // 3: phemera.authority.v1.IssueSessionCredentialResponse
+var file_phemera_authority_internal_v1_worker_session_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_phemera_authority_internal_v1_worker_session_proto_goTypes = []any{
+	(*PrepareSessionRequest)(nil),          // 0: phemera.authority.internal.v1.PrepareSessionRequest
+	(*PrepareSessionResponse)(nil),         // 1: phemera.authority.internal.v1.PrepareSessionResponse
+	(*IssueSessionCredentialRequest)(nil),  // 2: phemera.authority.internal.v1.IssueSessionCredentialRequest
+	(*IssueSessionCredentialResponse)(nil), // 3: phemera.authority.internal.v1.IssueSessionCredentialResponse
 }
-var file_phemera_authority_v1_worker_session_proto_depIdxs = []int32{
-	0, // 0: phemera.authority.v1.WorkerSessionService.PrepareSession:input_type -> phemera.authority.v1.PrepareSessionRequest
-	2, // 1: phemera.authority.v1.WorkerSessionService.IssueSessionCredential:input_type -> phemera.authority.v1.IssueSessionCredentialRequest
-	1, // 2: phemera.authority.v1.WorkerSessionService.PrepareSession:output_type -> phemera.authority.v1.PrepareSessionResponse
-	3, // 3: phemera.authority.v1.WorkerSessionService.IssueSessionCredential:output_type -> phemera.authority.v1.IssueSessionCredentialResponse
+var file_phemera_authority_internal_v1_worker_session_proto_depIdxs = []int32{
+	0, // 0: phemera.authority.internal.v1.WorkerSessionService.PrepareSession:input_type -> phemera.authority.internal.v1.PrepareSessionRequest
+	2, // 1: phemera.authority.internal.v1.WorkerSessionService.IssueSessionCredential:input_type -> phemera.authority.internal.v1.IssueSessionCredentialRequest
+	1, // 2: phemera.authority.internal.v1.WorkerSessionService.PrepareSession:output_type -> phemera.authority.internal.v1.PrepareSessionResponse
+	3, // 3: phemera.authority.internal.v1.WorkerSessionService.IssueSessionCredential:output_type -> phemera.authority.internal.v1.IssueSessionCredentialResponse
 	2, // [2:4] is the sub-list for method output_type
 	0, // [0:2] is the sub-list for method input_type
 	0, // [0:0] is the sub-list for extension type_name
@@ -331,29 +331,29 @@ var file_phemera_authority_v1_worker_session_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for field type_name
 }
 
-func init() { file_phemera_authority_v1_worker_session_proto_init() }
-func file_phemera_authority_v1_worker_session_proto_init() {
-	if File_phemera_authority_v1_worker_session_proto != nil {
+func init() { file_phemera_authority_internal_v1_worker_session_proto_init() }
+func file_phemera_authority_internal_v1_worker_session_proto_init() {
+	if File_phemera_authority_internal_v1_worker_session_proto != nil {
 		return
 	}
-	file_phemera_authority_v1_worker_session_proto_msgTypes[3].OneofWrappers = []any{
+	file_phemera_authority_internal_v1_worker_session_proto_msgTypes[3].OneofWrappers = []any{
 		(*IssueSessionCredentialResponse_Password)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_phemera_authority_v1_worker_session_proto_rawDesc), len(file_phemera_authority_v1_worker_session_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_phemera_authority_internal_v1_worker_session_proto_rawDesc), len(file_phemera_authority_internal_v1_worker_session_proto_rawDesc)),
 			NumEnums:      0,
 			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_phemera_authority_v1_worker_session_proto_goTypes,
-		DependencyIndexes: file_phemera_authority_v1_worker_session_proto_depIdxs,
-		MessageInfos:      file_phemera_authority_v1_worker_session_proto_msgTypes,
+		GoTypes:           file_phemera_authority_internal_v1_worker_session_proto_goTypes,
+		DependencyIndexes: file_phemera_authority_internal_v1_worker_session_proto_depIdxs,
+		MessageInfos:      file_phemera_authority_internal_v1_worker_session_proto_msgTypes,
 	}.Build()
-	File_phemera_authority_v1_worker_session_proto = out.File
-	file_phemera_authority_v1_worker_session_proto_goTypes = nil
-	file_phemera_authority_v1_worker_session_proto_depIdxs = nil
+	File_phemera_authority_internal_v1_worker_session_proto = out.File
+	file_phemera_authority_internal_v1_worker_session_proto_goTypes = nil
+	file_phemera_authority_internal_v1_worker_session_proto_depIdxs = nil
 }

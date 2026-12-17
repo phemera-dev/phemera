@@ -9,7 +9,7 @@ import (
 
 	"github.com/phemera-dev/phemera/authority/internal/model"
 	"github.com/phemera-dev/phemera/authority/internal/service"
-	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
+	authorityinternalv1 "github.com/phemera-dev/phemera/gen/phemera/authorityinternal/v1"
 )
 
 // WorkerSessionService is the internal API for worker session setup.
@@ -26,8 +26,8 @@ func NewWorkerSessionService(sessions *service.AccessSessions) *WorkerSessionSer
 // PrepareSession redeems the ticket and returns the SSH host of its asset.
 func (s *WorkerSessionService) PrepareSession(
 	ctx context.Context,
-	req *connect.Request[authorityv1.PrepareSessionRequest],
-) (*connect.Response[authorityv1.PrepareSessionResponse], error) {
+	req *connect.Request[authorityinternalv1.PrepareSessionRequest],
+) (*connect.Response[authorityinternalv1.PrepareSessionResponse], error) {
 	// Tickets are currently opaque UUIDs.
 	ticketID, err := uuid.Parse(req.Msg.GetTicket())
 	if err != nil {
@@ -39,7 +39,7 @@ func (s *WorkerSessionService) PrepareSession(
 		return nil, clientError(err)
 	}
 
-	return connect.NewResponse(&authorityv1.PrepareSessionResponse{
+	return connect.NewResponse(&authorityinternalv1.PrepareSessionResponse{
 		Host:     target.Host,
 		Port:     uint32(target.Port),
 		UserName: target.UserName,
@@ -50,8 +50,8 @@ func (s *WorkerSessionService) PrepareSession(
 // IssueSessionCredential returns the password after host-key verification.
 func (s *WorkerSessionService) IssueSessionCredential(
 	ctx context.Context,
-	req *connect.Request[authorityv1.IssueSessionCredentialRequest],
-) (*connect.Response[authorityv1.IssueSessionCredentialResponse], error) {
+	req *connect.Request[authorityinternalv1.IssueSessionCredentialRequest],
+) (*connect.Response[authorityinternalv1.IssueSessionCredentialResponse], error) {
 	ticketID, err := uuid.Parse(req.Msg.GetTicket())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("ticket must be a UUID"))
@@ -62,7 +62,7 @@ func (s *WorkerSessionService) IssueSessionCredential(
 		return nil, clientError(err)
 	}
 
-	return connect.NewResponse(&authorityv1.IssueSessionCredentialResponse{
-		Credential: &authorityv1.IssueSessionCredentialResponse_Password{Password: string(password.Reveal())},
+	return connect.NewResponse(&authorityinternalv1.IssueSessionCredentialResponse{
+		Credential: &authorityinternalv1.IssueSessionCredentialResponse_Password{Password: string(password.Reveal())},
 	}), nil
 }

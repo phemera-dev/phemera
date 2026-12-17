@@ -1,17 +1,13 @@
-# API reference
+{{- define "service"}}
+{{.heading}} {{.service.FullName}} { #{{.service.FullName}} }
 
-This page is generated from the comments in the `.proto` files in `proto/`. Clients call the API with [Connect](https://connectrpc.com/), gRPC or gRPC-Web. A JSON request with a field that the method's request type doesn't have, like a mistyped field name, fails with `invalid_argument`.
-{{range .Files}}{{range .Services}}
-## {{.FullName}} { #{{.FullName}} }
-
-{{.Description}}
+{{.service.Description}}
 
 | Method | Request | Response | Description |
 | ------ | ------- | -------- | ----------- |
-{{range .Methods}}| `{{.Name}}` | [{{.RequestFullType}}](#{{.RequestFullType}}) | [{{.ResponseFullType}}](#{{.ResponseFullType}}) | {{nobr .Description | replace "|" "\\|"}} |
-{{end}}{{end}}{{end}}
-## Types
-{{range .Files}}{{range .Messages}}
+{{range .service.Methods}}| `{{.Name}}` | [{{.RequestFullType}}](#{{.RequestFullType}}) | [{{.ResponseFullType}}](#{{.ResponseFullType}}) | {{nobr .Description | replace "|" "\\|"}} |
+{{end}}{{end -}}
+{{- define "message"}}
 ### {{.FullName}} { #{{.FullName}} }
 
 {{.Description}}
@@ -19,7 +15,8 @@ This page is generated from the comments in the `.proto` files in `proto/`. Clie
 | Field | Type | Description | Rules |
 | ----- | ---- | ----------- | ----- |
 {{range .Fields}}{{$parts := splitList "\n\nRules: " .Description}}| `{{.Name}}` | `{{if .Label}}{{.Label}} {{end}}{{.FullType}}` | {{nobr (first $parts | trim) | replace "|" "\\|"}} | {{if gt (len $parts) 1}}{{nobr (last $parts | trim) | replace "|" "\\|"}}{{end}} |
-{{end}}{{end}}{{end}}{{end}}{{range .Files}}{{range .Enums}}
+{{end}}{{end}}{{end -}}
+{{- define "enum"}}
 ### {{.FullName}} { #{{.FullName}} }
 
 {{.Description}}
@@ -27,4 +24,15 @@ This page is generated from the comments in the `.proto` files in `proto/`. Clie
 | Value | Number | Description |
 | ----- | ------ | ----------- |
 {{range .Values}}| `{{.Name}}` | {{.Number}} | {{nobr .Description | replace "|" "\\|"}} |
-{{end}}{{end}}{{end}}
+{{end}}{{end -}}
+{{- $internal := "phemera.authority.internal.v1" -}}
+# API reference
+
+This page is generated from the comments in the `.proto` files in `proto/`. Clients call the API with [Connect](https://connectrpc.com/), gRPC or gRPC-Web. A JSON request with a field that the method's request type doesn't have, like a mistyped field name, fails with `invalid_argument`.
+{{range .Files}}{{if ne .Package $internal}}{{range .Services}}{{template "service" dict "heading" "##" "service" .}}{{end}}{{end}}{{end}}
+## Types
+{{range .Files}}{{if ne .Package $internal}}{{range .Messages}}{{template "message" .}}{{end}}{{end}}{{end}}{{range .Files}}{{if ne .Package $internal}}{{range .Enums}}{{template "enum" .}}{{end}}{{end}}{{end}}
+## Internal API { #internal-api }
+
+The authority serves the package `{{$internal}}` on its internal API. phemera's other components, like the ssh-proxy, call it. Users don't. [Configuration](../authority/config.md) describes both APIs.
+{{range .Files}}{{if eq .Package $internal}}{{range .Services}}{{template "service" dict "heading" "###" "service" .}}{{end}}{{range .Messages}}{{template "message" .}}{{end}}{{range .Enums}}{{template "enum" .}}{{end}}{{end}}{{end}}

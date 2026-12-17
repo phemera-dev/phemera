@@ -65,6 +65,10 @@ Then run `just` to see the recipes, for example `just build` and `just ci`. Note
 
 Report bugs and suggest features in [GitHub issues](https://github.com/phemera-dev/phemera/issues). Contributions are welcome. Before you open a pull request, read [CONTRIBUTING.md](CONTRIBUTING.md). It explains how to propose a change, how to title your pull request, how to sign off your commits and how you may use AI tools.
 
+## Glossary
+
+An explanation for all the terms encountered when interacting with Phemera can be found in the [Glossary](docs/content/glossary.md).
+
 ## Security
 
 phemera controls access to infrastructure. If you find a vulnerability, don't open a public issue. Report it privately as described in [SECURITY.md](SECURITY.md).
