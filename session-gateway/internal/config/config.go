@@ -16,6 +16,8 @@ import (
 const (
 	envPrefix = "PHEMERA_SESSION_GATEWAY__"
 
+	sshProxyAddress = "SSH_PROXY_ADDRESS"
+
 	listenAddress = "LISTEN_ADDRESS"
 	tlsCertFile   = "TLS__CERT_FILE"
 	tlsKeyFile    = "TLS__KEY_FILE"
@@ -25,6 +27,8 @@ const (
 
 // Config holds the session-gateway's settings.
 type Config struct {
+	SSHProxyAddress string
+
 	// ListenAddress is the host and port that the session-gateway serves
 	// HTTPS on.
 	ListenAddress string
@@ -50,6 +54,8 @@ type Log struct {
 func Load(environ []string) (Config, error) {
 	// tls.crt and tls.key are the file names in a Kubernetes TLS Secret.
 	values := map[string]string{
+		sshProxyAddress: "127.0.0.1:2022",
+
 		listenAddress: "127.0.0.1:8443",
 		tlsCertFile:   "/etc/phemera/session-gateway/tls/tls.crt",
 		tlsKeyFile:    "/etc/phemera/session-gateway/tls/tls.key",
@@ -87,6 +93,7 @@ func Load(environ []string) (Config, error) {
 		}
 	}
 
+	check(sshProxyAddress, checkProxyAddress(values[sshProxyAddress]))
 	check(listenAddress, checkListenAddress(values[listenAddress]))
 
 	level, err := parseLogLevel(values[logLevel])
@@ -100,10 +107,26 @@ func Load(environ []string) (Config, error) {
 	}
 
 	return Config{
+		SSHProxyAddress: values[sshProxyAddress],
+
 		ListenAddress: values[listenAddress],
 		TLS:           TLS{CertFile: values[tlsCertFile], KeyFile: values[tlsKeyFile]},
 		Log:           Log{Level: level, Format: format},
 	}, nil
+}
+
+func checkProxyAddress(value string) error {
+	host, port, err := net.SplitHostPort(value)
+	if err != nil || host == "" || strings.ContainsAny(host, " /?#@\t\r\n") {
+		return fmt.Errorf("invalid ssh-proxy address %q, want host:port", value)
+	}
+
+	number, err := strconv.ParseUint(port, 10, 16)
+	if err != nil || number == 0 {
+		return fmt.Errorf("invalid port in ssh-proxy address %q", value)
+	}
+
+	return nil
 }
 
 func checkListenAddress(value string) error {

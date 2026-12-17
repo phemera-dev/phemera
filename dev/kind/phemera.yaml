@@ -157,6 +157,8 @@ spec:
           image: localhost/phemera-session-gateway:latest
           imagePullPolicy: Never
           env:
+            - name: PHEMERA_SESSION_GATEWAY__SSH_PROXY_ADDRESS
+              value: ssh-proxy:2022
             - name: PHEMERA_SESSION_GATEWAY__LOG__FORMAT
               value: text
           volumeMounts:

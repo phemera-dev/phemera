@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/The127/go-clock"
+
 	"github.com/phemera-dev/phemera/internal/certreload"
 	"github.com/phemera-dev/phemera/internal/systemd"
 	"github.com/phemera-dev/phemera/session-gateway/internal/config"
@@ -18,7 +20,7 @@ import (
 const shutdownTimeout = 10 * time.Second
 
 // Run serves HTTPS on the listen address of cfg until ctx ends or serving
-// fails. It answers every request with 404 and picks up new certificate
+// fails. It relays CONNECT requests and picks up new certificate
 // files without a restart.
 func Run(ctx context.Context, cfg config.Config) error {
 	certificate, err := certreload.Load(cfg.TLS.CertFile, cfg.TLS.KeyFile)
@@ -50,7 +52,7 @@ func Run(ctx context.Context, cfg config.Config) error {
 	go certificate.Watch(watching)
 
 	server := &http.Server{
-		Handler:           http.NotFoundHandler(),
+		Handler:           gateway{clk: clock.NewSystemClock(), ctx: ctx, proxy: cfg.SSHProxyAddress},
 		TLSConfig:         &tls.Config{GetCertificate: certificate.Get},
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
