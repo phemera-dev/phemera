@@ -6,13 +6,17 @@ import (
 	"context"
 	"crypto/ed25519"
 	"encoding/pem"
+	"errors"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"golang.org/x/crypto/ssh"
 
 	"github.com/phemera-dev/phemera/authority/internal/model"
 	"github.com/phemera-dev/phemera/authority/internal/sshkey"
+	"github.com/phemera-dev/phemera/authority/internal/store"
 	"github.com/phemera-dev/phemera/authority/internal/storetest"
 	"github.com/phemera-dev/phemera/internal/secret"
 	"github.com/phemera-dev/phemera/internal/secretengine"
@@ -23,6 +27,8 @@ var _ = Describe("Assets", func() {
 	const hostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0"
 
 	var (
+		pool        *pgxpool.Pool
+		data        *store.Store
 		units       model.UnitFactory
 		projects    *Projects
 		assets      *Assets
@@ -33,7 +39,7 @@ var _ = Describe("Assets", func() {
 	)
 
 	BeforeEach(func(ctx SpecContext) {
-		_, data := storetest.New(ctx)
+		pool, data = storetest.New(ctx)
 		units = data
 		projects = NewProjects(data.Projects(), data)
 		engine = &enginetest.FakeEngine{Values: map[secretengine.Reference][]byte{}}
@@ -76,10 +82,11 @@ var _ = Describe("Assets", func() {
 				UserName: "deploy",
 				Secret: model.StoredSSHSecret{
 					EngineName: "test-engine",
-					Reference:  "reference-1",
+					Reference:  asset.SSH.Secret.Reference,
 					Kind:       model.SSHSecretKindPassword,
 				},
 			}))
+			Expect(engine.Values).To(HaveKey(secretengine.Reference(asset.SSH.Secret.Reference)))
 			Expect(assets.List(ctx, "payments")).To(ConsistOf(asset))
 		})
 
@@ -114,6 +121,7 @@ var _ = Describe("Assets", func() {
 
 				Expect(err).To(MatchError(ErrPermissionDenied))
 				Expect(engine.Values).To(BeEmpty())
+				Expect(storetest.TrackedSecrets(ctx, pool)).To(BeEmpty())
 				Expect(assets.List(ctx, "payments")).To(BeEmpty())
 			},
 			Entry("without a role in the project", nil),
@@ -218,21 +226,79 @@ var _ = Describe("Assets", func() {
 				newPaymentsOfAlice(ctx)
 			})
 
-			It("stores the password in the engine", func(ctx SpecContext) {
-				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
+			It("stores the password in the engine under a random reference that it tracks as referred to", func(ctx SpecContext) {
+				asset, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
 
 				Expect(err).NotTo(HaveOccurred())
-				Expect(engine.Values).To(Equal(map[secretengine.Reference][]byte{"reference-1": []byte("the value")}))
+
+				reference := asset.SSH.Secret.Reference
+				Expect(uuid.Parse(reference)).Error().NotTo(HaveOccurred())
+				Expect(engine.Values).To(Equal(map[secretengine.Reference][]byte{secretengine.Reference(reference): []byte("the value")}))
+				Expect(storetest.TrackedSecrets(ctx, pool)).To(ConsistOf(
+					storetest.TrackedSecret{EngineName: "test-engine", Reference: reference, Referenced: true},
+				))
 			})
 
-			It("returns ErrAssetNameTaken when another asset has the name, and deletes nothing from the engine", func(ctx SpecContext) {
-				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
+			It("returns ErrAssetNameTaken when another asset has the name, and leaves the value tracked as unreferenced", func(ctx SpecContext) {
+				first, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
 				Expect(err).NotTo(HaveOccurred())
 
 				_, err = assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
 
 				Expect(err).To(MatchError(model.ErrAssetNameTaken))
 				Expect(engine.Values).To(HaveLen(2))
+				Expect(storetest.TrackedSecrets(ctx, pool)).To(ConsistOf(
+					storetest.TrackedSecret{EngineName: "test-engine", Reference: first.SSH.Secret.Reference, Referenced: true},
+					And(HaveField("Reference", Not(Equal(first.SSH.Secret.Reference))), HaveField("Referenced", false)),
+				))
+			})
+
+			It("returns the engine's error and leaves the reference tracked as unreferenced if the engine fails", func(ctx SpecContext) {
+				failure := errors.New("the engine failed")
+				engine.StoreErr = failure
+
+				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
+
+				Expect(err).To(MatchError(failure))
+				Expect(engine.Values).To(BeEmpty())
+				Expect(storetest.TrackedSecrets(ctx, pool)).To(ConsistOf(
+					And(HaveField("EngineName", "test-engine"), HaveField("Referenced", false)),
+				))
+				Expect(assets.List(ctx, "payments")).To(BeEmpty())
+			})
+
+			It("tracks the reference before it stores the value", func(ctx SpecContext) {
+				engines := secretengine.NewEngines(map[string]secretengine.Engine{"test-engine": &checkingEngine{
+					FakeEngine: engine,
+					beforeStore: func(ctx context.Context, reference secretengine.Reference) {
+						Expect(storetest.TrackedSecrets(ctx, pool)).To(ConsistOf(
+							storetest.TrackedSecret{EngineName: "test-engine", Reference: string(reference), Referenced: false},
+						))
+					},
+				}})
+				assets = NewAssets(NewAuthorizer(data.Projects(), data.Roles(), data.Assets()),
+					data.Projects(), data.Assets(), data, engines, "test-engine")
+
+				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
+
+				Expect(err).NotTo(HaveOccurred())
+			})
+
+			It("returns ErrStoredSecretGone and adds no asset if the tracking row was deleted before the asset was added", func(ctx SpecContext) {
+				engines := secretengine.NewEngines(map[string]secretengine.Engine{"test-engine": &checkingEngine{
+					FakeEngine: engine,
+					afterStore: func(ctx context.Context, _ secretengine.Reference) {
+						_, err := pool.Exec(ctx, "DELETE FROM stored_secrets")
+						Expect(err).NotTo(HaveOccurred())
+					},
+				}})
+				assets = NewAssets(NewAuthorizer(data.Projects(), data.Roles(), data.Assets()),
+					data.Projects(), data.Assets(), data, engines, "test-engine")
+
+				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
+
+				Expect(err).To(MatchError(model.ErrStoredSecretGone))
+				Expect(assets.List(ctx, "payments")).To(BeEmpty())
 			})
 
 			It("returns ErrSSHPasswordEmpty for an empty password and stores nothing", func(ctx SpecContext) {
@@ -253,7 +319,7 @@ var _ = Describe("Assets", func() {
 				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
 
 				Expect(err).NotTo(HaveOccurred())
-				Expect(engine.Values).To(Equal(map[secretengine.Reference][]byte{"reference-1": privateKey}))
+				Expect(engine.Values).To(ConsistOf(Equal(privateKey)))
 			})
 
 			It("returns ErrPrivateKeyEncrypted for an encrypted private key and stores nothing", func(ctx SpecContext) {
@@ -321,6 +387,27 @@ var _ = Describe("Assets", func() {
 		})
 	})
 })
+
+// checkingEngine calls its functions around each Store.
+type checkingEngine struct {
+	*enginetest.FakeEngine
+	beforeStore func(ctx context.Context, reference secretengine.Reference)
+	afterStore  func(ctx context.Context, reference secretengine.Reference)
+}
+
+func (c *checkingEngine) Store(ctx context.Context, reference secretengine.Reference, value secret.Bytes) error {
+	if c.beforeStore != nil {
+		c.beforeStore(ctx, reference)
+	}
+
+	err := c.FakeEngine.Store(ctx, reference, value)
+
+	if c.afterStore != nil {
+		c.afterStore(ctx, reference)
+	}
+
+	return err
+}
 
 func newPrivateKey() []byte {
 	GinkgoHelper()

@@ -49,6 +49,12 @@ func (s *Store) Bindings() *BindingReader {
 	return &BindingReader{queries: sqlc.New(s.pool)}
 }
 
+// UnreferencedSecrets returns the queries that find and delete the tracking
+// rows of stored secrets that nothing refers to.
+func (s *Store) UnreferencedSecrets() *UnreferencedSecrets {
+	return &UnreferencedSecrets{pool: s.pool}
+}
+
 // NewUnit returns an empty unit of work.
 func (s *Store) NewUnit() model.Unit {
 	return &Unit{pool: s.pool}

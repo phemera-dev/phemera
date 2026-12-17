@@ -172,6 +172,10 @@ func (f *fakeTicketUnit) Bindings() model.BindingReadWriter {
 	panic("unexpected Bindings call")
 }
 
+func (f *fakeTicketUnit) StoredSecrets() model.StoredSecretWriter {
+	panic("unexpected StoredSecrets call")
+}
+
 func (f *fakeTicketUnit) Tickets() model.TicketReadWriter {
 	return f
 }

@@ -15,8 +15,8 @@ type fakeEngine struct {
 	label string
 }
 
-func (*fakeEngine) Store(context.Context, secret.Bytes) (secretengine.Reference, error) {
-	return "", nil
+func (*fakeEngine) Store(context.Context, secretengine.Reference, secret.Bytes) error {
+	return nil
 }
 
 func (*fakeEngine) Fetch(context.Context, secretengine.Reference) (secret.Bytes, error) {

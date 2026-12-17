@@ -20,7 +20,6 @@ import (
 	"github.com/phemera-dev/phemera/authority/internal/store"
 	"github.com/phemera-dev/phemera/internal/certreload"
 	"github.com/phemera-dev/phemera/internal/metrics"
-	"github.com/phemera-dev/phemera/internal/secretengine"
 	"github.com/phemera-dev/phemera/internal/systemd"
 )
 
@@ -141,7 +140,7 @@ func newAuthorityServers(
 	projects := service.NewProjects(data.Projects(), data)
 	authorizer := service.NewAuthorizer(data.Projects(), data.Roles(), data.Assets())
 	roles := service.NewRoles(authorizer, data.Projects(), data.Roles(), data)
-	engines := secretengine.NewEngines(map[string]secretengine.Engine{builtInEngineName: postgres.New(pool)})
+	engines := newEngines(pool)
 	assets := service.NewAssets(authorizer, data.Projects(), data.Assets(), data, engines, builtInEngineName)
 	bindings := service.NewBindings(authorizer, data.Projects(), data.Roles(), data.Users(), data.Bindings(), data)
 

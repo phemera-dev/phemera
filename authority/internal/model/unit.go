@@ -19,6 +19,9 @@ type Unit interface {
 	Bindings() BindingReadWriter
 	// Tickets returns the tickets for this unit.
 	Tickets() TicketReadWriter
+	// StoredSecrets returns the tracking rows of stored secrets for this
+	// unit.
+	StoredSecrets() StoredSecretWriter
 	// Commit runs the pending writes in the order they were added. If one
 	// fails, none is kept. It returns ErrChangedSinceRead if a row changed
 	// after it was read. If it fails, the models it wrote may hold versions

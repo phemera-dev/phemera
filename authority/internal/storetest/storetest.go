@@ -6,7 +6,9 @@ package storetest
 
 import (
 	"context"
+	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -140,4 +142,34 @@ func AddSSHAsset(
 	Expect(unit.Commit(ctx)).To(Succeed())
 
 	return asset
+}
+
+// TrackedSecret is the tracking row of a stored secret, as the specs see it.
+type TrackedSecret struct {
+	EngineName string
+	Reference  string
+	Referenced bool
+}
+
+// TrackedSecrets returns every tracking row of a stored secret in the
+// database of pool.
+func TrackedSecrets(ctx context.Context, pool *pgxpool.Pool) []TrackedSecret {
+	GinkgoHelper()
+
+	rows, err := pool.Query(ctx, "SELECT engine_name, reference, referenced FROM stored_secrets")
+	Expect(err).NotTo(HaveOccurred())
+
+	tracked, err := pgx.CollectRows(rows, pgx.RowToStructByPos[TrackedSecret])
+	Expect(err).NotTo(HaveOccurred())
+
+	return tracked
+}
+
+// BackdateTrackedSecrets moves the time every tracking row was written back
+// by age, as if they were stored that long ago.
+func BackdateTrackedSecrets(ctx context.Context, pool *pgxpool.Pool, age time.Duration) {
+	GinkgoHelper()
+
+	_, err := pool.Exec(ctx, "UPDATE stored_secrets SET written_at = written_at - $1::interval", age)
+	Expect(err).NotTo(HaveOccurred())
 }

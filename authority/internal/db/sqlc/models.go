@@ -50,6 +50,13 @@ type Session struct {
 	ExpiresAt pgtype.Timestamptz
 }
 
+type StoredSecret struct {
+	EngineName string
+	Reference  string
+	Referenced bool
+	WrittenAt  pgtype.Timestamptz
+}
+
 type Ticket struct {
 	ID                 pgtype.UUID
 	AssetID            pgtype.UUID

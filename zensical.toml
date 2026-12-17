@@ -9,6 +9,7 @@ nav = [
     { "Configuration" = "authority/config.md" },
     { "Database" = "authority/database.md" },
     { "First admin" = "authority/initial-admin.md" },
+    { "Unreferenced passwords and keys" = "authority/unreferenced-secrets.md" },
     { "TLS" = "authority/tls.md" },
     { "Clocks" = "authority/clocks.md" },
     { "Metrics" = "authority/metrics.md" },

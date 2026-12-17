@@ -58,6 +58,37 @@ spec:
             secretName: authority-internal-api-tls
             defaultMode: 0440
 ---
+# Deletes the passwords and private keys that no asset refers to, like the
+# value of an asset that couldn't be created.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: authority-delete-unreferenced-secrets
+  labels:
+    app.kubernetes.io/part-of: phemera
+spec:
+  schedule: "*/15 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: authority
+              image: localhost/phemera-authority:latest
+              # just kind loads the image into the cluster, there's no registry.
+              imagePullPolicy: Never
+              args: ["delete-unreferenced-secrets"]
+              env:
+                - name: PHEMERA_AUTHORITY__LOG__FORMAT
+                  value: text
+                - name: PHEMERA_AUTHORITY__DATABASE__URL
+                  value: postgres://phemera:phemera@postgres:5432/phemera?sslmode=disable
+---
 apiVersion: v1
 kind: Service
 metadata:

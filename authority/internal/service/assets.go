@@ -59,14 +59,18 @@ func NewAssets(
 }
 
 // CreateSSH creates an asset for an SSH host in the project named
-// projectName and returns it. It stores the password or private key in the
-// secret engine first. The value stays there if storing the asset fails.
+// projectName and returns it. It tracks the password or private key under a
+// new reference, then stores it in the secret engine, then adds the asset and
+// marks the reference as referred to. If a step fails, the value is left
+// for DeleteUnreferenced, which deletes it once it is an hour old.
 //
 // It returns ErrPermissionDenied if the signed-in user may not create the
 // asset in that project, ErrSSHPasswordEmpty, sshkey.ErrPrivateKeyInvalid or
 // sshkey.ErrPrivateKeyEncrypted for a password or private key that phemera
 // can't use, sshkey.ErrHostKeyInvalid for a host key that isn't a public key,
-// and model.ErrAssetNameTaken if another asset of the project has the name.
+// model.ErrAssetNameTaken if another asset of the project has the name, and
+// model.ErrStoredSecretGone if DeleteUnreferenced deleted the value before
+// the asset was added.
 // The API checks the form of every other value before it calls CreateSSH.
 func (a *Assets) CreateSSH(
 	ctx context.Context,
@@ -107,7 +111,7 @@ func (a *Assets) CreateSSH(
 		return nil, err
 	}
 
-	reference, err := engine.Store(ctx, secretInput.Value)
+	reference, err := a.storeTracked(ctx, engine, secretInput.Value)
 	if err != nil {
 		return nil, err
 	}
@@ -129,6 +133,7 @@ func (a *Assets) CreateSSH(
 
 	unit := a.units.NewUnit()
 	unit.Assets().Add(asset)
+	unit.StoredSecrets().MarkReferenced(&model.StoredSecret{EngineName: a.engineName, Reference: string(reference)})
 
 	err = unit.Commit(ctx)
 	if err != nil {
@@ -136,6 +141,33 @@ func (a *Assets) CreateSSH(
 	}
 
 	return asset, nil
+}
+
+// storeTracked commits a tracking row for a new reference, then stores the
+// value in the engine under it. The engine may be a service of its own, so
+// the call to it runs outside any transaction. Whatever fails after the row
+// is committed, DeleteUnreferenced finds the value by its row and deletes
+// it.
+func (a *Assets) storeTracked(ctx context.Context, engine secretengine.Engine, value secret.Bytes) (secretengine.Reference, error) {
+	reference, err := secretengine.NewReference()
+	if err != nil {
+		return "", err
+	}
+
+	unit := a.units.NewUnit()
+	unit.StoredSecrets().Add(&model.StoredSecret{EngineName: a.engineName, Reference: string(reference)})
+
+	err = unit.Commit(ctx)
+	if err != nil {
+		return "", err
+	}
+
+	err = engine.Store(ctx, reference, value)
+	if err != nil {
+		return "", err
+	}
+
+	return reference, nil
 }
 
 func checkSSHSecretInput(secretInput SSHSecretInput) error {

@@ -293,6 +293,79 @@ argon2id hashes each password with 64 MiB of memory. The authority checks at mos
 
 The Deployment sets no CPU limit, because argon2id uses four threads for each password, and a limit would slow down logins.
 
+## Unreferenced passwords and keys
+
+If creating an SSH asset fails after the authority stored its password or private key, the value stays until [`authority delete-unreferenced-secrets`](unreferenced-secrets.md) deletes it. This CronJob runs it every 15 minutes with the Deployment's image, database settings and security settings:
+
+```yaml
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: authority-delete-unreferenced-secrets
+  namespace: phemera
+spec:
+  schedule: "*/15 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: authority-delete-unreferenced-secrets
+            app.kubernetes.io/part-of: phemera
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: authority
+              image: <registry>/phemera-authority:<tag>
+              args: ["delete-unreferenced-secrets"]
+              env:
+                - name: PHEMERA_AUTHORITY__DATABASE__URL
+                  value: postgres://phemera@phemera-db-rw.phemera.svc:5432/phemera?sslmode=verify-full&sslrootcert=/etc/phemera/db-ca/ca.crt
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: phemera-db-app
+                      key: password
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              volumeMounts:
+                - name: db-ca
+                  mountPath: /etc/phemera/db-ca
+                  readOnly: true
+          volumes:
+            - name: db-ca
+              secret:
+                secretName: phemera-db-ca
+                items:
+                  - key: ca.crt
+                    path: ca.crt
+```
+
+The Pods get a label of their own, not `app.kubernetes.io/name: authority`, so the Service and the ServiceMonitor don't select them. With `backoffLimit: 0`, a failed run isn't repeated at once; the next run 15 minutes later tries again. A run that couldn't delete a value fails, so the Job shows up as failed.
+
+Use the same image tag as the Deployment. When you update the authority, the command refuses to run until the database is migrated, and the run fails.
+
 ## Metrics
 
 The metrics use plain HTTP and need no login, so the NetworkPolicy above lets only Prometheus reach their port. The page on [metrics](metrics.md) lists what they hold. With the Prometheus Operator, a ServiceMonitor scrapes them:

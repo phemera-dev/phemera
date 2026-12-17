@@ -11,7 +11,7 @@ Set `sslmode=verify-full`, so the authority only connects to a Postgres server w
 
 Before you start a new version of the authority, run `authority migrate` with the same variables. It brings the database schema up to date and exits. The authority refuses to start if the schema is older than it expects.
 
-With `PHEMERA_AUTHORITY__DATABASE__MIGRATE_ON_START` set to `true`, the authority migrates when it starts instead. Its database user then needs permission to change the schema and to create a schema in the database. Without that, the user needs to read and write the authority's tables, and `SELECT` on the table `goose_db_version`, where the authority reads the schema version. It also needs `USAGE` on the schema `secret_engine`, and `SELECT`, `INSERT` and `DELETE` on the table `secrets` in it.
+With `PHEMERA_AUTHORITY__DATABASE__MIGRATE_ON_START` set to `true`, the authority migrates when it starts instead. Its database user then needs permission to change the schema and to create a schema in the database. Without that, the user needs to read and write the authority's tables, and `SELECT` on the table `goose_db_version`, where the authority reads the schema version. Reading and writing the authority's tables includes `UPDATE` on `stored_secrets`, where the authority tracks the passwords and private keys it stored. It also needs `USAGE` on the schema `secret_engine`, and `SELECT`, `INSERT` and `DELETE` on the table `secrets` in it.
 
 ## When the database isn't ready
 
@@ -21,6 +21,6 @@ Any other error stops the authority at once, like an invalid URL, a wrong passwo
 
 ## Passwords and private keys of SSH assets
 
-When the authority migrates, it also creates the schema `secret_engine` with the table `secrets`. The authority stores the password or private key of every SSH asset in that table. The asset itself only holds a reference to its row.
+When the authority migrates, it also creates the schema `secret_engine` with the table `secrets`. The authority stores the password or private key of every SSH asset in that table. The asset itself only holds a reference to its row. Before it stores a value, the authority adds a row for its reference to the table `stored_secrets`, and when it adds the asset, it marks that row as referred to. If adding the asset fails, the value stays until [`authority delete-unreferenced-secrets`](unreferenced-secrets.md) deletes it.
 
 Note that the authority doesn't encrypt these values. Anyone who can read the database or a backup of it can read them, so limit who can.

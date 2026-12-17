@@ -5,8 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/google/uuid"
+	"github.com/jackc/pgerrcode"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -21,7 +22,7 @@ const selectValue = `SELECT value FROM secret_engine.secrets WHERE id = $1`
 const deleteValue = `DELETE FROM secret_engine.secrets WHERE id = $1`
 
 // Engine stores secret values in the table that CreateSchema creates. A
-// reference is the ID of a value's row.
+// reference is the ID of a value's row, so it must be a UUID.
 type Engine struct {
 	pool *pgxpool.Pool
 }
@@ -31,20 +32,29 @@ func New(pool *pgxpool.Pool) *Engine {
 	return &Engine{pool: pool}
 }
 
-// Store saves the value in a new row and returns the row's ID as the
-// reference.
-func (e *Engine) Store(ctx context.Context, value secret.Bytes) (secretengine.Reference, error) {
-	id, err := uuid.NewRandom()
+// Store saves the value in a new row whose ID is the reference. It returns
+// secretengine.ErrReferenceTaken if a row has that ID, and keeps that row as
+// it is. The reference must be a UUID.
+func (e *Engine) Store(ctx context.Context, reference secretengine.Reference, value secret.Bytes) error {
+	var id pgtype.UUID
+
+	err := id.Scan(string(reference))
 	if err != nil {
-		return "", fmt.Errorf("creating a reference in the Postgres secret engine: %w", err)
+		return fmt.Errorf("storing a value in the Postgres secret engine: the reference isn't a UUID: %w", err)
 	}
 
-	_, err = e.pool.Exec(ctx, insertValue, pgtype.UUID{Bytes: id, Valid: true}, value.Reveal())
-	if err != nil {
-		return "", fmt.Errorf("storing a value in the Postgres secret engine: %w", err)
+	_, err = e.pool.Exec(ctx, insertValue, id, value.Reveal())
+
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == pgerrcode.UniqueViolation {
+		return secretengine.ErrReferenceTaken
 	}
 
-	return secretengine.Reference(id.String()), nil
+	if err != nil {
+		return fmt.Errorf("storing a value in the Postgres secret engine: %w", err)
+	}
+
+	return nil
 }
 
 // Fetch returns the value in the row that the reference names. If there is no

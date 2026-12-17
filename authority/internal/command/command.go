@@ -36,6 +36,7 @@ func New() *cli.Command {
 		Commands: []*cli.Command{
 			migrateCommand(),
 			createInitialAdminCommand(),
+			deleteUnreferencedSecretsCommand(),
 		},
 	}
 }

@@ -5,6 +5,9 @@ package secretengine
 import (
 	"context"
 	"errors"
+	"fmt"
+
+	"github.com/google/uuid"
 
 	"github.com/phemera-dev/phemera/internal/secret"
 )
@@ -12,14 +15,32 @@ import (
 // ErrNotFound means that an engine holds no value under a reference.
 var ErrNotFound = errors.New("secret not found")
 
-// Reference names one stored value within the engine that returned it.
+// ErrReferenceTaken means that an engine already holds a value under a
+// reference.
+var ErrReferenceTaken = errors.New("secret reference taken")
+
+// Reference names one stored value within an engine.
 type Reference string
 
-// Engine stores secret values and returns them by reference. It doesn't look
-// into a value.
+// NewReference returns a random reference, a UUID in its usual text form.
+// Every engine accepts it. An engine that needs another form, like a path,
+// derives that form from it.
+func NewReference() (Reference, error) {
+	id, err := uuid.NewRandom()
+	if err != nil {
+		return "", fmt.Errorf("creating a secret reference: %w", err)
+	}
+
+	return Reference(id.String()), nil
+}
+
+// Engine stores secret values under references that its caller chooses, and
+// returns them by reference. It doesn't look into a value.
 type Engine interface {
-	// Store saves the value and returns the reference to fetch it with.
-	Store(ctx context.Context, value secret.Bytes) (Reference, error)
+	// Store saves the value under the reference, which NewReference
+	// returned. If the engine already holds a value under the reference, the
+	// error wraps ErrReferenceTaken and the stored value stays as it is.
+	Store(ctx context.Context, reference Reference, value secret.Bytes) error
 
 	// Fetch returns the value that was stored under the reference. If there
 	// is none, the error wraps ErrNotFound.
