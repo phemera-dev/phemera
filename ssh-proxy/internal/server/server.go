@@ -42,10 +42,9 @@ func Run(ctx context.Context, cfg config.Config) error {
 		return fmt.Errorf("listening for SSH clients: %w", err)
 	}
 
-	slog.Warn("the ssh-proxy takes tickets that nobody signed and connects every session to the SSH host of the development environment. " +
-		"Only run it for development")
+	slog.Warn("the ssh-proxy takes tickets that nobody signed. Only run it for development")
 
-	sshServer := proxy.NewServer(hostKey, ticket.Unsigned{}, authority.DevSSHHost{})
+	sshServer := proxy.NewServer(hostKey, ticket.Unsigned{}, sessions(cfg.Authority))
 
 	slog.Info("ssh-proxy listening",
 		"address", listener.Addr().String(),
@@ -75,4 +74,17 @@ func Run(ctx context.Context, cfg config.Config) error {
 	}
 
 	return <-served
+}
+
+// sessions returns a client for the authority at the address in cfg. Without
+// an address, it returns the stand-in for development.
+func sessions(cfg config.Authority) authority.Sessions {
+	if cfg.InternalAPIAddress == "" {
+		slog.Warn("the ssh-proxy asks no authority and connects every session to the SSH host of the development environment. " +
+			"Only run it for development")
+
+		return authority.DevSSHHost{}
+	}
+
+	return authority.NewClient(cfg.InternalAPIAddress)
 }
