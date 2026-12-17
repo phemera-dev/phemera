@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/The127/go-clock"
+
+	"github.com/phemera-dev/phemera/internal/logging"
 )
 
 type gateway struct {
@@ -41,11 +43,14 @@ func (g gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	logger := logging.FromContext(r.Context())
+
 	// The CONNECT target never controls where we dial.
 	dialer := net.Dialer{Timeout: 10 * time.Second}
 
 	worker, err := dialer.DialContext(r.Context(), "tcp", g.proxy)
 	if err != nil {
+		logger.Error("dialing ssh-proxy", "error", err)
 		w.WriteHeader(http.StatusBadGateway)
 
 		return
@@ -54,6 +59,7 @@ func (g gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer func() { _ = worker.Close() }()
 
 	if err := g.sendTicket(worker, ticket); err != nil {
+		logger.Error("sending preamble to ssh-proxy", "error", err)
 		w.WriteHeader(http.StatusBadGateway)
 
 		return
@@ -61,41 +67,69 @@ func (g gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	client, buffered, err := http.NewResponseController(w).Hijack()
 	if err != nil {
+		logger.Error("hijacking CONNECT connection", "error", err)
+		w.WriteHeader(http.StatusInternalServerError)
+
 		return
 	}
 
 	defer func() { _ = client.Close() }()
 
+	if err := client.SetDeadline(time.Time{}); err != nil {
+		logger.Error("clearing CONNECT deadlines", "error", err)
+
+		return
+	}
+
 	g.relay(client, buffered.Reader, worker)
 }
 
 func (g gateway) relay(client net.Conn, input io.Reader, worker net.Conn) {
-	// Either copy can be blocked writing to its destination during shutdown.
-	stop := context.AfterFunc(g.ctx, func() {
+	closeBoth := func() {
 		_ = worker.Close()
 		_ = client.Close()
-	})
+	}
+
+	stop := context.AfterFunc(g.ctx, closeBoth)
 	defer stop()
 
 	if _, err := io.WriteString(client, "HTTP/1.1 200 Connection Established\r\n\r\n"); err != nil {
 		return
 	}
 
-	done := make(chan struct{})
+	// On clean EOF forward the FIN (or TLS close_notify) and let the
+	// reverse direction drain. A failed copy must interrupt both sides.
+	done := make(chan bool, 2)
+	forward := func(dst net.Conn, src io.Reader) {
+		_, err := io.Copy(dst, src)
+		if err == nil {
+			if writer, ok := dst.(interface{ CloseWrite() error }); ok {
+				err = writer.CloseWrite()
+			} else {
+				err = net.ErrClosed
+			}
+		}
 
-	go func() {
-		defer close(done)
+		done <- err == nil
+	}
 
-		_, _ = io.Copy(worker, input)
-		_ = worker.Close()
-	}()
+	go forward(worker, input)
+	go forward(client, worker)
 
-	_, _ = io.Copy(client, worker)
-	_ = worker.Close()
-	_ = client.Close()
+	if clean := <-done; !clean {
+		closeBoth()
+	} else {
+		// A peer may never finish its half of the session.
+		deadline := g.clk.Now().Add(halfCloseTimeout)
+		if client.SetDeadline(deadline) != nil || worker.SetDeadline(deadline) != nil {
+			closeBoth()
+		}
+	}
 
 	<-done
 }
+
+const halfCloseTimeout = 30 * time.Second
 
 const preamble = "phemera-session-v1 "
 

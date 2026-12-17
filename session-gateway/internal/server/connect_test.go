@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +17,8 @@ import (
 	"github.com/The127/go-clock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/phemera-dev/phemera/internal/logging"
 )
 
 func TestGatewayRequiresOneTicketBeforeDialing(t *testing.T) {
@@ -90,6 +93,14 @@ func TestGatewayRelaysToConfiguredWorkerRegardlessOfTarget(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, want, string(got[:]))
 
+	// The worker must still be able to reply after receiving EOF.
+	require.NoError(t, client.CloseWrite())
+
+	var extra [1]byte
+
+	_, err = conn.Read(extra[:])
+	require.ErrorIs(t, err, io.EOF)
+
 	_, err = io.WriteString(conn, "SSH-2.0-worker\r\n")
 	require.NoError(t, err)
 
@@ -125,6 +136,27 @@ func TestGatewayReturnsBadGatewayForValidTicketsWhenDialFails(t *testing.T) {
 	}
 }
 
+func TestGatewayLogsDialFailureWithoutTicket(t *testing.T) {
+	var logs strings.Builder
+
+	logger := logging.New(&logs, slog.LevelError, logging.FormatText)
+	ctx := logging.NewContext(t.Context(), logger)
+	handler := gateway{clk: clock.NewSystemClock(), ctx: t.Context(), proxy: "invalid"}
+
+	const ticket = "private-test-ticket"
+
+	request := httptest.NewRequestWithContext(ctx, http.MethodConnect, "ignored:443", nil)
+	request.Header.Set("Authorization", "Bearer "+ticket)
+
+	response := httptest.NewRecorder()
+
+	handler.ServeHTTP(response, request)
+
+	require.Equal(t, http.StatusBadGateway, response.Code)
+	assert.Contains(t, logs.String(), "dialing ssh-proxy")
+	assert.NotContains(t, logs.String(), ticket)
+}
+
 func TestRelayCancellationUnblocksStalledWorker(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -137,7 +169,7 @@ func TestRelayCancellationUnblocksStalledWorker(t *testing.T) {
 
 	require.NoError(t, peer.SetDeadline(time.Now().Add(5*time.Second)))
 
-	handler := gateway{ctx: ctx}
+	handler := gateway{clk: clock.NewSystemClock(), ctx: ctx}
 	done := make(chan struct{})
 
 	go func() {
@@ -162,4 +194,53 @@ func TestRelayCancellationUnblocksStalledWorker(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("relay did not stop while the worker was stalled")
 	}
+}
+
+func TestGatewayNegotiatesHTTP1AndRejectsGet(t *testing.T) {
+	// Borrow a test certificate, but exercise the gateway's own ServeTLS.
+	fixture := httptest.NewTLSServer(http.NotFoundHandler())
+	defer fixture.Close()
+
+	roots := x509.NewCertPool()
+	roots.AddCert(fixture.Certificate())
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+
+	handler := gateway{clk: clock.NewSystemClock(), ctx: t.Context(), proxy: "invalid"}
+
+	server := newGatewayServer(handler, &tls.Config{
+		Certificates: fixture.TLS.Certificates,
+	})
+	defer func() { _ = server.Close() }()
+
+	served := make(chan error, 1)
+	go func() {
+		served <- server.ServeTLS(listener, "", "")
+	}()
+
+	dialer := &net.Dialer{Timeout: 5 * time.Second}
+	client, err := tls.DialWithDialer(dialer, "tcp", listener.Addr().String(), &tls.Config{
+		RootCAs:    roots,
+		MinVersion: tls.VersionTLS12,
+		NextProtos: []string{"h2", "http/1.1"},
+	})
+	require.NoError(t, err)
+
+	defer func() { _ = client.Close() }()
+
+	require.Equal(t, "http/1.1", client.ConnectionState().NegotiatedProtocol)
+	require.NoError(t, client.SetDeadline(handler.clk.Now().Add(5*time.Second)))
+
+	_, err = io.WriteString(client, "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+	require.NoError(t, err)
+
+	response, err := http.ReadResponse(bufio.NewReader(client), &http.Request{Method: http.MethodGet})
+	require.NoError(t, err)
+
+	defer func() { _ = response.Body.Close() }()
+
+	assert.Equal(t, http.StatusNotFound, response.StatusCode)
+	require.NoError(t, server.Close())
+	require.ErrorIs(t, <-served, http.ErrServerClosed)
 }

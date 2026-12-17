@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/tls"
 	"fmt"
-	"log/slog"
 	"net"
 	"net/http"
 	"time"
@@ -13,6 +12,7 @@ import (
 	"github.com/The127/go-clock"
 
 	"github.com/phemera-dev/phemera/internal/certreload"
+	"github.com/phemera-dev/phemera/internal/logging"
 	"github.com/phemera-dev/phemera/internal/systemd"
 	"github.com/phemera-dev/phemera/session-gateway/internal/config"
 )
@@ -23,6 +23,8 @@ const shutdownTimeout = 10 * time.Second
 // fails. It relays CONNECT requests and picks up new certificate
 // files without a restart.
 func Run(ctx context.Context, cfg config.Config) error {
+	logger := logging.FromContext(ctx)
+
 	certificate, err := certreload.Load(cfg.TLS.CertFile, cfg.TLS.KeyFile)
 	if err != nil {
 		return fmt.Errorf("loading the TLS certificate: %w", err)
@@ -44,19 +46,15 @@ func Run(ctx context.Context, cfg config.Config) error {
 		return fmt.Errorf("listening for HTTPS clients: %w", err)
 	}
 
-	slog.Info("session-gateway listening", "address", listener.Addr().String())
+	logger.Info("session-gateway listening", "address", listener.Addr().String())
 
 	watching, stopWatching := context.WithCancel(ctx)
 	defer stopWatching()
 
 	go certificate.Watch(watching)
 
-	server := &http.Server{
-		Handler:           gateway{clk: clock.NewSystemClock(), ctx: ctx, proxy: cfg.SSHProxyAddress},
-		TLSConfig:         &tls.Config{GetCertificate: certificate.Get},
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       10 * time.Second,
-	}
+	handler := gateway{clk: clock.NewSystemClock(), ctx: ctx, proxy: cfg.SSHProxyAddress}
+	server := newGatewayServer(handler, &tls.Config{GetCertificate: certificate.Get})
 	served := make(chan error, 1)
 
 	go func() {
@@ -66,7 +64,7 @@ func Run(ctx context.Context, cfg config.Config) error {
 
 	err = notifier.Ready()
 	if err != nil {
-		slog.Error("telling systemd that the session-gateway is ready", "error", err)
+		logger.Error("telling systemd that the session-gateway is ready", "error", err)
 	}
 
 	var serveErr error
@@ -78,7 +76,7 @@ func Run(ctx context.Context, cfg config.Config) error {
 
 	err = notifier.Stopping()
 	if err != nil {
-		slog.Error("telling systemd that the session-gateway is stopping", "error", err)
+		logger.Error("telling systemd that the session-gateway is stopping", "error", err)
 	}
 
 	if serveErr != nil {
@@ -94,4 +92,18 @@ func Run(ctx context.Context, cfg config.Config) error {
 	}
 
 	return nil
+}
+
+func newGatewayServer(handler gateway, tlsConfig *tls.Config) *http.Server {
+	// CONNECT uses Hijack, which is only available over HTTP/1.
+	protocols := new(http.Protocols)
+	protocols.SetHTTP1(true)
+
+	return &http.Server{
+		Protocols:         protocols,
+		Handler:           handler,
+		TLSConfig:         tlsConfig,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+	}
 }
