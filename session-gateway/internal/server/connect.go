@@ -25,8 +25,10 @@ func (g gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ticket, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !ok || len(r.Header.Values("Authorization")) != 1 || !validTicket(ticket) {
+	scheme, ticket, ok := strings.Cut(r.Header.Get("Authorization"), " ")
+	ticket = strings.TrimLeft(ticket, " ")
+
+	if !ok || !strings.EqualFold(scheme, "Bearer") || len(r.Header.Values("Authorization")) != 1 || !validTicket(ticket) {
 		w.Header().Set("WWW-Authenticate", "Bearer")
 		w.WriteHeader(http.StatusUnauthorized)
 
@@ -64,8 +66,15 @@ func (g gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	defer func() { _ = client.Close() }()
 
-	// HTTP shutdown does not close hijacked connections.
-	stop := context.AfterFunc(g.ctx, func() { _ = client.Close() })
+	g.relay(client, buffered.Reader, worker)
+}
+
+func (g gateway) relay(client net.Conn, input io.Reader, worker net.Conn) {
+	// Either copy can be blocked writing to its destination during shutdown.
+	stop := context.AfterFunc(g.ctx, func() {
+		_ = worker.Close()
+		_ = client.Close()
+	})
 	defer stop()
 
 	if _, err := io.WriteString(client, "HTTP/1.1 200 Connection Established\r\n\r\n"); err != nil {
@@ -77,11 +86,12 @@ func (g gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	go func() {
 		defer close(done)
 
-		_, _ = io.Copy(worker, buffered.Reader)
+		_, _ = io.Copy(worker, input)
 		_ = worker.Close()
 	}()
 
 	_, _ = io.Copy(client, worker)
+	_ = worker.Close()
 	_ = client.Close()
 
 	<-done
