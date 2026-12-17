@@ -129,6 +129,8 @@ func (g gateway) relay(client net.Conn, input io.Reader, worker net.Conn) {
 	<-done
 }
 
+// halfCloseTimeout is how long the other side gets to finish after one side
+// half-closes, counted from the half-close, not from the last byte.
 const halfCloseTimeout = 30 * time.Second
 
 const preamble = "phemera-session-v1 "
