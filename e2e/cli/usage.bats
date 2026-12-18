@@ -16,3 +16,9 @@ setup() {
     [ "$status" -eq 1 ]
     [[ $stderr == *'unknown command "dummy"'* ]]
 }
+
+@test "phemera suggests no command when none is similar to the unknown one" {
+    run --separate-stderr phemera xyz
+    [ "$status" -eq 1 ]
+    [ "$stderr" = 'Error: unknown command "xyz"' ]
+}
