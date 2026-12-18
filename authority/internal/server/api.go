@@ -22,11 +22,11 @@ import (
 
 // requestlog comes first, so it logs the code the client gets after
 // handlererrors has changed it.
-func interceptors(clk clock.Service, sessions api.SessionLookup) []connect.Interceptor {
+func interceptors(clk clock.Service, loginSessions api.LoginSessionLookup) []connect.Interceptor {
 	return []connect.Interceptor{
 		requestlog.Interceptor(clk),
 		handlererrors.Interceptor(),
-		api.NewSessionInterceptor(sessions, authorityv1connect.LoginServiceLoginProcedure),
+		api.NewLoginSessionInterceptor(loginSessions, authorityv1connect.LoginServiceLoginProcedure),
 		validate.NewInterceptor(),
 	}
 }
@@ -42,10 +42,10 @@ func externalAPIServer(
 	assets *service.Assets,
 	bindings *service.Bindings,
 	tickets *service.Tickets,
-	sessions api.SessionLookup,
+	loginSessions api.LoginSessionLookup,
 ) *http.Server {
 	options := connect.WithHandlerOptions(
-		connect.WithInterceptors(interceptors(clk, sessions)...),
+		connect.WithInterceptors(interceptors(clk, loginSessions)...),
 		strictjson.HandlerOption(),
 	)
 
@@ -69,7 +69,7 @@ func internalAPIServer(
 	cfg config.InternalAPI,
 	certificate *certreload.Certificate,
 	clk clock.Service,
-	accessSessions *service.AccessSessions,
+	ticketRedemptions *service.TicketRedemptions,
 ) *http.Server {
 	options := connect.WithInterceptors(
 		requestlog.Interceptor(clk),
@@ -79,7 +79,7 @@ func internalAPIServer(
 	)
 
 	mux := http.NewServeMux()
-	mux.Handle(authorityinternalv1connect.NewWorkerSessionServiceHandler(api.NewWorkerSessionService(accessSessions), options))
+	mux.Handle(authorityinternalv1connect.NewWorkerSessionServiceHandler(api.NewWorkerSessionService(ticketRedemptions), options))
 
 	return newServer(cfg.ListenAddress, &tls.Config{GetCertificate: certificate.Get}, mux)
 }

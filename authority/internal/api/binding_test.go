@@ -144,7 +144,7 @@ func TestDeleteBindingRequestRefusesABindingIDThatIsNoUUID(t *testing.T) {
 	assert.ErrorContains(t, err, "binding_id")
 }
 
-func TestCreateBindingRefusesACallWithoutASession(t *testing.T) {
+func TestCreateBindingRefusesACallWithoutALoginSession(t *testing.T) {
 	t.Parallel()
 
 	// arrange
@@ -158,7 +158,7 @@ func TestCreateBindingRefusesACallWithoutASession(t *testing.T) {
 	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
 }
 
-func TestDeleteBindingRefusesACallWithoutASession(t *testing.T) {
+func TestDeleteBindingRefusesACallWithoutALoginSession(t *testing.T) {
 	t.Parallel()
 
 	// arrange
@@ -175,12 +175,12 @@ func TestDeleteBindingRefusesACallWithoutASession(t *testing.T) {
 	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
 }
 
-func TestCreateBindingCreatesTheBindingForTheUserOfTheSession(t *testing.T) {
+func TestCreateBindingCreatesTheBindingForTheUserOfTheLoginSession(t *testing.T) {
 	t.Parallel()
 
 	// arrange
 	ctx := signedInContext(t)
-	session, err := sessionFromContext(ctx)
+	loginSession, err := loginSessionFromContext(ctx)
 	require.NoError(t, err)
 
 	bindings := &fakeBindings{created: &model.BindingWithNames{}}
@@ -192,7 +192,7 @@ func TestCreateBindingCreatesTheBindingForTheUserOfTheSession(t *testing.T) {
 
 	// assert
 	require.NoError(t, err)
-	assert.Equal(t, session.UserID, bindings.signedInUserID)
+	assert.Equal(t, loginSession.UserID, bindings.signedInUserID)
 }
 
 func TestCreateBindingCreatesTheBindingWithTheNamesOfTheRequest(t *testing.T) {
@@ -227,12 +227,12 @@ func TestCreateBindingAnswersPermissionDeniedToAUserWithoutThePermissions(t *tes
 	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
 }
 
-func TestDeleteBindingDeletesTheBindingForTheUserOfTheSession(t *testing.T) {
+func TestDeleteBindingDeletesTheBindingForTheUserOfTheLoginSession(t *testing.T) {
 	t.Parallel()
 
 	// arrange
 	ctx := signedInContext(t)
-	session, err := sessionFromContext(ctx)
+	loginSession, err := loginSessionFromContext(ctx)
 	require.NoError(t, err)
 
 	bindings := &fakeBindings{}
@@ -247,7 +247,7 @@ func TestDeleteBindingDeletesTheBindingForTheUserOfTheSession(t *testing.T) {
 
 	// assert
 	require.NoError(t, err)
-	assert.Equal(t, session.UserID, bindings.signedInUserID)
+	assert.Equal(t, loginSession.UserID, bindings.signedInUserID)
 }
 
 func TestDeleteBindingDeletesTheBindingWithTheIDOfTheRequestFromItsProject(t *testing.T) {

@@ -20,7 +20,7 @@ const maxLoginRequestBytes = 4096
 // Logins signs users in with a local password and logs them out.
 type Logins interface {
 	Login(ctx context.Context, userName string, plaintext secret.String) (secret.String, error)
-	Logout(ctx context.Context, session model.Session, allSessions bool) error
+	Logout(ctx context.Context, loginSession model.LoginSession, allLoginSessions bool) error
 }
 
 // LoginService signs users in and logs them out.
@@ -64,12 +64,12 @@ func (s *LoginService) Logout(
 	ctx context.Context,
 	req *connect.Request[authorityv1.LogoutRequest],
 ) (*connect.Response[authorityv1.LogoutResponse], error) {
-	session, err := sessionFromContext(ctx)
+	loginSession, err := loginSessionFromContext(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	err = s.logins.Logout(ctx, session, req.Msg.GetAllSessions())
+	err = s.logins.Logout(ctx, loginSession, req.Msg.GetAllSessions())
 	if err != nil {
 		return nil, clientError(err)
 	}

@@ -73,7 +73,7 @@ func TestCreateProjectRequestRefusesEveryOtherName(t *testing.T) {
 	}
 }
 
-func TestCreateProjectRefusesACallWithoutASession(t *testing.T) {
+func TestCreateProjectRefusesACallWithoutALoginSession(t *testing.T) {
 	t.Parallel()
 
 	// arrange
@@ -87,12 +87,12 @@ func TestCreateProjectRefusesACallWithoutASession(t *testing.T) {
 	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
 }
 
-func TestCreateProjectCreatesTheProjectForTheUserOfTheSession(t *testing.T) {
+func TestCreateProjectCreatesTheProjectForTheUserOfTheLoginSession(t *testing.T) {
 	t.Parallel()
 
 	// arrange
 	ctx := signedInContext(t)
-	session, err := sessionFromContext(ctx)
+	loginSession, err := loginSessionFromContext(ctx)
 	require.NoError(t, err)
 
 	projects := &fakeProjects{created: &model.Project{ID: model.ProjectID{1}, Name: "payments"}}
@@ -104,7 +104,7 @@ func TestCreateProjectCreatesTheProjectForTheUserOfTheSession(t *testing.T) {
 
 	// assert
 	require.NoError(t, err)
-	assert.Equal(t, session.UserID, projects.creatorUserID)
+	assert.Equal(t, loginSession.UserID, projects.creatorUserID)
 }
 
 func TestCreateProjectReturnsTheProjectThatWasCreated(t *testing.T) {

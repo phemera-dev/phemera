@@ -40,7 +40,7 @@ func (s *RoleService) CreateRole(
 	ctx context.Context,
 	req *connect.Request[authorityv1.CreateRoleRequest],
 ) (*connect.Response[authorityv1.CreateRoleResponse], error) {
-	session, err := sessionFromContext(ctx)
+	loginSession, err := loginSessionFromContext(ctx)
 	if err != nil {
 		return nil, clientError(service.ErrNotSignedIn)
 	}
@@ -52,7 +52,7 @@ func (s *RoleService) CreateRole(
 
 	role, err := s.roles.Create(
 		ctx,
-		session.UserID,
+		loginSession.UserID,
 		req.Msg.GetProjectName(),
 		req.Msg.GetName(),
 		permissions(req.Msg.GetPermissions()),

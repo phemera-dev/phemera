@@ -42,7 +42,7 @@ func (s *AssetService) CreateAsset(
 	ctx context.Context,
 	req *connect.Request[authorityv1.CreateAssetRequest],
 ) (*connect.Response[authorityv1.CreateAssetResponse], error) {
-	session, err := sessionFromContext(ctx)
+	loginSession, err := loginSessionFromContext(ctx)
 	if err != nil {
 		return nil, clientError(service.ErrNotSignedIn)
 	}
@@ -64,7 +64,7 @@ func (s *AssetService) CreateAsset(
 
 		asset, err = s.assets.CreateSSH(
 			ctx,
-			session.UserID,
+			loginSession.UserID,
 			req.Msg.GetProjectName(),
 			req.Msg.GetName(),
 			req.Msg.GetLabels(),

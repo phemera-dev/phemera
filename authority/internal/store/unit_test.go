@@ -32,7 +32,7 @@ var _ = Describe("Unit", func() {
 
 		unit := data.NewUnit()
 		unit.Users().Add(alice)
-		unit.Sessions().Add(newSession(alice.ID, "token"))
+		unit.LoginSessions().Add(newLoginSession(alice.ID, "token"))
 
 		Expect(unit.Commit(ctx)).To(Succeed())
 		Expect(count(ctx, pool, "sessions")).To(Equal(1))

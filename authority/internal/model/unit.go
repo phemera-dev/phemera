@@ -7,8 +7,8 @@ import "context"
 type Unit interface {
 	// Users returns the users for this unit.
 	Users() UserReadWriter
-	// Sessions returns the sessions for this unit.
-	Sessions() SessionReadWriter
+	// LoginSessions returns the login sessions for this unit.
+	LoginSessions() LoginSessionReadWriter
 	// Projects returns the projects for this unit.
 	Projects() ProjectReadWriter
 	// Roles returns the roles for this unit.

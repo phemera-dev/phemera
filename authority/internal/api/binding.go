@@ -40,14 +40,14 @@ func (s *BindingService) CreateBinding(
 	ctx context.Context,
 	req *connect.Request[authorityv1.CreateBindingRequest],
 ) (*connect.Response[authorityv1.CreateBindingResponse], error) {
-	session, err := sessionFromContext(ctx)
+	loginSession, err := loginSessionFromContext(ctx)
 	if err != nil {
 		return nil, clientError(service.ErrNotSignedIn)
 	}
 
 	binding, err := s.bindings.Create(
 		ctx,
-		session.UserID,
+		loginSession.UserID,
 		req.Msg.GetProjectName(),
 		req.Msg.GetRoleName(),
 		req.Msg.GetUserName(),
@@ -82,7 +82,7 @@ func (s *BindingService) DeleteBinding(
 	ctx context.Context,
 	req *connect.Request[authorityv1.DeleteBindingRequest],
 ) (*connect.Response[authorityv1.DeleteBindingResponse], error) {
-	session, err := sessionFromContext(ctx)
+	loginSession, err := loginSessionFromContext(ctx)
 	if err != nil {
 		return nil, clientError(service.ErrNotSignedIn)
 	}
@@ -92,7 +92,7 @@ func (s *BindingService) DeleteBinding(
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("binding_id must be a UUID"))
 	}
 
-	err = s.bindings.Delete(ctx, session.UserID, req.Msg.GetProjectName(), model.BindingID(bindingID))
+	err = s.bindings.Delete(ctx, loginSession.UserID, req.Msg.GetProjectName(), model.BindingID(bindingID))
 	if err != nil {
 		return nil, clientError(err)
 	}
