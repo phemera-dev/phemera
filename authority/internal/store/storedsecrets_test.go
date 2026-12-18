@@ -46,7 +46,7 @@ var _ = Describe("StoredSecretWriter", func() {
 			addStoredSecret(ctx, data, "engine", "reference")
 
 			unit := data.NewUnit()
-			unit.StoredSecrets().Add(&model.StoredSecret{EngineName: "engine", Reference: "reference"})
+			unit.StoredSecrets().Add(model.NewStoredSecret("engine", "reference"))
 
 			Expect(unit.Commit(ctx)).To(MatchError(ContainSubstring("tracking the stored secret")))
 		})
@@ -62,7 +62,7 @@ var _ = Describe("StoredSecretWriter", func() {
 			addStoredSecret(ctx, data, "engine", "reference")
 
 			unit := data.NewUnit()
-			unit.StoredSecrets().MarkReferenced(&model.StoredSecret{EngineName: "engine", Reference: "reference"})
+			unit.StoredSecrets().MarkReferenced(model.NewStoredSecret("engine", "reference"))
 
 			Expect(unit.Commit(ctx)).To(Succeed())
 			Expect(isReferenced(ctx, pool, "engine", "reference")).To(BeTrue())
@@ -70,8 +70,8 @@ var _ = Describe("StoredSecretWriter", func() {
 
 		It("returns ErrStoredSecretGone for a reference without a tracking row and keeps no other write of the unit", func(ctx SpecContext) {
 			unit := data.NewUnit()
-			unit.StoredSecrets().Add(&model.StoredSecret{EngineName: "engine", Reference: "added"})
-			unit.StoredSecrets().MarkReferenced(&model.StoredSecret{EngineName: "engine", Reference: "missing"})
+			unit.StoredSecrets().Add(model.NewStoredSecret("engine", "added"))
+			unit.StoredSecrets().MarkReferenced(model.NewStoredSecret("engine", "missing"))
 
 			Expect(unit.Commit(ctx)).To(MatchError(model.ErrStoredSecretGone))
 			Expect(countStoredSecrets(ctx, pool)).To(BeZero())
@@ -82,7 +82,7 @@ var _ = Describe("StoredSecretWriter", func() {
 			markReferenced(ctx, data, "engine", "reference")
 
 			unit := data.NewUnit()
-			unit.StoredSecrets().MarkReferenced(&model.StoredSecret{EngineName: "engine", Reference: "reference"})
+			unit.StoredSecrets().MarkReferenced(model.NewStoredSecret("engine", "reference"))
 
 			Expect(unit.Commit(ctx)).To(MatchError(model.ErrStoredSecretGone))
 		})
@@ -244,7 +244,7 @@ func addStoredSecret(ctx context.Context, data *Store, engineName, reference str
 	GinkgoHelper()
 
 	unit := data.NewUnit()
-	unit.StoredSecrets().Add(&model.StoredSecret{EngineName: engineName, Reference: reference})
+	unit.StoredSecrets().Add(model.NewStoredSecret(engineName, reference))
 	Expect(unit.Commit(ctx)).To(Succeed())
 }
 
@@ -252,7 +252,7 @@ func markReferenced(ctx context.Context, data *Store, engineName, reference stri
 	GinkgoHelper()
 
 	unit := data.NewUnit()
-	unit.StoredSecrets().MarkReferenced(&model.StoredSecret{EngineName: engineName, Reference: reference})
+	unit.StoredSecrets().MarkReferenced(model.NewStoredSecret(engineName, reference))
 	Expect(unit.Commit(ctx)).To(Succeed())
 }
 

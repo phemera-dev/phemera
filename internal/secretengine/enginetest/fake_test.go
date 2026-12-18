@@ -1,6 +1,7 @@
 package enginetest_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -69,4 +70,29 @@ func TestFakeEngineReturnsTheErrorsItWasGiven(t *testing.T) {
 	require.ErrorIs(t, gotStoreErr, storeErr)
 	require.ErrorIs(t, gotDeleteErr, deleteErr)
 	assert.Equal(t, map[secretengine.Reference][]byte{"reference": []byte("value")}, engine.Values)
+}
+
+func TestFakeEngineCallsItsFunctionsAroundStore(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	var calls []string
+
+	engine := &enginetest.FakeEngine{
+		Values:   map[secretengine.Reference][]byte{},
+		StoreErr: errors.New("store failed"),
+		BeforeStore: func(_ context.Context, reference secretengine.Reference) {
+			calls = append(calls, "before "+string(reference))
+		},
+		AfterStore: func(_ context.Context, reference secretengine.Reference) {
+			calls = append(calls, "after "+string(reference))
+		},
+	}
+
+	// act
+	err := engine.Store(t.Context(), "reference", secret.NewBytes([]byte("value")))
+
+	// assert
+	require.Error(t, err)
+	assert.Equal(t, []string{"before reference", "after reference"}, calls)
 }

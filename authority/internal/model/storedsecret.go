@@ -18,8 +18,15 @@ type StoredSecret struct {
 	EngineName string
 	// Reference names the value within that engine.
 	Reference string
-	// WrittenAt is when the database added the tracking row. Add ignores it.
+	// WrittenAt is when the database added the tracking row.
 	WrittenAt time.Time
+}
+
+// NewStoredSecret returns the stored secret with the reference in the engine
+// named engineName, for StoredSecretWriter. It leaves WrittenAt unset,
+// because the database sets it when it adds the tracking row.
+func NewStoredSecret(engineName, reference string) *StoredSecret {
+	return &StoredSecret{EngineName: engineName, Reference: reference}
 }
 
 // StoredSecretWriter belongs to a Unit. It records writes, which the unit

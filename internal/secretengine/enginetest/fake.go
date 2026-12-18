@@ -18,11 +18,25 @@ type FakeEngine struct {
 	StoreErr error
 	// DeleteErr, if set, is what Delete returns, without deleting anything.
 	DeleteErr error
+	// BeforeStore, if set, is called at the start of each Store, with the
+	// reference it was given.
+	BeforeStore func(ctx context.Context, reference secretengine.Reference)
+	// AfterStore, if set, is called at the end of each Store, with the
+	// reference it was given, whether Store succeeded or not.
+	AfterStore func(ctx context.Context, reference secretengine.Reference)
 }
 
 // Store saves a secret under the reference. It returns
 // secretengine.ErrReferenceTaken if it holds a value under the reference.
-func (f *FakeEngine) Store(_ context.Context, reference secretengine.Reference, value secret.Bytes) error {
+func (f *FakeEngine) Store(ctx context.Context, reference secretengine.Reference, value secret.Bytes) error {
+	if f.BeforeStore != nil {
+		f.BeforeStore(ctx, reference)
+	}
+
+	if f.AfterStore != nil {
+		defer f.AfterStore(ctx, reference)
+	}
+
 	if f.StoreErr != nil {
 		return f.StoreErr
 	}

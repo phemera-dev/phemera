@@ -133,7 +133,7 @@ func (a *Assets) CreateSSH(
 
 	unit := a.units.NewUnit()
 	unit.Assets().Add(asset)
-	unit.StoredSecrets().MarkReferenced(&model.StoredSecret{EngineName: a.engineName, Reference: string(reference)})
+	unit.StoredSecrets().MarkReferenced(model.NewStoredSecret(a.engineName, string(reference)))
 
 	err = unit.Commit(ctx)
 	if err != nil {
@@ -155,7 +155,7 @@ func (a *Assets) storeTracked(ctx context.Context, engine secretengine.Engine, v
 	}
 
 	unit := a.units.NewUnit()
-	unit.StoredSecrets().Add(&model.StoredSecret{EngineName: a.engineName, Reference: string(reference)})
+	unit.StoredSecrets().Add(model.NewStoredSecret(a.engineName, string(reference)))
 
 	err = unit.Commit(ctx)
 	if err != nil {

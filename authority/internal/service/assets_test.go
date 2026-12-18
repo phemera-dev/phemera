@@ -268,16 +268,11 @@ var _ = Describe("Assets", func() {
 			})
 
 			It("tracks the reference before it stores the value", func(ctx SpecContext) {
-				engines := secretengine.NewEngines(map[string]secretengine.Engine{"test-engine": &checkingEngine{
-					FakeEngine: engine,
-					beforeStore: func(ctx context.Context, reference secretengine.Reference) {
-						Expect(storetest.TrackedSecrets(ctx, pool)).To(ConsistOf(
-							storetest.TrackedSecret{EngineName: "test-engine", Reference: string(reference), Referenced: false},
-						))
-					},
-				}})
-				assets = NewAssets(NewAuthorizer(data.Projects(), data.Roles(), data.Assets()),
-					data.Projects(), data.Assets(), data, engines, "test-engine")
+				engine.BeforeStore = func(ctx context.Context, reference secretengine.Reference) {
+					Expect(storetest.TrackedSecrets(ctx, pool)).To(ConsistOf(
+						storetest.TrackedSecret{EngineName: "test-engine", Reference: string(reference), Referenced: false},
+					))
+				}
 
 				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
 
@@ -285,15 +280,10 @@ var _ = Describe("Assets", func() {
 			})
 
 			It("returns ErrStoredSecretGone and adds no asset if the tracking row was deleted before the asset was added", func(ctx SpecContext) {
-				engines := secretengine.NewEngines(map[string]secretengine.Engine{"test-engine": &checkingEngine{
-					FakeEngine: engine,
-					afterStore: func(ctx context.Context, _ secretengine.Reference) {
-						_, err := pool.Exec(ctx, "DELETE FROM stored_secrets")
-						Expect(err).NotTo(HaveOccurred())
-					},
-				}})
-				assets = NewAssets(NewAuthorizer(data.Projects(), data.Roles(), data.Assets()),
-					data.Projects(), data.Assets(), data, engines, "test-engine")
+				engine.AfterStore = func(ctx context.Context, _ secretengine.Reference) {
+					_, err := pool.Exec(ctx, "DELETE FROM stored_secrets")
+					Expect(err).NotTo(HaveOccurred())
+				}
 
 				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
 
@@ -387,27 +377,6 @@ var _ = Describe("Assets", func() {
 		})
 	})
 })
-
-// checkingEngine calls its functions around each Store.
-type checkingEngine struct {
-	*enginetest.FakeEngine
-	beforeStore func(ctx context.Context, reference secretengine.Reference)
-	afterStore  func(ctx context.Context, reference secretengine.Reference)
-}
-
-func (c *checkingEngine) Store(ctx context.Context, reference secretengine.Reference, value secret.Bytes) error {
-	if c.beforeStore != nil {
-		c.beforeStore(ctx, reference)
-	}
-
-	err := c.FakeEngine.Store(ctx, reference, value)
-
-	if c.afterStore != nil {
-		c.afterStore(ctx, reference)
-	}
-
-	return err
-}
 
 func newPrivateKey() []byte {
 	GinkgoHelper()

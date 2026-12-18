@@ -122,7 +122,7 @@ var _ = Describe("UnreferencedSecrets", func() {
 
 	It("skips and reports a tracking row whose engine isn't set up", func(ctx SpecContext) {
 		unit := data.NewUnit()
-		unit.StoredSecrets().Add(&model.StoredSecret{EngineName: "removed-engine", Reference: "reference"})
+		unit.StoredSecrets().Add(model.NewStoredSecret("removed-engine", "reference"))
 		Expect(unit.Commit(ctx)).To(Succeed())
 		storetest.BackdateTrackedSecrets(ctx, pool, 2*UnreferencedSecretMinAge)
 
@@ -140,7 +140,7 @@ var _ = Describe("UnreferencedSecrets", func() {
 		unit := data.NewUnit()
 
 		for i := range count {
-			unit.StoredSecrets().Add(&model.StoredSecret{EngineName: "test-engine", Reference: fmt.Sprintf("reference-%d", i)})
+			unit.StoredSecrets().Add(model.NewStoredSecret("test-engine", fmt.Sprintf("reference-%d", i)))
 		}
 
 		Expect(unit.Commit(ctx)).To(Succeed())
