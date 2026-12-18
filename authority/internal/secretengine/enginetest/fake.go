@@ -5,8 +5,8 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/phemera-dev/phemera/authority/internal/secretengine"
 	"github.com/phemera-dev/phemera/internal/secret"
-	"github.com/phemera-dev/phemera/internal/secretengine"
 )
 
 // FakeEngine is an in-memory engine for tests.

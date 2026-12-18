@@ -15,12 +15,12 @@ import (
 
 	"github.com/phemera-dev/phemera/authority/internal/config"
 	"github.com/phemera-dev/phemera/authority/internal/db"
+	"github.com/phemera-dev/phemera/authority/internal/secretengine"
 	"github.com/phemera-dev/phemera/authority/internal/secretengine/postgres"
 	"github.com/phemera-dev/phemera/authority/internal/service"
 	"github.com/phemera-dev/phemera/authority/internal/store"
 	"github.com/phemera-dev/phemera/internal/certreload"
 	"github.com/phemera-dev/phemera/internal/metrics"
-	"github.com/phemera-dev/phemera/internal/secretengine"
 	"github.com/phemera-dev/phemera/internal/systemd"
 )
 

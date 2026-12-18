@@ -7,8 +7,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/phemera-dev/phemera/authority/internal/secretengine"
 	"github.com/phemera-dev/phemera/internal/secret"
-	"github.com/phemera-dev/phemera/internal/secretengine"
 )
 
 type fakeEngine struct {
