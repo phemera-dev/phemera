@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/phemera-dev/phemera/authority/internal/model"
-	"github.com/phemera-dev/phemera/internal/secretengine"
+	"github.com/phemera-dev/phemera/authority/internal/secretengine"
 )
 
 // UnreferencedSecretMinAge is how long a stored secret that nothing refers to

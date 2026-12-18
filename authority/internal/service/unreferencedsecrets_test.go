@@ -12,11 +12,11 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/phemera-dev/phemera/authority/internal/model"
+	"github.com/phemera-dev/phemera/authority/internal/secretengine"
+	"github.com/phemera-dev/phemera/authority/internal/secretengine/enginetest"
 	"github.com/phemera-dev/phemera/authority/internal/store"
 	"github.com/phemera-dev/phemera/authority/internal/storetest"
 	"github.com/phemera-dev/phemera/internal/secret"
-	"github.com/phemera-dev/phemera/internal/secretengine"
-	"github.com/phemera-dev/phemera/internal/secretengine/enginetest"
 )
 
 var _ = Describe("UnreferencedSecrets", func() {

@@ -74,11 +74,25 @@ dependenciesRules:
       internal:
         - '^github.com/phemera-dev/phemera/authority/internal/db.**'
 
-  # The Postgres secret engine imports nothing from the authority.
+  # The secret engine's interface imports nothing from the authority or from
+  # gen/. Its fake also imports the interface.
+  - package: '^github.com/phemera-dev/phemera/authority/internal/secretengine$'
+    shouldOnlyDependsOn:
+      internal:
+        - '^github.com/phemera-dev/phemera/internal.**'
+
+  - package: '^github.com/phemera-dev/phemera/authority/internal/secretengine/enginetest$'
+    shouldOnlyDependsOn:
+      internal:
+        - '^github.com/phemera-dev/phemera/authority/internal/secretengine$'
+        - '^github.com/phemera-dev/phemera/internal.**'
+
+  # The Postgres secret engine imports nothing from the authority but the
+  # secret engine's interface.
   - package: '^github.com/phemera-dev/phemera/authority/internal/secretengine/postgres$'
     shouldOnlyDependsOn:
       internal:
-        - '^github.com/phemera-dev/phemera/internal/secretengine$'
+        - '^github.com/phemera-dev/phemera/authority/internal/secretengine$'
         - '^github.com/phemera-dev/phemera/internal/secret$'
 
   # Only server imports the Postgres secret engine.
@@ -114,7 +128,7 @@ dependenciesRules:
         - '^github.com/phemera-dev/phemera/authority/internal/password$'
         - '^github.com/phemera-dev/phemera/authority/internal/sshkey$'
         - '^github.com/phemera-dev/phemera/internal/secret$'
-        - '^github.com/phemera-dev/phemera/internal/secretengine$'
+        - '^github.com/phemera-dev/phemera/authority/internal/secretengine$'
     shouldNotDependsOn:
       external:
         - connectrpc.com/connect

@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/phemera-dev/phemera/authority/internal/model"
-	"github.com/phemera-dev/phemera/internal/secretengine"
-	"github.com/phemera-dev/phemera/internal/secretengine/enginetest"
+	"github.com/phemera-dev/phemera/authority/internal/secretengine"
+	"github.com/phemera-dev/phemera/authority/internal/secretengine/enginetest"
 )
 
 func TestIssueCredentialReturnsTheErrorFromCommit(t *testing.T) {

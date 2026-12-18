@@ -8,10 +8,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/phemera-dev/phemera/authority/internal/db"
+	"github.com/phemera-dev/phemera/authority/internal/secretengine"
 	"github.com/phemera-dev/phemera/authority/internal/secretengine/postgres"
 	"github.com/phemera-dev/phemera/authority/internal/service"
 	"github.com/phemera-dev/phemera/authority/internal/store"
-	"github.com/phemera-dev/phemera/internal/secretengine"
 )
 
 // newEngines returns the secret engines that are set up. The server and

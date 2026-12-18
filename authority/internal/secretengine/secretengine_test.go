@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/phemera-dev/phemera/internal/secretengine"
+	"github.com/phemera-dev/phemera/authority/internal/secretengine"
 )
 
 func TestNewReferenceReturnsARandomUUID(t *testing.T) {
