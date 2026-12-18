@@ -123,6 +123,8 @@ This prints the status that the shell on the host ended with, like it does after
 
 A command that fails prints `Error:` and a message to stderr and exits with status 1.
 
+If you stop a command with Ctrl-C, or it gets SIGTERM, it prints no message and ends the way the signal ends a process. A shell reports that as status 130 or 143. During a `phemera connect` session, Ctrl-C goes to the shell on the host.
+
 `phemera connect` passes on the shell's status and prints no message for it. If `phemera connect` fails itself, it prints `Error:` and a message. So status 1 and status 255 can each have two causes, and only the message tells you that the cause is `phemera connect` and not the shell.
 
 | Command | What happened | Status |
@@ -133,6 +135,8 @@ A command that fails prints `Error:` and a message to stderr and exits with stat
 | `connect` | The host reported a status above 255 | 255 |
 | `connect` | `phemera connect` failed, for example because it can't reach the ssh-proxy | 255 |
 | `connect` | A flag is wrong, like a flag that `phemera connect` doesn't know or a flag without its value | 1 |
+| All | SIGINT stopped the command, like after Ctrl-C | 130 |
+| All | SIGTERM stopped the command | 143 |
 
 ## Saved connections
 
