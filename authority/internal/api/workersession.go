@@ -34,16 +34,16 @@ func (s *WorkerSessionService) PrepareSession(
 		return nil, clientError(model.ErrTicketNotRedeemable)
 	}
 
-	target, err := s.sessions.Prepare(ctx, model.TicketID(ticketID))
+	prepared, err := s.sessions.Prepare(ctx, model.TicketID(ticketID))
 	if err != nil {
 		return nil, clientError(err)
 	}
 
 	return connect.NewResponse(&authorityinternalv1.PrepareSessionResponse{
-		Host:     target.Host,
-		Port:     uint32(target.Port),
-		UserName: target.UserName,
-		HostKey:  target.HostKey,
+		Host:     prepared.HostAddress,
+		Port:     uint32(prepared.Port),
+		UserName: prepared.UserName,
+		HostKey:  prepared.HostKey,
 	}), nil
 }
 

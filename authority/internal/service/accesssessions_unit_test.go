@@ -283,11 +283,11 @@ func TestPrepareReturnsTheErrorFromTheAccessCheck(t *testing.T) {
 	sessions := NewAccessSessions(assetAccessFunc(denyAccess), unit, nil, clk)
 
 	// act
-	target, err := sessions.Prepare(t.Context(), ticket.ID)
+	prepared, err := sessions.Prepare(t.Context(), ticket.ID)
 
 	// assert
 	require.ErrorIs(t, err, ErrAssetAccessDenied)
-	assert.Zero(t, target)
+	assert.Zero(t, prepared)
 	assert.True(t, unit.commitCalled)
 	assert.True(t, unit.redeemCalled)
 	assert.False(t, unit.claimCalled)
@@ -315,14 +315,13 @@ func TestPrepareAsksTheAccessCheckForTheUserAndTheAssetOfTheTicket(t *testing.T)
 	sessions := NewAccessSessions(authorizer, unit, nil, clk)
 
 	// act
-	target, err := sessions.Prepare(t.Context(), ticket.ID)
+	prepared, err := sessions.Prepare(t.Context(), ticket.ID)
 
 	// assert
 	require.NoError(t, err)
 	assert.Equal(t, ticket.UserID, checkedUserID)
 	assert.Equal(t, ticket.AssetID, checkedAssetID)
-	assert.Equal(t, asset.SSH.Host, target.Host)
-	assert.Empty(t, target.Secret)
+	assert.Equal(t, asset.SSH.Host, prepared.HostAddress)
 }
 
 func TestIssueCredentialRejectsAnAssetWithoutAnSSHTarget(t *testing.T) {
