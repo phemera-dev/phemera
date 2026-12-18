@@ -24,9 +24,9 @@ func (s *Store) Users() *UserReader {
 	return &UserReader{queries: sqlc.New(s.pool)}
 }
 
-// Sessions returns the queries for the sessions table.
-func (s *Store) Sessions() *SessionReader {
-	return &SessionReader{queries: sqlc.New(s.pool)}
+// LoginSessions returns the queries for the sessions table.
+func (s *Store) LoginSessions() *LoginSessionReader {
+	return &LoginSessionReader{queries: sqlc.New(s.pool)}
 }
 
 // Projects returns the queries for the projects table.

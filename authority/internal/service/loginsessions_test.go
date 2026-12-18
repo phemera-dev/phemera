@@ -38,7 +38,7 @@ var _ = Describe("Issue", func() {
 	})
 
 	It("returns a token and stores only its hash", func(ctx SpecContext) {
-		token, err := newSessions(data, 12*time.Hour).Issue(ctx, userID)
+		token, err := newLoginSessions(data, 12*time.Hour).Issue(ctx, userID)
 
 		Expect(err).NotTo(HaveOccurred())
 		Expect(token.Reveal()).To(MatchRegexp(`^[A-Za-z0-9_-]{43}$`))
@@ -52,12 +52,12 @@ var _ = Describe("Issue", func() {
 	})
 
 	It("returns a new token each time", func(ctx SpecContext) {
-		sessions := newSessions(data, 12*time.Hour)
+		loginSessions := newLoginSessions(data, 12*time.Hour)
 
-		first, err := sessions.Issue(ctx, userID)
+		first, err := loginSessions.Issue(ctx, userID)
 		Expect(err).NotTo(HaveOccurred())
 
-		second, err := sessions.Issue(ctx, userID)
+		second, err := loginSessions.Issue(ctx, userID)
 		Expect(err).NotTo(HaveOccurred())
 
 		Expect(second).NotTo(Equal(first))
@@ -65,18 +65,18 @@ var _ = Describe("Issue", func() {
 	})
 
 	It("stores the expiry one lifetime after issuing the token", func(ctx SpecContext) {
-		_, err := newSessions(data, time.Second).Issue(ctx, userID)
+		_, err := newLoginSessions(data, time.Second).Issue(ctx, userID)
 
 		Expect(err).NotTo(HaveOccurred())
 		Expect(storedTokens(ctx, pool)).To(ConsistOf(HaveField("Lifetime", time.Second)))
 	})
 
-	It("deletes the user's expired sessions", func(ctx SpecContext) {
+	It("deletes the user's expired login sessions", func(ctx SpecContext) {
 		_, err := pool.Exec(ctx, `INSERT INTO sessions (id, token_hash, user_id, created_at, expires_at)
 			VALUES (gen_random_uuid(), sha256('expired'), $1, now(), now() - interval '1 second')`, userID.String())
 		Expect(err).NotTo(HaveOccurred())
 
-		token, err := newSessions(data, 12*time.Hour).Issue(ctx, userID)
+		token, err := newLoginSessions(data, 12*time.Hour).Issue(ctx, userID)
 
 		Expect(err).NotTo(HaveOccurred())
 
@@ -88,7 +88,7 @@ var _ = Describe("Issue", func() {
 		gone, err := model.NewUserID()
 		Expect(err).NotTo(HaveOccurred())
 
-		_, err = newSessions(data, 12*time.Hour).Issue(ctx, gone)
+		_, err = newLoginSessions(data, 12*time.Hour).Issue(ctx, gone)
 
 		Expect(err).To(MatchError(model.ErrUserNotFound))
 		Expect(storedTokens(ctx, pool)).To(BeEmpty())
@@ -97,11 +97,11 @@ var _ = Describe("Issue", func() {
 
 var _ = Describe("Logout", func() {
 	var (
-		pool     *pgxpool.Pool
-		sessions *Sessions
-		logins   *Logins
-		alice    model.UserID
-		bob      model.UserID
+		pool          *pgxpool.Pool
+		loginSessions *LoginSessions
+		logins        *Logins
+		alice         model.UserID
+		bob           model.UserID
 	)
 
 	BeforeEach(func(ctx SpecContext) {
@@ -111,70 +111,70 @@ var _ = Describe("Logout", func() {
 		alice = storetest.AddUser(ctx, data, "alice")
 		bob = storetest.AddUser(ctx, data, "bob")
 
-		sessions = newSessions(data, 12*time.Hour)
-		logins = NewLogins(nil, sessions)
+		loginSessions = newLoginSessions(data, 12*time.Hour)
+		logins = NewLogins(nil, loginSessions)
 	})
 
 	issue := func(ctx context.Context, userID model.UserID) secret.String {
 		GinkgoHelper()
 
-		token, err := sessions.Issue(ctx, userID)
+		token, err := loginSessions.Issue(ctx, userID)
 		Expect(err).NotTo(HaveOccurred())
 
 		return token
 	}
 
-	sessionOf := func(ctx context.Context, token secret.String) model.Session {
+	loginSessionOf := func(ctx context.Context, token secret.String) model.LoginSession {
 		GinkgoHelper()
 
-		session, err := sessions.FindByToken(ctx, token)
+		loginSession, err := loginSessions.FindByToken(ctx, token)
 		Expect(err).NotTo(HaveOccurred())
 
-		return session
+		return loginSession
 	}
 
-	It("revokes only the given session", func(ctx SpecContext) {
-		session := sessionOf(ctx, issue(ctx, alice))
+	It("revokes only the given login session", func(ctx SpecContext) {
+		loginSession := loginSessionOf(ctx, issue(ctx, alice))
 		other := issue(ctx, alice)
 
-		err := logins.Logout(ctx, session, false)
+		err := logins.Logout(ctx, loginSession, false)
 
 		Expect(err).NotTo(HaveOccurred())
 		Expect(storedTokens(ctx, pool)).To(ConsistOf(HaveField("TokenHash", Equal(hash(other).Reveal()))))
 	})
 
-	It("revokes every token of the user for all sessions, and no other user's", func(ctx SpecContext) {
-		session := sessionOf(ctx, issue(ctx, alice))
+	It("revokes every token of the user for all login sessions, and no other user's", func(ctx SpecContext) {
+		loginSession := loginSessionOf(ctx, issue(ctx, alice))
 		issue(ctx, alice)
 		bobs := issue(ctx, bob)
 
-		err := logins.Logout(ctx, session, true)
+		err := logins.Logout(ctx, loginSession, true)
 
 		Expect(err).NotTo(HaveOccurred())
 		Expect(storedTokens(ctx, pool)).To(ConsistOf(HaveField("TokenHash", Equal(hash(bobs).Reveal()))))
 	})
 
-	DescribeTable("succeeds for a session that is already revoked",
-		func(ctx SpecContext, allSessions bool) {
-			session := sessionOf(ctx, issue(ctx, alice))
+	DescribeTable("succeeds for a login session that is already revoked",
+		func(ctx SpecContext, allLoginSessions bool) {
+			loginSession := loginSessionOf(ctx, issue(ctx, alice))
 			bobs := issue(ctx, bob)
-			Expect(logins.Logout(ctx, session, false)).To(Succeed())
+			Expect(logins.Logout(ctx, loginSession, false)).To(Succeed())
 
-			err := logins.Logout(ctx, session, allSessions)
+			err := logins.Logout(ctx, loginSession, allLoginSessions)
 
 			Expect(err).NotTo(HaveOccurred())
 			Expect(storedTokens(ctx, pool)).To(ConsistOf(HaveField("TokenHash", Equal(hash(bobs).Reveal()))))
 		},
-		Entry("for one session", false),
-		Entry("for all sessions", true),
+		Entry("for one login session", false),
+		Entry("for all login sessions", true),
 	)
 })
 
 var _ = Describe("FindByToken", func() {
 	var (
-		pool     *pgxpool.Pool
-		sessions *Sessions
-		alice    model.UserID
+		pool          *pgxpool.Pool
+		loginSessions *LoginSessions
+		alice         model.UserID
 	)
 
 	BeforeEach(func(ctx SpecContext) {
@@ -183,30 +183,30 @@ var _ = Describe("FindByToken", func() {
 		pool, data = storetest.New(ctx)
 		alice = storetest.AddUser(ctx, data, "alice")
 
-		sessions = newSessions(data, 12*time.Hour)
+		loginSessions = newLoginSessions(data, 12*time.Hour)
 	})
 
-	It("returns the session of the token", func(ctx SpecContext) {
-		token, err := sessions.Issue(ctx, alice)
+	It("returns the login session of the token", func(ctx SpecContext) {
+		token, err := loginSessions.Issue(ctx, alice)
 		Expect(err).NotTo(HaveOccurred())
 
 		var id [16]byte
 		Expect(pool.QueryRow(ctx, "SELECT id FROM sessions").Scan(&id)).To(Succeed())
 
-		session, err := sessions.FindByToken(ctx, token)
+		loginSession, err := loginSessions.FindByToken(ctx, token)
 
 		Expect(err).NotTo(HaveOccurred())
-		Expect(session).To(SatisfyAll(
-			HaveField("ID", model.SessionID(id)),
+		Expect(loginSession).To(SatisfyAll(
+			HaveField("ID", model.LoginSessionID(id)),
 			HaveField("UserID", alice),
 		))
 	})
 
 	It("refuses an unknown token", func(ctx SpecContext) {
-		_, err := sessions.Issue(ctx, alice)
+		_, err := loginSessions.Issue(ctx, alice)
 		Expect(err).NotTo(HaveOccurred())
 
-		_, err = sessions.FindByToken(ctx, secret.New("unknown"))
+		_, err = loginSessions.FindByToken(ctx, secret.New("unknown"))
 
 		Expect(err).To(MatchError(ErrNotSignedIn))
 	})
@@ -217,14 +217,14 @@ var _ = Describe("FindByToken", func() {
 			VALUES (gen_random_uuid(), $1, $2, now(), now() - interval '1 second')`, hash(expired).Reveal(), alice.String())
 		Expect(err).NotTo(HaveOccurred())
 
-		_, err = sessions.FindByToken(ctx, expired)
+		_, err = loginSessions.FindByToken(ctx, expired)
 
 		Expect(err).To(MatchError(ErrNotSignedIn))
 	})
 })
 
-func newSessions(data *store.Store, lifetime time.Duration) *Sessions {
-	return NewSessions(data.Sessions(), data, rnd, clock.NewSystemClock(), lifetime)
+func newLoginSessions(data *store.Store, lifetime time.Duration) *LoginSessions {
+	return NewLoginSessions(data.LoginSessions(), data, rnd, clock.NewSystemClock(), lifetime)
 }
 
 func storedTokens(ctx context.Context, pool *pgxpool.Pool) []storedToken {

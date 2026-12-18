@@ -33,10 +33,10 @@ func (u *Unit) Users() model.UserReadWriter {
 	return &UserReadWriter{queries: sqlc.New(u.pool), unit: u}
 }
 
-// Sessions returns the sessions table for this unit. Its reads run right
+// LoginSessions returns the sessions table for this unit. Its reads run right
 // away, its writes at Commit.
-func (u *Unit) Sessions() model.SessionReadWriter {
-	return &SessionReadWriter{queries: sqlc.New(u.pool), unit: u}
+func (u *Unit) LoginSessions() model.LoginSessionReadWriter {
+	return &LoginSessionReadWriter{queries: sqlc.New(u.pool), unit: u}
 }
 
 // Projects returns the projects table for this unit. Its writes run at

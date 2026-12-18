@@ -32,12 +32,12 @@ func (s *ProjectService) CreateProject(
 	ctx context.Context,
 	req *connect.Request[authorityv1.CreateProjectRequest],
 ) (*connect.Response[authorityv1.CreateProjectResponse], error) {
-	session, err := sessionFromContext(ctx)
+	loginSession, err := loginSessionFromContext(ctx)
 	if err != nil {
 		return nil, clientError(service.ErrNotSignedIn)
 	}
 
-	project, err := s.projects.Create(ctx, session.UserID, req.Msg.GetName())
+	project, err := s.projects.Create(ctx, loginSession.UserID, req.Msg.GetName())
 	if err != nil {
 		return nil, clientError(err)
 	}

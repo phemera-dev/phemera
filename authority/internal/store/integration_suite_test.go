@@ -56,32 +56,32 @@ func addUser(ctx context.Context, data *Store, name string) *model.User {
 	return user
 }
 
-func newSession(userID model.UserID, token string) *model.Session {
+func newLoginSession(userID model.UserID, token string) *model.LoginSession {
 	GinkgoHelper()
 
-	id, err := model.NewSessionID()
+	id, err := model.NewLoginSessionID()
 	Expect(err).NotTo(HaveOccurred())
 
-	return &model.Session{
+	return &model.LoginSession{
 		ID:        id,
 		UserID:    userID,
 		TokenHash: tokenHash(token),
 		CreatedAt: issuedAt,
-		ExpiresAt: issuedAt.Add(sessionLifetime),
+		ExpiresAt: issuedAt.Add(loginSessionLifetime),
 	}
 }
 
-// addSession stores a session that lasts sessionLifetime from issuedAt.
-func addSession(ctx context.Context, data *Store, userID model.UserID, token string) *model.Session {
+// addLoginSession stores a login session that lasts loginSessionLifetime from issuedAt.
+func addLoginSession(ctx context.Context, data *Store, userID model.UserID, token string) *model.LoginSession {
 	GinkgoHelper()
 
-	session := newSession(userID, token)
+	loginSession := newLoginSession(userID, token)
 
 	unit := data.NewUnit()
-	unit.Sessions().Add(session)
+	unit.LoginSessions().Add(loginSession)
 	Expect(unit.Commit(ctx)).To(Succeed())
 
-	return session
+	return loginSession
 }
 
 // tokenHash returns 32 bytes that start with token, because the sessions

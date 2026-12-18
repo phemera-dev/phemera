@@ -32,7 +32,7 @@ func (s *TicketService) CreateTicket(
 	ctx context.Context,
 	req *connect.Request[authorityv1.CreateTicketRequest],
 ) (*connect.Response[authorityv1.CreateTicketResponse], error) {
-	session, err := sessionFromContext(ctx)
+	loginSession, err := loginSessionFromContext(ctx)
 	if err != nil {
 		return nil, clientError(service.ErrNotSignedIn)
 	}
@@ -42,7 +42,7 @@ func (s *TicketService) CreateTicket(
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("asset_id must be a UUID"))
 	}
 
-	ticket, err := s.tickets.Create(ctx, session.UserID, model.AssetID(id))
+	ticket, err := s.tickets.Create(ctx, loginSession.UserID, model.AssetID(id))
 	if err != nil {
 		return nil, clientError(err)
 	}

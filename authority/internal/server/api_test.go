@@ -41,7 +41,7 @@ func TestRequestLogShowsTheCodeTheClientGets(t *testing.T) {
 		func(context.Context, *connect.Request[emptypb.Empty]) (*connect.Response[emptypb.Empty], error) {
 			return nil, errors.New("reading the text: connection refused")
 		},
-		connect.WithInterceptors(interceptors(clock.NewSystemClock(), anySession{})...)))
+		connect.WithInterceptors(interceptors(clock.NewSystemClock(), anyLoginSession{})...)))
 
 	server := httptest.NewUnstartedServer(mux)
 	server.Config.BaseContext = func(net.Listener) context.Context {
@@ -97,7 +97,7 @@ func TestExternalAPIRefusesAJSONRequestWithAnUnknownField(t *testing.T) {
 	t.Parallel()
 
 	// arrange
-	handler := externalAPIServer("", nil, clock.NewSystemClock(), nil, nil, nil, nil, nil, nil, anySession{}).Handler
+	handler := externalAPIServer("", nil, clock.NewSystemClock(), nil, nil, nil, nil, nil, nil, anyLoginSession{}).Handler
 
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
@@ -169,7 +169,7 @@ func clientOfSucceedingHandler(t *testing.T, procedure string) *connect.Client[e
 		func(context.Context, *connect.Request[emptypb.Empty]) (*connect.Response[emptypb.Empty], error) {
 			return connect.NewResponse(&emptypb.Empty{}), nil
 		},
-		connect.WithInterceptors(interceptors(clock.NewSystemClock(), anySession{})...)))
+		connect.WithInterceptors(interceptors(clock.NewSystemClock(), anyLoginSession{})...)))
 
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
@@ -177,8 +177,8 @@ func clientOfSucceedingHandler(t *testing.T, procedure string) *connect.Client[e
 	return connect.NewClient[emptypb.Empty, emptypb.Empty](server.Client(), server.URL+procedure)
 }
 
-type anySession struct{}
+type anyLoginSession struct{}
 
-func (anySession) FindByToken(context.Context, secret.String) (model.Session, error) {
-	return model.Session{}, nil
+func (anyLoginSession) FindByToken(context.Context, secret.String) (model.LoginSession, error) {
+	return model.LoginSession{}, nil
 }
