@@ -29,7 +29,7 @@ func TestReadCredentialsReadsTwoLinesWithoutATerminal(t *testing.T) {
 			// assert
 			require.NoError(t, err)
 			assert.Equal(t, "alice", userName)
-			assert.Equal(t, "hunter2", password)
+			assert.Equal(t, "hunter2", password.Reveal())
 		})
 	}
 }

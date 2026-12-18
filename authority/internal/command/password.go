@@ -17,7 +17,7 @@ var errPasswordsDiffer = errors.New("the passwords differ")
 type passwordInput interface {
 	Interactive() bool
 	ReadLine(ctx context.Context) (string, error)
-	ReadSecret(ctx context.Context, prompt string) (string, error)
+	ReadSecret(ctx context.Context, prompt string) (secret.String, error)
 }
 
 // readPassword asks for a password twice on a terminal. Otherwise it reads
@@ -54,9 +54,9 @@ func readPasswordInteractive(ctx context.Context, in passwordInput) (secret.Stri
 		return secret.String{}, err
 	}
 
-	if !password.Equivalent(secret.New(first), secret.New(second)) {
+	if !password.Equivalent(first, second) {
 		return secret.String{}, errPasswordsDiffer
 	}
 
-	return secret.New(first), nil
+	return first, nil
 }

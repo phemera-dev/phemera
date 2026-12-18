@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/phemera-dev/phemera/internal/secret"
 	"github.com/phemera-dev/phemera/internal/terminal"
 )
 
@@ -83,9 +84,9 @@ func (*interactiveInput) ReadLine(context.Context) (string, error) {
 	return "", io.EOF
 }
 
-func (i *interactiveInput) ReadSecret(context.Context, string) (string, error) {
+func (i *interactiveInput) ReadSecret(context.Context, string) (secret.String, error) {
 	entry := i.entries[0]
 	i.entries = i.entries[1:]
 
-	return entry, nil
+	return secret.New(entry), nil
 }

@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"golang.org/x/term"
+
+	"github.com/phemera-dev/phemera/internal/secret"
 )
 
 // Terminal reads what a person types at a terminal or what a script pipes
@@ -126,16 +128,21 @@ func (t *Terminal) Prompt(text string) error {
 // ReadSecret writes prompt to the terminal and reads a line without echoing
 // it. It stops waiting when ctx ends. If the input isn't a terminal, it
 // reads a line like ReadLine.
-func (t *Terminal) ReadSecret(ctx context.Context, prompt string) (string, error) {
+func (t *Terminal) ReadSecret(ctx context.Context, prompt string) (secret.String, error) {
 	if !t.Interactive() {
-		return t.ReadLine(ctx)
+		line, err := t.ReadLine(ctx)
+		if err != nil {
+			return secret.String{}, err
+		}
+
+		return secret.New(line), nil
 	}
 
 	fd := int(t.in.Fd()) //nolint:gosec // A file descriptor fits in an int.
 
 	state, err := term.GetState(fd)
 	if err != nil {
-		return "", fmt.Errorf("reading the terminal's state: %w", err)
+		return secret.String{}, fmt.Errorf("reading the terminal's state: %w", err)
 	}
 
 	defer func() {
@@ -144,7 +151,7 @@ func (t *Terminal) ReadSecret(ctx context.Context, prompt string) (string, error
 
 	err = t.Prompt(prompt)
 	if err != nil {
-		return "", err
+		return secret.String{}, err
 	}
 
 	// The Enter isn't echoed either.
@@ -153,27 +160,27 @@ func (t *Terminal) ReadSecret(ctx context.Context, prompt string) (string, error
 	}()
 
 	type readResult struct {
-		secret []byte
-		err    error
+		line []byte
+		err  error
 	}
 
 	readResultChan := make(chan readResult, 1)
 
 	// ReadPassword can't be canceled, so on ctx's end it's left running.
 	go func() {
-		secret, err := term.ReadPassword(fd)
-		readResultChan <- readResult{secret, err}
+		line, err := term.ReadPassword(fd)
+		readResultChan <- readResult{line, err}
 	}()
 
 	select {
 	case result := <-readResultChan:
 		if result.err != nil {
-			return "", fmt.Errorf("reading from the terminal: %w", result.err)
+			return secret.String{}, fmt.Errorf("reading from the terminal: %w", result.err)
 		}
 
-		return string(result.secret), nil
+		return secret.New(string(result.line)), nil
 	case <-ctx.Done():
-		return "", ctx.Err()
+		return secret.String{}, ctx.Err()
 	}
 }
 
