@@ -28,6 +28,20 @@ type SSHSecretInput struct {
 	Value secret.Bytes
 }
 
+// SSHTargetInput is what a caller provides for the SSH host of a new asset.
+type SSHTargetInput struct {
+	// HostAddress is the host's DNS name or IP address.
+	HostAddress string
+	Port        uint16
+	// HostKey is the host's public key as the key type and the key in
+	// base64, like "ssh-ed25519 AAAAC3...".
+	HostKey string
+	// UserName is the user that phemera logs in as on the host.
+	UserName string
+	// Secret is the password or private key that the user logs in with.
+	Secret SSHSecretInput
+}
+
 // Assets creates and lists assets.
 type Assets struct {
 	authorizer *Authorizer
@@ -78,8 +92,7 @@ func (a *Assets) CreateSSH(
 	projectName string,
 	assetName string,
 	labels map[string]string,
-	target model.SSHTarget,
-	secretInput SSHSecretInput,
+	target SSHTargetInput,
 ) (*model.Asset, error) {
 	permissions := []permission{canCreateAssets}
 	if len(labels) > 0 {
@@ -91,7 +104,7 @@ func (a *Assets) CreateSSH(
 		return nil, err
 	}
 
-	err = checkSSHSecretInput(secretInput)
+	err = checkSSHSecretInput(target.Secret)
 	if err != nil {
 		return nil, err
 	}
@@ -111,15 +124,9 @@ func (a *Assets) CreateSSH(
 		return nil, err
 	}
 
-	reference, err := a.storeTracked(ctx, engine, secretInput.Value)
+	reference, err := a.storeTracked(ctx, engine, target.Secret.Value)
 	if err != nil {
 		return nil, err
-	}
-
-	target.Secret = model.StoredSSHSecret{
-		EngineName: a.engineName,
-		Reference:  string(reference),
-		Kind:       secretInput.Kind,
 	}
 
 	asset := &model.Asset{
@@ -128,7 +135,17 @@ func (a *Assets) CreateSSH(
 		Name:      assetName,
 		Kind:      model.AssetKindSSH,
 		Labels:    labels,
-		SSH:       &target,
+		SSH: &model.SSHTarget{
+			Host:     target.HostAddress,
+			Port:     target.Port,
+			HostKey:  target.HostKey,
+			UserName: target.UserName,
+			Secret: model.StoredSSHSecret{
+				EngineName: a.engineName,
+				Reference:  string(reference),
+				Kind:       target.Secret.Kind,
+			},
+		},
 	}
 
 	unit := a.units.NewUnit()

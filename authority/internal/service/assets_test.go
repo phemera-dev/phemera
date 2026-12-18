@@ -27,15 +27,14 @@ var _ = Describe("Assets", func() {
 	const hostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0"
 
 	var (
-		pool        *pgxpool.Pool
-		data        *store.Store
-		units       model.UnitFactory
-		projects    *Projects
-		assets      *Assets
-		engine      *enginetest.FakeEngine
-		target      model.SSHTarget
-		secretInput SSHSecretInput
-		alice       model.UserID
+		pool     *pgxpool.Pool
+		data     *store.Store
+		units    model.UnitFactory
+		projects *Projects
+		assets   *Assets
+		engine   *enginetest.FakeEngine
+		target   SSHTargetInput
+		alice    model.UserID
 	)
 
 	BeforeEach(func(ctx SpecContext) {
@@ -47,10 +46,15 @@ var _ = Describe("Assets", func() {
 		authorizer := NewAuthorizer(data.Projects(), data.Roles(), data.Assets())
 		assets = NewAssets(authorizer, data.Projects(), data.Assets(), data, engines, "test-engine")
 		alice = storetest.AddUser(ctx, data, "alice")
-		target = model.SSHTarget{Host: "bastion.example", Port: 22, HostKey: hostKey, UserName: "deploy"}
-		secretInput = SSHSecretInput{
-			Kind:  model.SSHSecretKindPassword,
-			Value: secret.NewBytes([]byte("the value")),
+		target = SSHTargetInput{
+			HostAddress: "bastion.example",
+			Port:        22,
+			HostKey:     hostKey,
+			UserName:    "deploy",
+			Secret: SSHSecretInput{
+				Kind:  model.SSHSecretKindPassword,
+				Value: secret.NewBytes([]byte("the value")),
+			},
 		}
 	})
 
@@ -67,7 +71,7 @@ var _ = Describe("Assets", func() {
 		It("returns the new SSH asset of the project, which List then returns too", func(ctx SpecContext) {
 			project := newPaymentsOfAlice(ctx)
 
-			asset, err := assets.CreateSSH(ctx, alice, "payments", "bastion", map[string]string{"env": "prod"}, target, secretInput)
+			asset, err := assets.CreateSSH(ctx, alice, "payments", "bastion", map[string]string{"env": "prod"}, target)
 
 			Expect(err).NotTo(HaveOccurred())
 			Expect(asset.ID).NotTo(BeZero())
@@ -91,7 +95,7 @@ var _ = Describe("Assets", func() {
 		})
 
 		It("returns ErrPermissionDenied for a project that doesn't exist and stores nothing in the engine", func(ctx SpecContext) {
-			_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
+			_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target)
 
 			Expect(err).To(MatchError(ErrPermissionDenied))
 			Expect(engine.Values).To(BeEmpty())
@@ -102,7 +106,7 @@ var _ = Describe("Assets", func() {
 			bob := storetest.AddUser(ctx, units, "bob")
 			storetest.AddBoundRole(ctx, units, project.ID, bob, "asset-author", model.ProjectPermissions{CreateAssets: true})
 
-			asset, err := assets.CreateSSH(ctx, bob, "payments", "bastion", nil, target, secretInput)
+			asset, err := assets.CreateSSH(ctx, bob, "payments", "bastion", nil, target)
 
 			Expect(err).NotTo(HaveOccurred())
 			Expect(assets.List(ctx, "payments")).To(HaveExactElements(HaveField("ID", asset.ID)))
@@ -117,7 +121,7 @@ var _ = Describe("Assets", func() {
 					storetest.AddBoundRole(ctx, units, project.ID, bob, "held", *heldPermissions)
 				}
 
-				_, err := assets.CreateSSH(ctx, bob, "payments", "bastion", nil, target, secretInput)
+				_, err := assets.CreateSSH(ctx, bob, "payments", "bastion", nil, target)
 
 				Expect(err).To(MatchError(ErrPermissionDenied))
 				Expect(engine.Values).To(BeEmpty())
@@ -140,7 +144,7 @@ var _ = Describe("Assets", func() {
 			storetest.AddBoundRole(ctx, units, project.ID, bob, "asset-author", model.ProjectPermissions{CreateAssets: true})
 			storetest.AddBoundRole(ctx, units, project.ID, bob, "labeler", model.ProjectPermissions{UpdateAssetLabels: true})
 
-			asset, err := assets.CreateSSH(ctx, bob, "payments", "bastion", map[string]string{"env": "prod"}, target, secretInput)
+			asset, err := assets.CreateSSH(ctx, bob, "payments", "bastion", map[string]string{"env": "prod"}, target)
 
 			Expect(err).NotTo(HaveOccurred())
 			Expect(asset.Labels).To(Equal(map[string]string{"env": "prod"}))
@@ -151,7 +155,7 @@ var _ = Describe("Assets", func() {
 			bob := storetest.AddUser(ctx, units, "bob")
 			storetest.AddBoundRole(ctx, units, project.ID, bob, "asset-author", model.ProjectPermissions{CreateAssets: true})
 
-			_, err := assets.CreateSSH(ctx, bob, "payments", "bastion", map[string]string{}, target, secretInput)
+			_, err := assets.CreateSSH(ctx, bob, "payments", "bastion", map[string]string{}, target)
 
 			Expect(err).NotTo(HaveOccurred())
 		})
@@ -162,7 +166,7 @@ var _ = Describe("Assets", func() {
 				bob := storetest.AddUser(ctx, units, "bob")
 				storetest.AddBoundRole(ctx, units, project.ID, bob, "held", heldPermissions)
 
-				_, err := assets.CreateSSH(ctx, bob, "payments", "bastion", map[string]string{"env": "prod"}, target, secretInput)
+				_, err := assets.CreateSSH(ctx, bob, "payments", "bastion", map[string]string{"env": "prod"}, target)
 
 				Expect(err).To(MatchError(ErrPermissionDenied))
 				Expect(engine.Values).To(BeEmpty())
@@ -186,14 +190,14 @@ var _ = Describe("Assets", func() {
 
 				change()
 
-				_, err := assets.CreateSSH(ctx, bob, "payments", "bastion", nil, target, secretInput)
+				_, err := assets.CreateSSH(ctx, bob, "payments", "bastion", nil, target)
 
 				Expect(err).To(MatchError(ErrPermissionDenied))
 				Expect(engine.Values).To(BeEmpty())
 			},
-			Entry("a value that isn't a private key", func() { secretInput.Kind = model.SSHSecretKindPrivateKey }),
+			Entry("a value that isn't a private key", func() { target.Secret.Kind = model.SSHSecretKindPrivateKey }),
 			Entry("a host key that isn't a public key", func() { target.HostKey = "ssh-ed25519 AAAA" }),
-			Entry("an empty password", func() { secretInput.Value = secret.NewBytes(nil) }),
+			Entry("an empty password", func() { target.Secret.Value = secret.NewBytes(nil) }),
 		)
 
 		It("returns ErrPermissionDenied to a user who may create assets only in another project", func(ctx SpecContext) {
@@ -202,7 +206,7 @@ var _ = Describe("Assets", func() {
 			_, err := projects.Create(ctx, storetest.AddUser(ctx, units, "bob"), "billing")
 			Expect(err).NotTo(HaveOccurred())
 
-			_, err = assets.CreateSSH(ctx, alice, "billing", "bastion", nil, target, secretInput)
+			_, err = assets.CreateSSH(ctx, alice, "billing", "bastion", nil, target)
 
 			Expect(err).To(MatchError(ErrPermissionDenied))
 			Expect(engine.Values).To(BeEmpty())
@@ -212,10 +216,10 @@ var _ = Describe("Assets", func() {
 			newPaymentsOfAlice(ctx)
 			bob := storetest.AddUser(ctx, units, "bob")
 
-			_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
+			_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target)
 			Expect(err).NotTo(HaveOccurred())
 
-			_, err = assets.CreateSSH(ctx, bob, "payments", "bastion", nil, target, secretInput)
+			_, err = assets.CreateSSH(ctx, bob, "payments", "bastion", nil, target)
 
 			Expect(err).To(MatchError(ErrPermissionDenied))
 			Expect(engine.Values).To(HaveLen(1))
@@ -227,7 +231,7 @@ var _ = Describe("Assets", func() {
 			})
 
 			It("stores the password in the engine under a random reference that it tracks as referred to", func(ctx SpecContext) {
-				asset, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
+				asset, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target)
 
 				Expect(err).NotTo(HaveOccurred())
 
@@ -240,10 +244,10 @@ var _ = Describe("Assets", func() {
 			})
 
 			It("returns ErrAssetNameTaken when another asset has the name, and leaves the value tracked as unreferenced", func(ctx SpecContext) {
-				first, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
+				first, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target)
 				Expect(err).NotTo(HaveOccurred())
 
-				_, err = assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
+				_, err = assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target)
 
 				Expect(err).To(MatchError(model.ErrAssetNameTaken))
 				Expect(engine.Values).To(HaveLen(2))
@@ -257,7 +261,7 @@ var _ = Describe("Assets", func() {
 				failure := errors.New("the engine failed")
 				engine.StoreErr = failure
 
-				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
+				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target)
 
 				Expect(err).To(MatchError(failure))
 				Expect(engine.Values).To(BeEmpty())
@@ -274,7 +278,7 @@ var _ = Describe("Assets", func() {
 					))
 				}
 
-				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
+				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target)
 
 				Expect(err).NotTo(HaveOccurred())
 			})
@@ -285,16 +289,16 @@ var _ = Describe("Assets", func() {
 					Expect(err).NotTo(HaveOccurred())
 				}
 
-				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
+				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target)
 
 				Expect(err).To(MatchError(model.ErrStoredSecretGone))
 				Expect(assets.List(ctx, "payments")).To(BeEmpty())
 			})
 
 			It("returns ErrSSHPasswordEmpty for an empty password and stores nothing", func(ctx SpecContext) {
-				secretInput.Value = secret.NewBytes(nil)
+				target.Secret.Value = secret.NewBytes(nil)
 
-				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
+				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target)
 
 				Expect(err).To(MatchError(ErrSSHPasswordEmpty))
 				Expect(engine.Values).To(BeEmpty())
@@ -303,24 +307,24 @@ var _ = Describe("Assets", func() {
 
 			It("stores a private key that has no passphrase in the engine", func(ctx SpecContext) {
 				privateKey := newPrivateKey()
-				secretInput.Kind = model.SSHSecretKindPrivateKey
-				secretInput.Value = secret.NewBytes(privateKey)
+				target.Secret.Kind = model.SSHSecretKindPrivateKey
+				target.Secret.Value = secret.NewBytes(privateKey)
 
-				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
+				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target)
 
 				Expect(err).NotTo(HaveOccurred())
 				Expect(engine.Values).To(ConsistOf(Equal(privateKey)))
 			})
 
 			It("returns ErrPrivateKeyEncrypted for an encrypted private key and stores nothing", func(ctx SpecContext) {
-				secretInput.Kind = model.SSHSecretKindPrivateKey
-				secretInput.Value = secret.NewBytes(pem.EncodeToMemory(&pem.Block{
+				target.Secret.Kind = model.SSHSecretKindPrivateKey
+				target.Secret.Value = secret.NewBytes(pem.EncodeToMemory(&pem.Block{
 					Type:    "RSA PRIVATE KEY",
 					Headers: map[string]string{"Proc-Type": "4,ENCRYPTED", "DEK-Info": "AES-128-CBC,00000000000000000000000000000000"},
 					Bytes:   []byte("the encrypted key"),
 				}))
 
-				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
+				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target)
 
 				Expect(err).To(MatchError(sshkey.ErrPrivateKeyEncrypted))
 				Expect(engine.Values).To(BeEmpty())
@@ -328,9 +332,9 @@ var _ = Describe("Assets", func() {
 			})
 
 			It("returns ErrPrivateKeyInvalid for a value that isn't a private key and stores nothing", func(ctx SpecContext) {
-				secretInput.Kind = model.SSHSecretKindPrivateKey
+				target.Secret.Kind = model.SSHSecretKindPrivateKey
 
-				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
+				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target)
 
 				Expect(err).To(MatchError(sshkey.ErrPrivateKeyInvalid))
 				Expect(engine.Values).To(BeEmpty())
@@ -340,7 +344,7 @@ var _ = Describe("Assets", func() {
 			It("returns ErrHostKeyInvalid for a host key that isn't a public key and stores nothing", func(ctx SpecContext) {
 				target.HostKey = "ssh-ed25519 AAAA"
 
-				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
+				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target)
 
 				Expect(err).To(MatchError(sshkey.ErrHostKeyInvalid))
 				Expect(engine.Values).To(BeEmpty())
@@ -350,7 +354,7 @@ var _ = Describe("Assets", func() {
 			It("refuses a host key with a leading comment line and stores nothing", func(ctx SpecContext) {
 				target.HostKey = "# comment\n" + hostKey
 
-				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
+				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target)
 
 				Expect(err).To(MatchError(sshkey.ErrHostKeyInvalid))
 				Expect(engine.Values).To(BeEmpty())
@@ -358,9 +362,9 @@ var _ = Describe("Assets", func() {
 			})
 
 			It("stores nothing for a password or private key of an unknown kind", func(ctx SpecContext) {
-				secretInput.Kind = "certificate"
+				target.Secret.Kind = "certificate"
 
-				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, secretInput)
+				_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target)
 
 				Expect(err).To(MatchError(ContainSubstring(`unknown SSH secret kind "certificate"`)))
 				Expect(engine.Values).To(BeEmpty())

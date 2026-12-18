@@ -32,16 +32,19 @@ var _ = Describe("DeleteUnreferencedSecrets", func() {
 
 		authorizer := service.NewAuthorizer(data.Projects(), data.Roles(), data.Assets())
 		assets := service.NewAssets(authorizer, data.Projects(), data.Assets(), data, newEngines(pool), builtInEngineName)
-		target := model.SSHTarget{
-			Host:     "bastion.example",
-			Port:     22,
-			HostKey:  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0",
-			UserName: "deploy",
+		target := service.SSHTargetInput{
+			HostAddress: "bastion.example",
+			Port:        22,
+			HostKey:     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0",
+			UserName:    "deploy",
+			Secret: service.SSHSecretInput{
+				Kind:  model.SSHSecretKindPassword,
+				Value: secret.NewBytes([]byte("the value")),
+			},
 		}
-		input := service.SSHSecretInput{Kind: model.SSHSecretKindPassword, Value: secret.NewBytes([]byte("the value"))}
-		existing, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, input)
+		existing, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target)
 		Expect(err).NotTo(HaveOccurred())
-		_, err = assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, input)
+		_, err = assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target)
 		Expect(err).To(MatchError(model.ErrAssetNameTaken))
 		Expect(engineReferences(ctx, url)).To(HaveLen(2))
 		storetest.BackdateTrackedSecrets(ctx, pool, service.UnreferencedSecretMinAge+time.Minute)

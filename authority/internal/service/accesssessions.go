@@ -20,6 +20,19 @@ var (
 	ErrCredentialUnsupported = errors.New("the asset's user logs in with a private key, which a worker can't get yet")
 )
 
+// PreparedSession is what a worker learns about a session's SSH host when it
+// redeems the ticket. It holds nothing to log in with.
+type PreparedSession struct {
+	// HostAddress is the host's DNS name or IP address.
+	HostAddress string
+	Port        uint16
+	// HostKey is the host's public key as the key type and the key in
+	// base64, like "ssh-ed25519 AAAAC3...".
+	HostKey string
+	// UserName is the user that the worker logs in as on the host.
+	UserName string
+}
+
 // AccessSessions manages ticket redemption and credential issuance.
 type AccessSessions struct {
 	authorizer assetAccessAuthorizer
@@ -38,10 +51,10 @@ func NewAccessSessions(
 	return &AccessSessions{authorizer: authorizer, units: units, engines: engines, clk: clk}
 }
 
-// Prepare redeems an unexpired ticket once and returns the SSH target.
+// Prepare redeems an unexpired ticket once and returns the SSH host.
 // Unknown, expired or redeemed tickets return model.ErrTicketNotRedeemable.
 // ErrAssetAccessDenied after redemption leaves the ticket consumed.
-func (a *AccessSessions) Prepare(ctx context.Context, ticketID model.TicketID) (model.SSHTarget, error) {
+func (a *AccessSessions) Prepare(ctx context.Context, ticketID model.TicketID) (PreparedSession, error) {
 	var ticket model.Ticket
 
 	unit := a.units.NewUnit()
@@ -49,22 +62,25 @@ func (a *AccessSessions) Prepare(ctx context.Context, ticketID model.TicketID) (
 
 	err := unit.Commit(ctx)
 	if err != nil {
-		return model.SSHTarget{}, err
+		return PreparedSession{}, err
 	}
 
 	asset, err := a.authorizer.authorizeAssetAccess(ctx, ticket.UserID, ticket.AssetID)
 	if err != nil {
-		return model.SSHTarget{}, err
+		return PreparedSession{}, err
 	}
 
 	target, err := sshTarget(asset)
 	if err != nil {
-		return model.SSHTarget{}, err
+		return PreparedSession{}, err
 	}
 
-	target.Secret = model.StoredSSHSecret{}
-
-	return target, nil
+	return PreparedSession{
+		HostAddress: target.Host,
+		Port:        target.Port,
+		HostKey:     target.HostKey,
+		UserName:    target.UserName,
+	}, nil
 }
 
 // IssueCredential claims the credential once before the ticket expires and
