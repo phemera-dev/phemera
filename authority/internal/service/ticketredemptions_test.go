@@ -4,6 +4,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/The127/go-clock"
@@ -253,6 +254,39 @@ var _ = Describe("TicketRedemptions", func() {
 			_, err := ticketRedemptions.IssueCredential(ctx, newTicket(ctx, asset.ID), hostKey)
 
 			Expect(err).To(MatchError(model.ErrTicketCredentialUnavailable))
+			Expect(engine.Fetches).To(BeZero())
+		})
+
+		It("refuses a ticket whose preparation was denied, also after access is restored", func(ctx SpecContext) {
+			ticketID := newTicket(ctx, asset.ID)
+			authorizer := ticketRedemptions.authorizer
+			ticketRedemptions.authorizer = assetAccessFunc(denyAccess)
+			_, err := ticketRedemptions.Prepare(ctx, ticketID)
+			Expect(err).To(MatchError(ErrAssetAccessDenied))
+
+			ticketRedemptions.authorizer = authorizer
+			password, err := ticketRedemptions.IssueCredential(ctx, ticketID, hostKey)
+
+			Expect(err).To(MatchError(model.ErrTicketCredentialUnavailable))
+			Expect(password.Reveal()).To(BeEmpty())
+			Expect(engine.Fetches).To(BeZero())
+		})
+
+		It("refuses a ticket whose preparation failed after the redemption", func(ctx SpecContext) {
+			errAccessCheck := errors.New("the access check failed")
+			ticketID := newTicket(ctx, asset.ID)
+			authorizer := ticketRedemptions.authorizer
+			ticketRedemptions.authorizer = assetAccessFunc(func(context.Context, model.UserID, model.AssetID) (*model.Asset, error) {
+				return nil, errAccessCheck
+			})
+			_, err := ticketRedemptions.Prepare(ctx, ticketID)
+			Expect(err).To(MatchError(errAccessCheck))
+
+			ticketRedemptions.authorizer = authorizer
+			password, err := ticketRedemptions.IssueCredential(ctx, ticketID, hostKey)
+
+			Expect(err).To(MatchError(model.ErrTicketCredentialUnavailable))
+			Expect(password.Reveal()).To(BeEmpty())
 			Expect(engine.Fetches).To(BeZero())
 		})
 
