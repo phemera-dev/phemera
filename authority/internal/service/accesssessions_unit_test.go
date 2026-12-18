@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -275,6 +276,30 @@ func TestIssueCredentialReturnsTheErrorFromTheAccessCheck(t *testing.T) {
 	assert.True(t, unit.commitCalled)
 	assert.True(t, unit.claimCalled)
 	assert.Zero(t, engine.Fetches)
+}
+
+func TestPrepareReturnsTheErrorFromCommit(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	commitErr := errors.New("the transaction did not commit")
+	unit := &fakeTicketUnit{result: credentialClaimTicket(), commitErr: commitErr}
+	clk, _ := clock.NewMockClock(time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC))
+	checks := 0
+	authorizer := assetAccessFunc(func(context.Context, model.UserID, model.AssetID) (*model.Asset, error) {
+		checks++
+
+		return credentialClaimAsset(), nil
+	})
+	sessions := NewAccessSessions(authorizer, unit, nil, clk)
+
+	// act
+	target, err := sessions.Prepare(t.Context(), model.TicketID{1})
+
+	// assert
+	require.ErrorIs(t, err, commitErr)
+	assert.Zero(t, target)
+	assert.Zero(t, checks)
 }
 
 func TestPrepareReturnsTheErrorFromTheAccessCheck(t *testing.T) {
