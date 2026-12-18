@@ -1,5 +1,4 @@
-# Run the unit tests of the shared packages with the race detector, and
-# write their coverage to coverage/ at the root of the repository.
+# Run the unit tests of the shared packages.
 test:
     mkdir -p ../coverage
     go test -race -coverpkg=github.com/phemera-dev/phemera/... -coverprofile=../coverage/internal.out ./...

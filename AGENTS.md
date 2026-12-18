@@ -20,6 +20,10 @@ If `just` isn't on your PATH, the tools from the Nix dev shell are missing. Run 
 
 The dev shell installs a pre-commit hook that runs lint and the tests. If it refuses a commit, fix the cause and commit again. Never skip it with `--no-verify`.
 
+## Justfiles
+
+Keep the comment above a `just` recipe to one line. `just --list` shows only its last line as the recipe's description.
+
 ## Commits and pull requests
 
 [CONTRIBUTING.md](CONTRIBUTING.md) explains how commits are signed off, how pull requests are titled and how to disclose that an AI tool helped. Follow it. In short: never add a `Signed-off-by` line, because only a person can certify the Developer Certificate of Origin, and give every commit you helped write an `Assisted-by` trailer with your name and exact model version, in the format CONTRIBUTING.md shows.
