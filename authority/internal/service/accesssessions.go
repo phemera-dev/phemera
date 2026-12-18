@@ -41,6 +41,7 @@ func NewAccessSessions(
 // Prepare redeems an unexpired ticket once and returns the SSH target.
 // Unknown, expired or redeemed tickets return model.ErrTicketNotRedeemable.
 // ErrAssetAccessDenied after redemption leaves the ticket consumed.
+// IssueCredential refuses a ticket whose Prepare failed.
 func (a *AccessSessions) Prepare(ctx context.Context, ticketID model.TicketID) (model.SSHTarget, error) {
 	var ticket model.Ticket
 
@@ -62,13 +63,22 @@ func (a *AccessSessions) Prepare(ctx context.Context, ticketID model.TicketID) (
 		return model.SSHTarget{}, err
 	}
 
+	unit = a.units.NewUnit()
+	unit.Tickets().MarkPrepared(ticket.ID, a.clk.Now())
+
+	err = unit.Commit(ctx)
+	if err != nil {
+		return model.SSHTarget{}, err
+	}
+
 	target.Secret = model.StoredSSHSecret{}
 
 	return target, nil
 }
 
-// IssueCredential claims the credential once before the ticket expires and
-// returns its password after authorization and host-key checks.
+// IssueCredential claims the credential of a prepared ticket once before the
+// ticket expires and returns its password after authorization and host-key
+// checks. Other tickets return model.ErrTicketCredentialUnavailable.
 // It reads the current asset; endpoint changes are not tracked.
 // A successful claim remains consumed even if credential issuance fails.
 func (a *AccessSessions) IssueCredential(
