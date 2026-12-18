@@ -2,7 +2,7 @@
 
 The ssh-proxy is the SSH worker. It carries an SSH session from a user to a host. Unlike the [session-gateway](../session-gateway/index.md), which will validate admission tickets and route sessions, the worker connects to target hosts, verifies their identities and handles target credentials. The user never holds the host's password, because the ssh-proxy logs in to the host itself and relays the session.
 
-Note that the ssh-proxy is a prototype. It doesn't call the authority's `WorkerSessionService` yet. It connects every session to the test SSH host of the development environment, and it accepts tickets that nobody signed. Only run it for development.
+Note that the ssh-proxy is a prototype. It accepts tickets that nobody signed. Unless you give it [the authority's address](#ask-the-authority-for-the-host), it connects every session to the test SSH host of the development environment. Only run it for development.
 
 ## Open a session
 
@@ -35,6 +35,25 @@ If the ssh-proxy can't open the session, for example because the host doesn't an
 
 [PEP-0005](https://github.com/phemera-dev/enhancements/tree/main/peps/0005-gateway-sessions) describes the whole path of a session and the ssh-proxy's part in it.
 
+## Ask the authority for the host
+
+First, start phemera with `just dev`. Then start a second ssh-proxy with the address of the authority's internal API:
+
+```sh
+PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS=127.0.0.1:8081 \
+PHEMERA_SSH_PROXY__LISTEN_ADDRESS=127.0.0.1:2023 \
+SSL_CERT_FILE=dev/tls/ca.pem \
+bin/ssh-proxy
+```
+
+The second ssh-proxy listens on port 2023 and trusts the CA of the development environment.
+
+With the address set, the ssh-proxy redeems each ticket with the authority's `PrepareSession` call, which names the host, the user to log in as and the host key to expect. After the host presented that key, the ssh-proxy fetches the password with `IssueSessionCredential`. If the authority refuses a call or doesn't answer, the ssh-proxy opens no session.
+
+The ssh-proxy calls the internal API over TLS and checks the authority's certificate against the CAs that the system trusts. On Linux, it also trusts the CAs in the file that `SSL_CERT_FILE` names. The ssh-proxy has no certificate of its own yet, so the authority has to accept callers without one. [The authority's settings](../authority/config.md) describe how.
+
+Note that no session opens this way yet. The authority only redeems a ticket that it issued, and the ssh-proxy still reads a ticket as the fingerprint of the client's key.
+
 ## Settings
 
 You configure the ssh-proxy with environment variables:
@@ -52,5 +71,6 @@ Every variable starts with `PHEMERA_SSH_PROXY__`. Two underscores separate the p
 | Variable | Default | Values |
 |---|---|---|
 | `PHEMERA_SSH_PROXY__LISTEN_ADDRESS` | `127.0.0.1:2022` | A host and port, like `:2022` or `[::1]:2022` |
+| `PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS` | None | The host and port of the authority's internal API, like `authority.example:8081` |
 | `PHEMERA_SSH_PROXY__LOG__LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `PHEMERA_SSH_PROXY__LOG__FORMAT` | `json` | `json` for log collectors, or `text`, which is easier to read locally |

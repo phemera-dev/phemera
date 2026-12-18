@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -15,9 +16,10 @@ import (
 const (
 	envPrefix = "PHEMERA_SSH_PROXY__"
 
-	listenAddress = "LISTEN_ADDRESS"
-	logLevel      = "LOG__LEVEL"
-	logFormat     = "LOG__FORMAT"
+	listenAddress               = "LISTEN_ADDRESS"
+	authorityInternalAPIAddress = "AUTHORITY__INTERNAL_API_ADDRESS"
+	logLevel                    = "LOG__LEVEL"
+	logFormat                   = "LOG__FORMAT"
 )
 
 // Config holds the ssh-proxy's settings.
@@ -25,7 +27,15 @@ type Config struct {
 	// ListenAddress is the host and port that the ssh-proxy accepts
 	// connections on.
 	ListenAddress string
+	Authority     Authority
 	Log           Log
+}
+
+// Authority holds the settings for the ssh-proxy's calls to the authority.
+type Authority struct {
+	// InternalAPIAddress is the host and port of the authority's internal
+	// API. It's empty if the ssh-proxy calls no authority.
+	InternalAPIAddress string
 }
 
 // Log holds the logging settings.
@@ -39,9 +49,10 @@ type Log struct {
 // error names every variable that is invalid or isn't a setting.
 func Load(environ []string) (Config, error) {
 	values := map[string]string{
-		listenAddress: "127.0.0.1:2022",
-		logLevel:      "info",
-		logFormat:     string(logging.FormatJSON),
+		listenAddress:               "127.0.0.1:2022",
+		authorityInternalAPIAddress: "",
+		logLevel:                    "info",
+		logFormat:                   string(logging.FormatJSON),
 	}
 
 	var errs []error
@@ -76,6 +87,10 @@ func Load(environ []string) (Config, error) {
 
 	check(listenAddress, checkListenAddress(values[listenAddress]))
 
+	if values[authorityInternalAPIAddress] != "" {
+		check(authorityInternalAPIAddress, checkAddress(values[authorityInternalAPIAddress]))
+	}
+
 	level, err := parseLogLevel(values[logLevel])
 	check(logLevel, err)
 
@@ -88,8 +103,29 @@ func Load(environ []string) (Config, error) {
 
 	return Config{
 		ListenAddress: values[listenAddress],
+		Authority:     Authority{InternalAPIAddress: values[authorityInternalAPIAddress]},
 		Log:           Log{Level: level, Format: format},
 	}, nil
+}
+
+func checkAddress(value string) error {
+	host, port, err := net.SplitHostPort(value)
+	if err != nil || host == "" {
+		return fmt.Errorf("invalid address %q, want host:port", value)
+	}
+
+	number, err := strconv.ParseUint(port, 10, 16)
+	if err != nil || number == 0 {
+		return fmt.Errorf("invalid port in address %q", value)
+	}
+
+	// net.SplitHostPort takes a user, a path, a query and a fragment as parts of the host.
+	parsed, err := url.Parse("//" + value)
+	if err != nil || parsed.Host != value {
+		return fmt.Errorf("invalid address %q, want host:port", value)
+	}
+
+	return nil
 }
 
 func checkListenAddress(value string) error {

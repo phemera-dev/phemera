@@ -1,20 +1,22 @@
 # session-gateway
 
-The session-gateway is the planned public entry point for sessions. Its role is admission-ticket validation and routing to an appropriate worker. It must not connect to target assets, retrieve target credentials or issue requests to `WorkerSessionService`. The [ssh-proxy](../ssh-proxy/index.md) is the SSH worker: it handles the SSH session, verifies the target host key and logs in to the target. Today, `phemera connect` connects directly to the ssh-proxy, so every user has to reach the worker. Later, clients connect to the session-gateway instead.
+The session-gateway is the planned public entry point for sessions. Its role is to validate admission tickets and route sessions to workers. It must not connect to target assets, retrieve target credentials or call `WorkerSessionService`. The [ssh-proxy](../ssh-proxy/index.md) handles SSH, verifies the target host key and logs in to the target. Today, `phemera connect` still connects directly to the ssh-proxy.
 
-Note that the session-gateway does nothing useful yet. It serves HTTPS and answers every request with `404`.
+The session-gateway accepts HTTP/1.1 `CONNECT` requests over TLS. It sends the ticket from the `Authorization: Bearer <ticket>` header to the configured ssh-proxy in the preamble the worker expects. It then relays SSH in both directions. The address in the request never determines which worker the gateway connects to.
+
+Only run this prototype in development. The gateway checks the ticket's format. The ssh-proxy expects the fingerprint of the client's SSH key and checks that the client holds the key. Neither component checks the authority's signature yet. The connection from the gateway to the worker runs without TLS.
 
 [PEP-0005](https://github.com/phemera-dev/enhancements/tree/main/peps/0005-gateway-sessions) describes the whole path of a session and the session-gateway's part in it.
 
 ## Send a request
 
-First, start phemera with `just dev` or `just kind`. Then send the session-gateway a request:
+First, start phemera with `just dev` or `just kind`. Then try opening a tunnel without a ticket:
 
 ```sh
-curl --include --cacert dev/tls/ca.pem https://127.0.0.1:8443/
+curl --http1.1 --include --request CONNECT --request-target 127.0.0.1:8443 --cacert dev/tls/ca.pem https://127.0.0.1:8443/
 ```
 
-The answer has the status 404. With `--cacert`, curl trusts the [local CA](../development.md#trust-the-local-ca) that issued the session-gateway's certificate.
+The gateway answers with `401 Unauthorized` before it connects to the ssh-proxy. With `--cacert`, curl trusts the [local CA](../development.md#trust-the-local-ca) that issued the session-gateway's certificate.
 
 ## Certificate
 
@@ -46,6 +48,7 @@ The container image runs `/session-gateway` as the user 65532 and sets the liste
 
 | Variable | Default | Values |
 |---|---|---|
+| `PHEMERA_SESSION_GATEWAY__SSH_PROXY_ADDRESS` | `127.0.0.1:2022` | The SSH worker's host and port, such as `ssh-proxy:2022` in kind |
 | `PHEMERA_SESSION_GATEWAY__LISTEN_ADDRESS` | `127.0.0.1:8443` | A host and port, like `:8443` or `[::1]:8443` |
 | `PHEMERA_SESSION_GATEWAY__TLS__CERT_FILE` | `/etc/phemera/session-gateway/tls/tls.crt` | Path to the certificate in PEM format, followed by any intermediate certificates |
 | `PHEMERA_SESSION_GATEWAY__TLS__KEY_FILE` | `/etc/phemera/session-gateway/tls/tls.key` | Path to the certificate's private key in PEM format |

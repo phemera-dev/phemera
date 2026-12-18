@@ -367,6 +367,20 @@ func TestHostWithAnotherKeyThanExpectedGetsNoPassword(t *testing.T) {
 	assert.Zero(t, setup.sessions.issued.Load())
 }
 
+func TestAuthorityGetsTheClientsTicketForTheHostAndForThePassword(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	setup := start(t)
+
+	// act
+	setup.session(t)
+
+	// assert
+	assert.Equal(t, "the-ticket", setup.sessions.preparedTicket.Load())
+	assert.Equal(t, "the-ticket", setup.sessions.issuedTicket.Load())
+}
+
 func TestClientIsToldWhenTheAuthorityRefusesItsTicket(t *testing.T) {
 	t.Parallel()
 
@@ -613,11 +627,10 @@ func start(t *testing.T, configure ...func(*setup)) *setup {
 		verifier:  &verifier{claims: ticket.Claims{ClientKeyFingerprint: ssh.FingerprintSHA256(clientKey.PublicKey())}},
 		sessions: &sessions{
 			session: authority.PreparedSession{
-				SessionID: "session-1",
-				Host:      host.Address,
-				Port:      host.Port,
-				UserName:  userName,
-				HostKey:   host.HostKey,
+				Host:     host.Address,
+				Port:     host.Port,
+				UserName: userName,
+				HostKey:  host.HostKey,
 			},
 		},
 		stop:   stop,
@@ -743,7 +756,8 @@ func (v *verifier) Verify(secret.String) (ticket.Claims, error) {
 	return v.claims, v.err
 }
 
-// sessions stands in for the authority and counts its calls.
+// sessions stands in for the authority. It counts its calls and keeps the
+// ticket of the last one.
 type sessions struct {
 	session    authority.PreparedSession
 	prepareErr error
@@ -753,10 +767,14 @@ type sessions struct {
 
 	prepared atomic.Int32
 	issued   atomic.Int32
+
+	preparedTicket atomic.Value
+	issuedTicket   atomic.Value
 }
 
-func (s *sessions) PrepareSession(ctx context.Context, _ secret.String) (authority.PreparedSession, error) {
+func (s *sessions) PrepareSession(ctx context.Context, ticket secret.String) (authority.PreparedSession, error) {
 	s.prepared.Add(1)
+	s.preparedTicket.Store(ticket.Reveal())
 
 	if s.canceled != nil {
 		<-ctx.Done()
@@ -768,8 +786,9 @@ func (s *sessions) PrepareSession(ctx context.Context, _ secret.String) (authori
 	return s.session, s.prepareErr
 }
 
-func (s *sessions) IssueSessionCredential(context.Context, authority.SessionID, string) (secret.String, error) {
+func (s *sessions) IssueSessionCredential(_ context.Context, ticket secret.String, _ string) (secret.String, error) {
 	s.issued.Add(1)
+	s.issuedTicket.Store(ticket.Reveal())
 
 	return secret.New(password), nil
 }

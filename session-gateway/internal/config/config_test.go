@@ -27,6 +27,7 @@ func TestVariablesOverrideDefaults(t *testing.T) {
 
 	// arrange
 	environ := []string{
+		"PHEMERA_SESSION_GATEWAY__SSH_PROXY_ADDRESS=worker.example:2022",
 		"PHEMERA_SESSION_GATEWAY__LISTEN_ADDRESS=:9443",
 		"PHEMERA_SESSION_GATEWAY__TLS__CERT_FILE=/srv/tls/gateway.pem",
 		"PHEMERA_SESSION_GATEWAY__TLS__KEY_FILE=/srv/tls/gateway-key.pem",
@@ -40,6 +41,8 @@ func TestVariablesOverrideDefaults(t *testing.T) {
 	// assert
 	require.NoError(t, err)
 	assert.Equal(t, config.Config{
+		SSHProxyAddress: "worker.example:2022",
+
 		ListenAddress: ":9443",
 		TLS:           config.TLS{CertFile: "/srv/tls/gateway.pem", KeyFile: "/srv/tls/gateway-key.pem"},
 		Log:           config.Log{Level: slog.LevelDebug, Format: logging.FormatText},
@@ -131,6 +134,14 @@ func TestInvalidVariableFailsWithItsNameAndTheReason(t *testing.T) {
 			variable: "PHEMERA_SESSION_GATEWAY__TLS__DISABLED=",
 			message:  "PHEMERA_SESSION_GATEWAY__TLS__DISABLED: unknown setting",
 		},
+		"worker address without a host": {
+			variable: "PHEMERA_SESSION_GATEWAY__SSH_PROXY_ADDRESS=:2022",
+			message:  `PHEMERA_SESSION_GATEWAY__SSH_PROXY_ADDRESS: invalid ssh-proxy address ":2022", want host:port`,
+		},
+		"worker address with port zero": {
+			variable: "PHEMERA_SESSION_GATEWAY__SSH_PROXY_ADDRESS=worker:0",
+			message:  `PHEMERA_SESSION_GATEWAY__SSH_PROXY_ADDRESS: invalid port in ssh-proxy address "worker:0"`,
+		},
 		"listen address without a port": {
 			variable: "PHEMERA_SESSION_GATEWAY__LISTEN_ADDRESS=localhost",
 			message:  `PHEMERA_SESSION_GATEWAY__LISTEN_ADDRESS: invalid listen address "localhost", want host:port`,
@@ -187,6 +198,8 @@ func TestEveryInvalidVariableIsReported(t *testing.T) {
 
 func defaultConfig() config.Config {
 	return config.Config{
+		SSHProxyAddress: "127.0.0.1:2022",
+
 		ListenAddress: "127.0.0.1:8443",
 		TLS: config.TLS{
 			CertFile: "/etc/phemera/session-gateway/tls/tls.crt",

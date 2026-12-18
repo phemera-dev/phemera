@@ -28,6 +28,7 @@ func TestVariablesOverrideDefaults(t *testing.T) {
 	// arrange
 	environ := []string{
 		"PHEMERA_SSH_PROXY__LISTEN_ADDRESS=:2200",
+		"PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS=authority.example:8081",
 		"PHEMERA_SSH_PROXY__LOG__LEVEL=debug",
 		"PHEMERA_SSH_PROXY__LOG__FORMAT=text",
 	}
@@ -39,6 +40,7 @@ func TestVariablesOverrideDefaults(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, config.Config{
 		ListenAddress: ":2200",
+		Authority:     config.Authority{InternalAPIAddress: "authority.example:8081"},
 		Log:           config.Log{Level: slog.LevelDebug, Format: logging.FormatText},
 	}, cfg)
 }
@@ -118,6 +120,34 @@ func TestInvalidVariableFailsWithItsNameAndTheReason(t *testing.T) {
 		"listen address with a port that is too high": {
 			variable: "PHEMERA_SSH_PROXY__LISTEN_ADDRESS=:65536",
 			message:  `PHEMERA_SSH_PROXY__LISTEN_ADDRESS: invalid port in listen address ":65536"`,
+		},
+		"authority address without a port": {
+			variable: "PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS=authority.example",
+			message:  `PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS: invalid address "authority.example", want host:port`,
+		},
+		"authority address without a host": {
+			variable: "PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS=:8081",
+			message:  `PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS: invalid address ":8081", want host:port`,
+		},
+		"authority address with a path": {
+			variable: "PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS=authority.example/api:8081",
+			message:  `PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS: invalid address "authority.example/api:8081", want host:port`,
+		},
+		"authority address with a user": {
+			variable: "PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS=user@authority.example:8081",
+			message:  `PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS: invalid address "user@authority.example:8081", want host:port`,
+		},
+		"authority address with a port name": {
+			variable: "PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS=authority.example:https",
+			message:  `PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS: invalid port in address "authority.example:https"`,
+		},
+		"authority address with port zero": {
+			variable: "PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS=authority.example:0",
+			message:  `PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS: invalid port in address "authority.example:0"`,
+		},
+		"authority address with a port that is too high": {
+			variable: "PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS=authority.example:65536",
+			message:  `PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS: invalid port in address "authority.example:65536"`,
 		},
 		"log level": {
 			variable: "PHEMERA_SSH_PROXY__LOG__LEVEL=loud",

@@ -93,7 +93,12 @@ func unknownCommand(_ context.Context, cmd *cli.Command) error {
 		return cli.ShowSubcommandHelp(cmd)
 	}
 
-	return fmt.Errorf("unknown command %q. Did you mean %q?", name, cli.SuggestCommand(cmd.Commands, name))
+	similarName := cli.SuggestCommand(cmd.Commands, name)
+	if similarName == "" {
+		return fmt.Errorf("unknown command %q", name)
+	}
+
+	return fmt.Errorf("unknown command %q. Did you mean %q?", name, similarName)
 }
 
 // urfave/cli answers an unknown subcommand of a command without an action with status 3 and no "Error:".

@@ -6,17 +6,12 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"strings"
 
+	"github.com/phemera-dev/phemera/internal/preamble"
 	"github.com/phemera-dev/phemera/internal/secret"
 )
 
-const (
-	preambleVersion = "phemera-session-v1"
-
-	// A ticket has to fit in a cookie, which browsers limit to 4096 bytes.
-	maxPreambleBytes = 4096
-)
+const maxPreambleBytes = preamble.MaxBytes
 
 var errInvalidPreamble = errors.New("the connection doesn't start with a preamble that names a ticket")
 
@@ -33,26 +28,12 @@ func readPreamble(connection io.Reader) (secret.String, *bufio.Reader, error) {
 		return secret.String{}, nil, fmt.Errorf("%w: %w", errInvalidPreamble, err)
 	}
 
-	version, ticket, found := strings.Cut(string(line[:len(line)-1]), " ")
-	if !found || version != preambleVersion || !isTicket(ticket) {
+	ticket, ok := preamble.Parse(string(line[:len(line)-1]))
+	if !ok {
 		return secret.String{}, nil, errInvalidPreamble
 	}
 
 	return secret.New(ticket), reader, nil
-}
-
-func isTicket(text string) bool {
-	if text == "" {
-		return false
-	}
-
-	for _, character := range []byte(text) {
-		if character < '!' || character > '~' {
-			return false
-		}
-	}
-
-	return true
 }
 
 // preambleConn reads through the reader that read the preamble, which holds
