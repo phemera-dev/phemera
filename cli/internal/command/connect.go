@@ -38,7 +38,7 @@ func openSession(ctx context.Context, cmd *cli.Command, store connections.Store)
 		return errors.New("want exactly one asset ID")
 	}
 
-	id, err := uuid.Parse(cmd.Args().First())
+	assetID, err := uuid.Parse(cmd.Args().First())
 	if err != nil {
 		return errors.New("want an asset ID in UUID format")
 	}
@@ -49,7 +49,7 @@ func openSession(ctx context.Context, cmd *cli.Command, store connections.Store)
 	}
 
 	_, err = clients.Ticket().CreateTicket(ctx, connect.NewRequest(&authorityv1.CreateTicketRequest{
-		AssetId: id.String(),
+		AssetId: assetID.String(),
 	}))
 	if err != nil {
 		return callFailed("creating the ticket", connection, err)

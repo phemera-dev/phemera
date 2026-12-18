@@ -67,7 +67,7 @@ func connectToCurrent(cmd *cli.Command, store connections.Store) (*authority.Cli
 		return nil, connections.Connection{}, err
 	}
 
-	clients, err := authority.Connect(connection.Server, connection.Token)
+	clients, err := authority.Connect(connection.AuthorityURL, connection.Token)
 	if err != nil {
 		return nil, connections.Connection{}, err
 	}
