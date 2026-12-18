@@ -144,7 +144,7 @@ func TestDeleteBindingRequestRefusesABindingIDThatIsNoUUID(t *testing.T) {
 	assert.ErrorContains(t, err, "binding_id")
 }
 
-func TestCreateBindingRefusesACallWithoutASession(t *testing.T) {
+func TestCreateBindingFailsIfTheCallHasNoSession(t *testing.T) {
 	t.Parallel()
 
 	// arrange
@@ -155,10 +155,10 @@ func TestCreateBindingRefusesACallWithoutASession(t *testing.T) {
 	_, err := handler.CreateBinding(t.Context(), request)
 
 	// assert
-	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+	assert.ErrorIs(t, err, errNoSession)
 }
 
-func TestDeleteBindingRefusesACallWithoutASession(t *testing.T) {
+func TestDeleteBindingFailsIfTheCallHasNoSession(t *testing.T) {
 	t.Parallel()
 
 	// arrange
@@ -172,7 +172,7 @@ func TestDeleteBindingRefusesACallWithoutASession(t *testing.T) {
 	_, err := handler.DeleteBinding(t.Context(), request)
 
 	// assert
-	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+	assert.ErrorIs(t, err, errNoSession)
 }
 
 func TestCreateBindingCreatesTheBindingForTheUserOfTheSession(t *testing.T) {

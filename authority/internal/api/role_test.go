@@ -338,7 +338,7 @@ func TestCreateRoleRefusesAnAssetRuleWithoutALabelSelectorThatNoInterceptorCheck
 	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 }
 
-func TestCreateRoleRefusesACallWithoutASession(t *testing.T) {
+func TestCreateRoleFailsIfTheCallHasNoSession(t *testing.T) {
 	t.Parallel()
 
 	// arrange
@@ -349,7 +349,7 @@ func TestCreateRoleRefusesACallWithoutASession(t *testing.T) {
 	_, err := handler.CreateRole(t.Context(), request)
 
 	// assert
-	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+	assert.ErrorIs(t, err, errNoSession)
 }
 
 func TestCreateRoleCreatesTheRoleForTheUserOfTheSession(t *testing.T) {

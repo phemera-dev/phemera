@@ -73,7 +73,7 @@ func TestCreateProjectRequestRefusesEveryOtherName(t *testing.T) {
 	}
 }
 
-func TestCreateProjectRefusesACallWithoutASession(t *testing.T) {
+func TestCreateProjectFailsIfTheCallHasNoSession(t *testing.T) {
 	t.Parallel()
 
 	// arrange
@@ -84,7 +84,7 @@ func TestCreateProjectRefusesACallWithoutASession(t *testing.T) {
 	_, err := service.CreateProject(t.Context(), request)
 
 	// assert
-	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+	assert.ErrorIs(t, err, errNoSession)
 }
 
 func TestCreateProjectCreatesTheProjectForTheUserOfTheSession(t *testing.T) {

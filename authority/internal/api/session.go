@@ -101,3 +101,12 @@ func sessionFromContext(ctx context.Context) (model.Session, error) {
 
 	return session, nil
 }
+
+func signedInUserIDFromContext(ctx context.Context) (model.UserID, error) {
+	session, err := sessionFromContext(ctx)
+	if err != nil {
+		return model.UserID{}, err
+	}
+
+	return session.UserID, nil
+}

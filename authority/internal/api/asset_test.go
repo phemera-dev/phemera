@@ -671,7 +671,7 @@ func TestCreateAssetRefusesARequestWhoseTargetTheHandlerDoesNotKnow(t *testing.T
 	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 }
 
-func TestCreateAssetRefusesACallWithoutASession(t *testing.T) {
+func TestCreateAssetFailsIfTheCallHasNoSession(t *testing.T) {
 	t.Parallel()
 
 	// arrange
@@ -682,7 +682,7 @@ func TestCreateAssetRefusesACallWithoutASession(t *testing.T) {
 	_, err := handler.CreateAsset(t.Context(), request)
 
 	// assert
-	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+	assert.ErrorIs(t, err, errNoSession)
 }
 
 func TestCreateAssetCreatesTheAssetForTheUserOfTheSession(t *testing.T) {

@@ -8,7 +8,6 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/phemera-dev/phemera/authority/internal/model"
-	"github.com/phemera-dev/phemera/authority/internal/service"
 	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
 )
 
@@ -40,9 +39,9 @@ func (s *RoleService) CreateRole(
 	ctx context.Context,
 	req *connect.Request[authorityv1.CreateRoleRequest],
 ) (*connect.Response[authorityv1.CreateRoleResponse], error) {
-	session, err := sessionFromContext(ctx)
+	signedInUserID, err := signedInUserIDFromContext(ctx)
 	if err != nil {
-		return nil, clientError(service.ErrNotSignedIn)
+		return nil, err
 	}
 
 	rules, err := assetRules(req.Msg.GetAssetRules())
@@ -52,7 +51,7 @@ func (s *RoleService) CreateRole(
 
 	role, err := s.roles.Create(
 		ctx,
-		session.UserID,
+		signedInUserID,
 		req.Msg.GetProjectName(),
 		req.Msg.GetName(),
 		permissions(req.Msg.GetPermissions()),

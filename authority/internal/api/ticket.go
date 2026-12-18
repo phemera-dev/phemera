@@ -8,7 +8,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/phemera-dev/phemera/authority/internal/model"
-	"github.com/phemera-dev/phemera/authority/internal/service"
 	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
 )
 
@@ -32,9 +31,9 @@ func (s *TicketService) CreateTicket(
 	ctx context.Context,
 	req *connect.Request[authorityv1.CreateTicketRequest],
 ) (*connect.Response[authorityv1.CreateTicketResponse], error) {
-	session, err := sessionFromContext(ctx)
+	signedInUserID, err := signedInUserIDFromContext(ctx)
 	if err != nil {
-		return nil, clientError(service.ErrNotSignedIn)
+		return nil, err
 	}
 
 	id, err := uuid.Parse(req.Msg.GetAssetId())
@@ -42,7 +41,7 @@ func (s *TicketService) CreateTicket(
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("asset_id must be a UUID"))
 	}
 
-	ticket, err := s.tickets.Create(ctx, session.UserID, model.AssetID(id))
+	ticket, err := s.tickets.Create(ctx, signedInUserID, model.AssetID(id))
 	if err != nil {
 		return nil, clientError(err)
 	}

@@ -26,7 +26,7 @@ func TestCreateTicketRequestRefusesAnAssetIDThatIsNoUUID(t *testing.T) {
 	assert.ErrorContains(t, err, "asset_id")
 }
 
-func TestCreateTicketRefusesACallWithoutASession(t *testing.T) {
+func TestCreateTicketFailsIfTheCallHasNoSession(t *testing.T) {
 	t.Parallel()
 
 	// arrange
@@ -37,7 +37,7 @@ func TestCreateTicketRefusesACallWithoutASession(t *testing.T) {
 	_, err := handler.CreateTicket(t.Context(), request)
 
 	// assert
-	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+	assert.ErrorIs(t, err, errNoSession)
 }
 
 func TestCreateTicketRefusesAnAssetIDThatNoInterceptorChecked(t *testing.T) {
