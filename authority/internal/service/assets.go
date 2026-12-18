@@ -114,7 +114,7 @@ func (a *Assets) CreateSSH(
 		return nil, err
 	}
 
-	id, err := model.NewAssetID()
+	assetID, err := model.NewAssetID()
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +130,7 @@ func (a *Assets) CreateSSH(
 	}
 
 	asset := &model.Asset{
-		ID:        id,
+		ID:        assetID,
 		ProjectID: project.ID,
 		Name:      assetName,
 		Kind:      model.AssetKindSSH,

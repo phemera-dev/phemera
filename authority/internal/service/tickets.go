@@ -33,14 +33,14 @@ func (t *Tickets) Create(ctx context.Context, userID model.UserID, assetID model
 		return nil, err
 	}
 
-	id, err := model.NewTicketID()
+	ticketID, err := model.NewTicketID()
 	if err != nil {
 		return nil, err
 	}
 
 	now := t.clk.Now()
 	ticket := &model.Ticket{
-		ID:        id,
+		ID:        ticketID,
 		AssetID:   assetID,
 		UserID:    userID,
 		CreatedAt: now,

@@ -36,12 +36,12 @@ func (s *TicketService) CreateTicket(
 		return nil, err
 	}
 
-	id, err := uuid.Parse(req.Msg.GetAssetId())
+	assetID, err := uuid.Parse(req.Msg.GetAssetId())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("asset_id must be a UUID"))
 	}
 
-	ticket, err := s.tickets.Create(ctx, signedInUserID, model.AssetID(id))
+	ticket, err := s.tickets.Create(ctx, signedInUserID, model.AssetID(assetID))
 	if err != nil {
 		return nil, clientError(err)
 	}
