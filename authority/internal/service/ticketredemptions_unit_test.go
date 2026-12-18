@@ -133,16 +133,21 @@ func credentialClaimAsset() *model.Asset {
 	}
 }
 
-// fakeTicketUnit implements a unit of work for one ticket operation.
+// fakeTicketUnit implements the units of work of one ticket operation.
 type fakeTicketUnit struct {
-	result       model.Ticket
-	commitErr    error
-	destination  *model.Ticket
-	ticketID     model.TicketID
-	now          time.Time
-	commitCalled bool
-	redeemCalled bool
-	claimCalled  bool
+	result             model.Ticket
+	commitErr          error
+	markPreparedErr    error
+	destination        *model.Ticket
+	ticketID           model.TicketID
+	now                time.Time
+	commitCalled       bool
+	redeemCalled       bool
+	claimCalled        bool
+	markPreparedCalled bool
+	preparedTicketID   model.TicketID
+	preparedAt         time.Time
+	preparedCommitted  bool
 }
 
 func (f *fakeTicketUnit) NewUnit() model.Unit {
@@ -199,8 +204,21 @@ func (f *fakeTicketUnit) IssueCredential(ticketID model.TicketID, now time.Time,
 	f.destination = ticket
 }
 
+func (f *fakeTicketUnit) MarkPrepared(ticketID model.TicketID, now time.Time) {
+	f.markPreparedCalled = true
+	f.preparedTicketID = ticketID
+	f.preparedAt = now
+}
+
 func (f *fakeTicketUnit) Commit(_ context.Context) error {
 	f.commitCalled = true
+
+	if f.markPreparedCalled {
+		f.preparedCommitted = f.markPreparedErr == nil
+
+		return f.markPreparedErr
+	}
+
 	// Even a failed commit may populate the output model. The service must
 	// not use it to release a credential unless Commit succeeds.
 	*f.destination = f.result
@@ -351,6 +369,87 @@ func TestPrepareAsksTheAccessCheckForTheUserAndTheAssetOfTheTicket(t *testing.T)
 	assert.Equal(t, ticket.UserID, checkedUserID)
 	assert.Equal(t, ticket.AssetID, checkedAssetID)
 	assert.Equal(t, asset.SSH.Host, prepared.HostAddress)
+}
+
+func TestPrepareMarksTheTicketPreparedAfterTheAccessCheck(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	clk, _ := clock.NewMockClock(now)
+	ticket := credentialClaimTicket()
+	asset := credentialClaimAsset()
+	unit := &fakeTicketUnit{result: ticket}
+	preparedBeforeTheCheck := false
+	authorizer := assetAccessFunc(func(context.Context, model.UserID, model.AssetID) (*model.Asset, error) {
+		preparedBeforeTheCheck = unit.preparedCommitted
+
+		return asset, nil
+	})
+	ticketRedemptions := NewTicketRedemptions(authorizer, unit, nil, clk)
+
+	// act
+	_, err := ticketRedemptions.Prepare(t.Context(), ticket.ID)
+
+	// assert
+	require.NoError(t, err)
+	assert.False(t, preparedBeforeTheCheck)
+	assert.True(t, unit.preparedCommitted)
+	assert.Equal(t, ticket.ID, unit.preparedTicketID)
+	assert.Equal(t, now, unit.preparedAt)
+}
+
+func TestPrepareDoesNotMarkTheTicketPreparedIfAccessIsDenied(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	ticket := credentialClaimTicket()
+	unit := &fakeTicketUnit{result: ticket}
+	clk, _ := clock.NewMockClock(time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC))
+	ticketRedemptions := NewTicketRedemptions(assetAccessFunc(denyAccess), unit, nil, clk)
+
+	// act
+	_, err := ticketRedemptions.Prepare(t.Context(), ticket.ID)
+
+	// assert
+	require.ErrorIs(t, err, ErrAssetAccessDenied)
+	assert.False(t, unit.preparedCommitted)
+}
+
+func TestPrepareDoesNotMarkTheTicketPreparedIfTheAssetHasNoSSHTarget(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	ticket := credentialClaimTicket()
+	unit := &fakeTicketUnit{result: ticket}
+	clk, _ := clock.NewMockClock(time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC))
+	ticketRedemptions := NewTicketRedemptions(allowAccessTo(&model.Asset{ID: ticket.AssetID}), unit, nil, clk)
+
+	// act
+	prepared, err := ticketRedemptions.Prepare(t.Context(), ticket.ID)
+
+	// assert
+	require.ErrorIs(t, err, model.ErrAssetNotFound)
+	assert.Zero(t, prepared)
+	assert.False(t, unit.preparedCommitted)
+}
+
+func TestPrepareReturnsNoTargetIfTheTicketCannotBeMarkedPrepared(t *testing.T) {
+	t.Parallel()
+
+	// arrange
+	errCommit := errors.New("the database is unreachable")
+	ticket := credentialClaimTicket()
+	unit := &fakeTicketUnit{result: ticket, markPreparedErr: errCommit}
+	clk, _ := clock.NewMockClock(time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC))
+	ticketRedemptions := NewTicketRedemptions(allowAccessTo(credentialClaimAsset()), unit, nil, clk)
+
+	// act
+	prepared, err := ticketRedemptions.Prepare(t.Context(), ticket.ID)
+
+	// assert
+	require.ErrorIs(t, err, errCommit)
+	assert.Zero(t, prepared)
 }
 
 func TestIssueCredentialRejectsAnAssetWithoutAnSSHTarget(t *testing.T) {

@@ -51,7 +51,10 @@ type TicketReadWriter interface {
 	// Redeem consumes an unexpired ticket once and fills redeemed at Commit.
 	// Commit returns ErrTicketNotRedeemable if the ticket cannot be redeemed.
 	Redeem(id TicketID, now time.Time, redeemed *Ticket)
-	// IssueCredential claims a redeemed, unexpired ticket's credential once.
+	// MarkPrepared records once that the preparation of a redeemed ticket
+	// succeeded. Commit returns ErrTicketNotRedeemable for any other ticket.
+	MarkPrepared(id TicketID, now time.Time)
+	// IssueCredential claims a prepared, unexpired ticket's credential once.
 	// Commit fills ticket or returns ErrTicketCredentialUnavailable.
 	IssueCredential(id TicketID, now time.Time, ticket *Ticket)
 }

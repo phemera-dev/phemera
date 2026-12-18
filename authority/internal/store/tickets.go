@@ -63,6 +63,26 @@ func (t *TicketReadWriter) Redeem(id model.TicketID, now time.Time, redeemed *mo
 	})
 }
 
+// MarkPrepared records once that the preparation of a redeemed ticket
+// succeeded.
+func (t *TicketReadWriter) MarkPrepared(id model.TicketID, now time.Time) {
+	t.unit.add(func(ctx context.Context, queries *sqlc.Queries) error {
+		marked, err := queries.MarkTicketPrepared(ctx, sqlc.MarkTicketPreparedParams{
+			Now: databaseTime(now),
+			ID:  databaseID(id),
+		})
+		if err != nil {
+			return fmt.Errorf("marking the ticket prepared: %w", err)
+		}
+
+		if marked == 0 {
+			return model.ErrTicketNotRedeemable
+		}
+
+		return nil
+	})
+}
+
 // IssueCredential records a single-use credential claim and fills ticket at Commit.
 func (t *TicketReadWriter) IssueCredential(id model.TicketID, now time.Time, ticket *model.Ticket) {
 	t.unit.add(func(ctx context.Context, queries *sqlc.Queries) error {

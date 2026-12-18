@@ -115,6 +115,23 @@ var _ = Describe("TicketReadWriter", func() {
 			return issued, err
 		}
 
+		markPrepared := func(ctx SpecContext, id model.TicketID, now time.Time) error {
+			marking := data.NewUnit()
+			marking.Tickets().MarkPrepared(id, now)
+
+			return marking.Commit(ctx)
+		}
+
+		preparedAt := func(ctx SpecContext) pgtype.Timestamptz {
+			GinkgoHelper()
+
+			var preparedAt pgtype.Timestamptz
+
+			Expect(pool.QueryRow(ctx, "SELECT prepared_at FROM tickets WHERE id = $1", ticket.ID.String()).Scan(&preparedAt)).To(Succeed())
+
+			return preparedAt
+		}
+
 		Describe("Redeem", func() {
 			It("returns the ticket and records redemption", func(ctx SpecContext) {
 				redeemed, err := redeem(ctx, ticket.ID, issuedAt.Add(time.Second))
@@ -189,6 +206,41 @@ var _ = Describe("TicketReadWriter", func() {
 			})
 		})
 
+		Describe("MarkPrepared", func() {
+			It("records when a redeemed ticket was prepared", func(ctx SpecContext) {
+				_, err := redeem(ctx, ticket.ID, issuedAt.Add(time.Second))
+				Expect(err).NotTo(HaveOccurred())
+
+				Expect(markPrepared(ctx, ticket.ID, issuedAt.Add(2*time.Second))).To(Succeed())
+
+				Expect(preparedAt(ctx).Time).To(BeTemporally("==", issuedAt.Add(2*time.Second)))
+			})
+
+			It("refuses an unredeemed ticket", func(ctx SpecContext) {
+				err := markPrepared(ctx, ticket.ID, issuedAt.Add(time.Second))
+
+				Expect(err).To(MatchError(model.ErrTicketNotRedeemable))
+				Expect(preparedAt(ctx).Valid).To(BeFalse())
+			})
+
+			It("marks a ticket prepared once", func(ctx SpecContext) {
+				_, err := redeem(ctx, ticket.ID, issuedAt.Add(time.Second))
+				Expect(err).NotTo(HaveOccurred())
+				Expect(markPrepared(ctx, ticket.ID, issuedAt.Add(2*time.Second))).To(Succeed())
+
+				err = markPrepared(ctx, ticket.ID, issuedAt.Add(3*time.Second))
+
+				Expect(err).To(MatchError(model.ErrTicketNotRedeemable))
+				Expect(preparedAt(ctx).Time).To(BeTemporally("==", issuedAt.Add(2*time.Second)))
+			})
+
+			It("refuses a ticket that doesn't exist", func(ctx SpecContext) {
+				err := markPrepared(ctx, model.TicketID{9}, issuedAt)
+
+				Expect(err).To(MatchError(model.ErrTicketNotRedeemable))
+			})
+		})
+
 		Describe("IssueCredential", func() {
 			It("refuses an unredeemed ticket", func(ctx SpecContext) {
 				_, err := issue(ctx, ticket.ID, issuedAt.Add(time.Second))
@@ -196,13 +248,23 @@ var _ = Describe("TicketReadWriter", func() {
 				Expect(err).To(MatchError(model.ErrTicketCredentialUnavailable))
 			})
 
-			When("the ticket is redeemed", func() {
+			It("refuses a redeemed ticket that isn't prepared", func(ctx SpecContext) {
+				_, err := redeem(ctx, ticket.ID, issuedAt.Add(time.Second))
+				Expect(err).NotTo(HaveOccurred())
+
+				_, err = issue(ctx, ticket.ID, issuedAt.Add(2*time.Second))
+
+				Expect(err).To(MatchError(model.ErrTicketCredentialUnavailable))
+			})
+
+			When("the ticket is prepared", func() {
 				BeforeEach(func(ctx SpecContext) {
 					_, err := redeem(ctx, ticket.ID, issuedAt.Add(time.Second))
 					Expect(err).NotTo(HaveOccurred())
+					Expect(markPrepared(ctx, ticket.ID, issuedAt.Add(time.Second))).To(Succeed())
 				})
 
-				It("returns the redeemed ticket", func(ctx SpecContext) {
+				It("returns the prepared ticket", func(ctx SpecContext) {
 					issued, err := issue(ctx, ticket.ID, issuedAt.Add(2*time.Second))
 
 					Expect(err).NotTo(HaveOccurred())

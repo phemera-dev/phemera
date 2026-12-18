@@ -40,7 +40,7 @@ func (q *Queries) InsertTicket(ctx context.Context, arg InsertTicketParams) (pgt
 
 const issueSessionCredential = `-- name: IssueSessionCredential :one
 UPDATE tickets AS t SET credential_issued_at = $1
-WHERE t.id = $2 AND t.redeemed_at IS NOT NULL
+WHERE t.id = $2 AND t.prepared_at IS NOT NULL
   AND t.credential_issued_at IS NULL AND t.expires_at > $1
 RETURNING t.id, t.asset_id, t.user_id, t.created_at, t.expires_at, t.xmin
 `
@@ -71,6 +71,24 @@ func (q *Queries) IssueSessionCredential(ctx context.Context, arg IssueSessionCr
 		&i.Xmin,
 	)
 	return i, err
+}
+
+const markTicketPrepared = `-- name: MarkTicketPrepared :execrows
+UPDATE tickets SET prepared_at = $1
+WHERE id = $2 AND redeemed_at IS NOT NULL AND prepared_at IS NULL
+`
+
+type MarkTicketPreparedParams struct {
+	Now pgtype.Timestamptz
+	ID  pgtype.UUID
+}
+
+func (q *Queries) MarkTicketPrepared(ctx context.Context, arg MarkTicketPreparedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markTicketPrepared, arg.Now, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const redeemTicket = `-- name: RedeemTicket :one
