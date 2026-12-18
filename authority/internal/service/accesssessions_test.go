@@ -54,8 +54,13 @@ var _ = Describe("AccessSessions", func() {
 		storetest.AddBoundAssetRole(ctx, data, payments.ID, alice, "operator", map[string]string{})
 
 		asset, err = assets.CreateSSH(ctx, alice, "payments", "bastion", nil,
-			model.SSHTarget{Host: "bastion.example", Port: 2222, HostKey: hostKey, UserName: "deploy"},
-			SSHSecretInput{Kind: model.SSHSecretKindPassword, Value: secret.NewBytes([]byte("the password"))})
+			SSHTargetInput{
+				HostAddress: "bastion.example",
+				Port:        2222,
+				HostKey:     hostKey,
+				UserName:    "deploy",
+				Secret:      SSHSecretInput{Kind: model.SSHSecretKindPassword, Value: secret.NewBytes([]byte("the password"))},
+			})
 		Expect(err).NotTo(HaveOccurred())
 	})
 
@@ -73,11 +78,11 @@ var _ = Describe("AccessSessions", func() {
 			prepared, err := sessions.Prepare(ctx, newTicket(ctx, asset.ID))
 
 			Expect(err).NotTo(HaveOccurred())
-			Expect(prepared).To(Equal(model.SSHTarget{
-				Host:     "bastion.example",
-				Port:     2222,
-				HostKey:  hostKey,
-				UserName: "deploy",
+			Expect(prepared).To(Equal(PreparedSession{
+				HostAddress: "bastion.example",
+				Port:        2222,
+				HostKey:     hostKey,
+				UserName:    "deploy",
 			}))
 		})
 
@@ -259,8 +264,13 @@ var _ = Describe("AccessSessions", func() {
 
 		It("refuses an asset whose user logs in with a private key", func(ctx SpecContext) {
 			keyAsset, err := assets.CreateSSH(ctx, alice, "payments", "keyed", nil,
-				model.SSHTarget{Host: "keyed.example", Port: 22, HostKey: hostKey, UserName: "deploy"},
-				SSHSecretInput{Kind: model.SSHSecretKindPrivateKey, Value: secret.NewBytes(newPrivateKey())})
+				SSHTargetInput{
+					HostAddress: "keyed.example",
+					Port:        22,
+					HostKey:     hostKey,
+					UserName:    "deploy",
+					Secret:      SSHSecretInput{Kind: model.SSHSecretKindPrivateKey, Value: secret.NewBytes(newPrivateKey())},
+				})
 			Expect(err).NotTo(HaveOccurred())
 
 			_, err = sessions.IssueCredential(ctx, prepare(ctx, keyAsset.ID), hostKey)

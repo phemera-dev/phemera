@@ -21,8 +21,7 @@ type Assets interface {
 		projectName string,
 		assetName string,
 		labels map[string]string,
-		target model.SSHTarget,
-		secretInput service.SSHSecretInput,
+		target service.SSHTargetInput,
 	) (*model.Asset, error)
 	List(ctx context.Context, projectName string) ([]*model.Asset, error)
 }
@@ -68,13 +67,13 @@ func (s *AssetService) CreateAsset(
 			req.Msg.GetProjectName(),
 			req.Msg.GetName(),
 			req.Msg.GetLabels(),
-			model.SSHTarget{
-				Host:     sshTarget.GetHost(),
-				Port:     uint16(sshTarget.GetPort()), //nolint:gosec // The API definition allows 1 to 65535.
-				HostKey:  sshTarget.GetHostKey(),
-				UserName: sshLogin.GetUserName(),
+			service.SSHTargetInput{
+				HostAddress: sshTarget.GetHost(),
+				Port:        uint16(sshTarget.GetPort()), //nolint:gosec // The API definition allows 1 to 65535.
+				HostKey:     sshTarget.GetHostKey(),
+				UserName:    sshLogin.GetUserName(),
+				Secret:      secretInput,
 			},
-			secretInput,
 		)
 	default:
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("the asset needs a target of a known kind"))

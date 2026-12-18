@@ -53,8 +53,13 @@ var _ = Describe("WorkerSessionService", func() {
 		storetest.AddBoundAssetRole(ctx, data, payments.ID, alice, "operator", map[string]string{})
 
 		asset, err = assets.CreateSSH(ctx, alice, "payments", "host", nil,
-			model.SSHTarget{Host: "host.example.com", Port: 2222, HostKey: hostKey, UserName: "deploy"},
-			service.SSHSecretInput{Kind: model.SSHSecretKindPassword, Value: secret.NewBytes([]byte("test-password"))})
+			service.SSHTargetInput{
+				HostAddress: "host.example.com",
+				Port:        2222,
+				HostKey:     hostKey,
+				UserName:    "deploy",
+				Secret:      service.SSHSecretInput{Kind: model.SSHSecretKindPassword, Value: secret.NewBytes([]byte("test-password"))},
+			})
 		Expect(err).NotTo(HaveOccurred())
 
 		sessions := service.NewAccessSessions(authorizer, data, engines, clk)
