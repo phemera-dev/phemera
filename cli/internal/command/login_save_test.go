@@ -65,8 +65,8 @@ type storeThatCannotSave struct {
 	connections.Store
 }
 
-func (storeThatCannotSave) ForLogin(url, _ string) (connections.Connection, error) {
-	return connections.Connection{Name: url, Server: url}, nil
+func (storeThatCannotSave) ForLogin(authorityURL, _ string) (connections.Connection, error) {
+	return connections.Connection{Name: authorityURL, AuthorityURL: authorityURL}, nil
 }
 
 func (storeThatCannotSave) Save(connections.Connection) (connections.Connection, error) {

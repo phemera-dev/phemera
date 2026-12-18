@@ -75,20 +75,20 @@ func (b *Bindings) Create(
 		return nil, err
 	}
 
-	id, err := model.NewBindingID()
+	bindingID, err := model.NewBindingID()
 	if err != nil {
 		return nil, err
 	}
 
 	unit := b.units.NewUnit()
-	unit.Bindings().Add(&model.Binding{ID: id, ProjectID: project.ID, RoleID: role.ID, UserID: user.ID})
+	unit.Bindings().Add(&model.Binding{ID: bindingID, ProjectID: project.ID, RoleID: role.ID, UserID: user.ID})
 
 	err = unit.Commit(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	return &model.BindingWithNames{ID: id, ProjectID: project.ID, RoleName: role.Name, UserName: user.Name}, nil
+	return &model.BindingWithNames{ID: bindingID, ProjectID: project.ID, RoleName: role.Name, UserName: user.Name}, nil
 }
 
 // List returns the bindings of a project, ordered by role name and then by

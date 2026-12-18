@@ -22,7 +22,7 @@ func TestMessageQuotesAnAuthoritysErrorTextThatATerminalWouldInterpret(t *testin
 			t.Parallel()
 
 			// arrange
-			connection := connections.Connection{Name: "first", Server: "https://phemera.example"}
+			connection := connections.Connection{Name: "first", AuthorityURL: "https://phemera.example"}
 			err := callFailed("creating the project", connection, connect.NewError(code, errors.New("taken\x1b[2J")))
 
 			// act

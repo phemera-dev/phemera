@@ -58,7 +58,7 @@ var _ = Describe("Users", func() {
 			func(ctx SpecContext, name string) {
 				err := users.CreateInitialAdmin(ctx, name, secret.New(validPassword))
 
-				Expect(err).To(MatchError(ErrInvalidName))
+				Expect(err).To(MatchError(ErrInvalidUserName))
 				Expect(storedUsers(ctx, pool)).To(BeEmpty())
 			},
 			Entry("empty", ""),

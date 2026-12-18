@@ -96,14 +96,14 @@ func Run(ctx context.Context, cfg config.Config) error {
 
 // New builds the HTTPS gateway for a caller-supplied listener.
 // Canceling ctx also stops hijacked sessions.
-func New(ctx context.Context, proxy string, tlsConfig *tls.Config) *http.Server {
+func New(ctx context.Context, sshProxyAddress string, tlsConfig *tls.Config) *http.Server {
 	// CONNECT uses Hijack, which is only available over HTTP/1.
 	protocols := new(http.Protocols)
 	protocols.SetHTTP1(true)
 
 	return &http.Server{
 		Protocols:         protocols,
-		Handler:           gateway.New(gateway.TCPWorker(proxy), clock.NewSystemClock()),
+		Handler:           gateway.New(gateway.TCPWorker(sshProxyAddress), clock.NewSystemClock()),
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 		TLSConfig:         tlsConfig,
 		ReadHeaderTimeout: 5 * time.Second,

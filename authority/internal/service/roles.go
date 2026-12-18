@@ -51,12 +51,12 @@ func (r *Roles) Create(
 		return nil, err
 	}
 
-	id, err := model.NewRoleID()
+	roleID, err := model.NewRoleID()
 	if err != nil {
 		return nil, err
 	}
 
-	role := &model.Role{ID: id, ProjectID: project.ID, Name: roleName, Permissions: permissions, AssetRules: assetRules}
+	role := &model.Role{ID: roleID, ProjectID: project.ID, Name: roleName, Permissions: permissions, AssetRules: assetRules}
 
 	unit := r.units.NewUnit()
 	unit.Roles().Add(role)

@@ -15,7 +15,7 @@ func endSession(ctx context.Context, connection connections.Connection) error {
 		return nil
 	}
 
-	err := authority.SignOut(ctx, connection.Server, connection.Token)
+	err := authority.SignOut(ctx, connection.AuthorityURL, connection.Token)
 	if err != nil && !sessionEnded(err) {
 		return callFailed("signing out", connection, err)
 	}
