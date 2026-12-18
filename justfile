@@ -28,9 +28,7 @@ test-integration: authority::test-integration
 # Run the API tests.
 test-api: authority::test-api
 
-# Run the end-to-end tests in e2e/ with Bats. They start an authority on its
-# own database and use it through the phemera CLI, and they run the authority
-# binary's own commands. Like the API tests, they need Postgres.
+# Run the end-to-end tests.
 test-e2e:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -42,8 +40,7 @@ test-e2e:
         env GOCOVERDIR="$work/coverage" bats --recursive e2e/
     go tool covdata textfmt -i="$work/coverage" -o coverage/cli-e2e.out
 
-# Change each line the branch changed since it split off from base, and list
-# the changes that no test catches.
+# Run mutation testing on the lines the branch changed since it split off from base.
 mutate $base="origin/main":
     #!/usr/bin/env sh
     set -eu
@@ -54,26 +51,23 @@ mutate $base="origin/main":
     fi
     go tool gremlins unleash --diff "$base"
 
-# Generate code from the .proto files.
+# Generate code from the .proto files and the SQL queries.
 generate: proto::generate authority::generate
 
 # Check the GitHub workflows for mistakes.
 workflows:
     actionlint
 
-# Lint every component and the GitHub workflows, and report secrets in
-# exported APIs that aren't a secret.String.
+# Lint every component, the .proto files and the GitHub workflows.
 lint: workflows authority::lint cli::lint ssh-proxy::lint session-gateway::lint internal::lint proto::lint
     go tool secretcheck ./...
 
-# Check the dependencies of every component and of the Go tools for known
-# vulnerabilities.
+# Check the dependencies of every component and of the Go tools for known vulnerabilities.
 vuln: authority::vuln cli::vuln ssh-proxy::vuln session-gateway::vuln internal::vuln
     govulncheck github.com/arch-go/arch-go/v2/...
     govulncheck github.com/go-gremlins/gremlins/...
 
-# gitleaks reads every branch unless --log-opts names one.
-# Check every commit for secrets, like private keys.
+# Check every commit on the current branch for secrets, like private keys.
 secrets:
     gitleaks git --redact --no-banner --log-opts=HEAD
 
@@ -93,9 +87,7 @@ images:
     done
     [ -z "$names" ]
 
-# Check that every Go module in phemera's binaries uses a license that
-# .grant.yaml allows, and that every license file syft can't identify is in
-# .licenses-reviewed.
+# Check that every Go module in phemera's binaries uses a license that .grant.yaml allows.
 licenses: build
     #!/usr/bin/env sh
     set -eu
