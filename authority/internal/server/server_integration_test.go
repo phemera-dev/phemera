@@ -31,6 +31,7 @@ import (
 	"github.com/phemera-dev/phemera/gen/phemera/authorityinternal/v1/authorityinternalv1connect"
 	"github.com/phemera-dev/phemera/internal/certreload"
 	"github.com/phemera-dev/phemera/internal/secret"
+	"github.com/phemera-dev/phemera/internal/systemd/systemdtest"
 )
 
 var _ = Describe("the authority", func() {
@@ -169,7 +170,7 @@ var _ = Describe("run", func() {
 			url := dbtest.NewDatabase()
 			Expect(MigrateDatabase(ctx, url)).To(Succeed())
 
-			socket := listenAsSystemd(GinkgoTB())
+			socket := systemdtest.Listen(GinkgoTB())
 			taken := listenOnAnyPort(GinkgoTB())
 
 			certFile, keyFile := writeKeyPair(GinkgoTB())

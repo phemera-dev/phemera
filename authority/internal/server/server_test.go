@@ -20,6 +20,7 @@ import (
 	authorityinternalv1 "github.com/phemera-dev/phemera/gen/phemera/authorityinternal/v1"
 	"github.com/phemera-dev/phemera/gen/phemera/authorityinternal/v1/authorityinternalv1connect"
 	"github.com/phemera-dev/phemera/internal/certreload"
+	"github.com/phemera-dev/phemera/internal/systemd/systemdtest"
 )
 
 const unreachableDatabaseURL = "postgres://phemera@127.0.0.1:1/phemera?sslmode=disable"
@@ -133,10 +134,10 @@ func TestRunWarnsWhenWorkloadAuthenticationIsBypassed(t *testing.T) {
 }
 
 func TestRunIsNotReadyWhileItWaitsForTheDatabase(t *testing.T) {
-	// listenAsSystemd sets NOTIFY_SOCKET, which is global.
+	// systemdtest.Listen sets NOTIFY_SOCKET, which is global.
 
 	// arrange
-	socket := listenAsSystemd(t)
+	socket := systemdtest.Listen(t)
 	certFile, keyFile := writeKeyPair(t)
 	cfg := config.Config{
 		ExternalAPI: config.ExternalAPI{TLS: config.ExternalTLS{Disabled: true}},

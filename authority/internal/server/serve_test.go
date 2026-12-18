@@ -4,8 +4,6 @@ import (
 	"context"
 	"net"
 	"net/http"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -13,11 +11,12 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/phemera-dev/phemera/internal/systemd"
+	"github.com/phemera-dev/phemera/internal/systemd/systemdtest"
 )
 
 func TestServeTellsSystemdWhenReadyAndStopping(t *testing.T) {
 	// arrange
-	socket := listenAsSystemd(t)
+	socket := systemdtest.Listen(t)
 	notifier := openNotifier(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	server := &http.Server{ReadHeaderTimeout: time.Second}
@@ -29,11 +28,11 @@ func TestServeTellsSystemdWhenReadyAndStopping(t *testing.T) {
 		serveErrorChan <- serve(ctx, notifier, servers, shutdownTimeout)
 	}()
 
-	ready := receive(t, socket)
+	ready := systemdtest.Receive(t, socket)
 
 	cancel()
 
-	stopping := receive(t, socket)
+	stopping := systemdtest.Receive(t, socket)
 
 	// assert
 	assert.Equal(t, "READY=1", ready)
@@ -54,7 +53,7 @@ func TestListenFailsWhenAnAddressIsTaken(t *testing.T) {
 
 func TestServeCancelsRequestsThatOutlastTheShutdownTimeout(t *testing.T) {
 	// arrange
-	socket := listenAsSystemd(t)
+	socket := systemdtest.Listen(t)
 	notifier := openNotifier(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	listener := listenOnAnyPort(t)
@@ -76,7 +75,7 @@ func TestServeCancelsRequestsThatOutlastTheShutdownTimeout(t *testing.T) {
 		serveErrorChan <- serve(ctx, notifier, servers, 100*time.Millisecond)
 	}()
 
-	require.Equal(t, "READY=1", receive(t, socket))
+	require.Equal(t, "READY=1", systemdtest.Receive(t, socket))
 
 	go func() {
 		response, err := http.Get("http://" + listener.Addr().String())
@@ -100,27 +99,6 @@ func TestServeCancelsRequestsThatOutlastTheShutdownTimeout(t *testing.T) {
 	require.ErrorIs(t, <-serveErrorChan, context.DeadlineExceeded)
 }
 
-// listenAsSystemd opens a socket that stands in for systemd's and points
-// NOTIFY_SOCKET at it.
-func listenAsSystemd(t testing.TB) net.PacketConn {
-	t.Helper()
-
-	// A path under t.TempDir contains the test's name and can exceed the
-	// limit for Unix socket paths, which is 104 bytes on macOS.
-	dir, err := os.MkdirTemp("", "notify")
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-
-	path := filepath.Join(dir, "socket")
-	socket, err := net.ListenPacket("unixgram", path)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = socket.Close() })
-
-	t.Setenv("NOTIFY_SOCKET", path)
-
-	return socket
-}
-
 func openNotifier(t testing.TB) *systemd.Notifier {
 	t.Helper()
 
@@ -139,17 +117,4 @@ func listenOnAnyPort(t testing.TB) net.Listener {
 	t.Cleanup(func() { _ = listener.Close() })
 
 	return listener
-}
-
-func receive(t *testing.T, socket net.PacketConn) string {
-	t.Helper()
-
-	require.NoError(t, socket.SetReadDeadline(time.Now().Add(5*time.Second)))
-
-	var buffer [64]byte
-
-	n, _, err := socket.ReadFrom(buffer[:])
-	require.NoError(t, err)
-
-	return string(buffer[:n])
 }
