@@ -45,13 +45,13 @@ func TestVariablesOverrideDefaults(t *testing.T) {
 	}, cfg)
 }
 
-func TestNamesAfterThePrefixAndValuesIgnoreLetterCase(t *testing.T) {
+func TestNamesAfterThePrefixIgnoreLetterCase(t *testing.T) {
 	t.Parallel()
 
 	// arrange
 	environ := []string{
-		"PHEMERA_SSH_PROXY__log__level=DEBUG",
-		"PHEMERA_SSH_PROXY__Log__Format=Text",
+		"PHEMERA_SSH_PROXY__log__level=debug",
+		"PHEMERA_SSH_PROXY__Log__Format=text",
 	}
 
 	// act

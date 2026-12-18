@@ -91,10 +91,10 @@ func Load(environ []string) (Config, error) {
 		check(authorityInternalAPIAddress, checkAddress(values[authorityInternalAPIAddress]))
 	}
 
-	level, err := parseLogLevel(values[logLevel])
+	level, err := logging.ParseLevel(values[logLevel])
 	check(logLevel, err)
 
-	format, err := parseLogFormat(values[logFormat])
+	format, err := logging.ParseFormat(values[logFormat])
 	check(logFormat, err)
 
 	if len(errs) > 0 {
@@ -140,29 +140,4 @@ func checkListenAddress(value string) error {
 	}
 
 	return nil
-}
-
-var logLevels = map[string]slog.Level{
-	"debug": slog.LevelDebug,
-	"info":  slog.LevelInfo,
-	"warn":  slog.LevelWarn,
-	"error": slog.LevelError,
-}
-
-func parseLogLevel(value string) (slog.Level, error) {
-	level, ok := logLevels[strings.ToLower(value)]
-	if !ok {
-		return 0, fmt.Errorf("unknown log level %q, want debug, info, warn or error", value)
-	}
-
-	return level, nil
-}
-
-func parseLogFormat(value string) (logging.Format, error) {
-	switch format := logging.Format(strings.ToLower(value)); format {
-	case logging.FormatJSON, logging.FormatText:
-		return format, nil
-	default:
-		return "", fmt.Errorf("unknown log format %q, want json or text", value)
-	}
 }

@@ -49,13 +49,13 @@ func TestVariablesOverrideDefaults(t *testing.T) {
 	}, cfg)
 }
 
-func TestNamesAfterThePrefixAndValuesIgnoreLetterCase(t *testing.T) {
+func TestNamesAfterThePrefixIgnoreLetterCase(t *testing.T) {
 	t.Parallel()
 
 	// arrange
 	environ := []string{
-		"PHEMERA_SESSION_GATEWAY__log__level=DEBUG",
-		"PHEMERA_SESSION_GATEWAY__Log__Format=Text",
+		"PHEMERA_SESSION_GATEWAY__log__level=debug",
+		"PHEMERA_SESSION_GATEWAY__Log__Format=text",
 	}
 
 	// act

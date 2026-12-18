@@ -105,22 +105,15 @@ func TestEmptyVariableFallsBackToDefault(t *testing.T) {
 	assert.Equal(t, defaultConfig(), cfg)
 }
 
-func TestNamesAndValuesIgnoreLetterCase(t *testing.T) {
+func TestNamesIgnoreLetterCase(t *testing.T) {
 	t.Parallel()
 
-	// arrange
-	environ := withDatabaseURL(
-		"PHEMERA_AUTHORITY__Log__Level=DEBUG",
-		"PHEMERA_AUTHORITY__LOG__FORMAT=Text",
-	)
-
 	// act
-	cfg, err := config.Load(environ)
+	cfg, err := config.Load(withDatabaseURL("PHEMERA_AUTHORITY__Log__Level=debug"))
 
 	// assert
 	require.NoError(t, err)
 	assert.Equal(t, slog.LevelDebug, cfg.Log.Level)
-	assert.Equal(t, logging.FormatText, cfg.Log.Format)
 }
 
 func TestValueMayContainEqualsSign(t *testing.T) {

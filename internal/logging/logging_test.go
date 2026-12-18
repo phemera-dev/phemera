@@ -83,3 +83,91 @@ func TestFromContextFallsBackToTheDefault(t *testing.T) {
 	// assert
 	assert.Same(t, slog.Default(), got)
 }
+
+func TestParseLevelReturnsTheLevelWithThatName(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]slog.Level{
+		"debug": slog.LevelDebug,
+		"info":  slog.LevelInfo,
+		"warn":  slog.LevelWarn,
+		"error": slog.LevelError,
+	}
+
+	for value, want := range tests {
+		t.Run(value, func(t *testing.T) {
+			t.Parallel()
+
+			// act
+			level, err := logging.ParseLevel(value)
+
+			// assert
+			require.NoError(t, err)
+			assert.Equal(t, want, level)
+		})
+	}
+}
+
+func TestParseLevelIgnoresLetterCase(t *testing.T) {
+	t.Parallel()
+
+	// act
+	level, err := logging.ParseLevel("DEBUG")
+
+	// assert
+	require.NoError(t, err)
+	assert.Equal(t, slog.LevelDebug, level)
+}
+
+func TestParseLevelRejectsAnUnknownName(t *testing.T) {
+	t.Parallel()
+
+	// act
+	_, err := logging.ParseLevel("loud")
+
+	// assert
+	require.EqualError(t, err, `unknown log level "loud", want debug, info, warn or error`)
+}
+
+func TestParseFormatReturnsTheFormatWithThatName(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]logging.Format{
+		"json": logging.FormatJSON,
+		"text": logging.FormatText,
+	}
+
+	for value, want := range tests {
+		t.Run(value, func(t *testing.T) {
+			t.Parallel()
+
+			// act
+			format, err := logging.ParseFormat(value)
+
+			// assert
+			require.NoError(t, err)
+			assert.Equal(t, want, format)
+		})
+	}
+}
+
+func TestParseFormatIgnoresLetterCase(t *testing.T) {
+	t.Parallel()
+
+	// act
+	format, err := logging.ParseFormat("Text")
+
+	// assert
+	require.NoError(t, err)
+	assert.Equal(t, logging.FormatText, format)
+}
+
+func TestParseFormatRejectsAnUnknownName(t *testing.T) {
+	t.Parallel()
+
+	// act
+	_, err := logging.ParseFormat("xml")
+
+	// assert
+	require.EqualError(t, err, `unknown log format "xml", want json or text`)
+}

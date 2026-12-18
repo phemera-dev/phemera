@@ -260,10 +260,10 @@ func validate(raw rawConfig, set map[string]bool) (Config, error) {
 	tokenLifetime, err := parseLifetime(raw.Login.TokenLifetime)
 	v.check(&raw.Login.TokenLifetime, err)
 
-	level, err := parseLogLevel(raw.Log.Level)
+	level, err := logging.ParseLevel(raw.Log.Level)
 	v.check(&raw.Log.Level, err)
 
-	format, err := parseLogFormat(raw.Log.Format)
+	format, err := logging.ParseFormat(raw.Log.Format)
 	v.check(&raw.Log.Format, err)
 
 	if len(v.errs) > 0 {
@@ -466,29 +466,4 @@ func parseLifetime(value string) (time.Duration, error) {
 	}
 
 	return lifetime, nil
-}
-
-var logLevels = map[string]slog.Level{
-	"debug": slog.LevelDebug,
-	"info":  slog.LevelInfo,
-	"warn":  slog.LevelWarn,
-	"error": slog.LevelError,
-}
-
-func parseLogLevel(value string) (slog.Level, error) {
-	level, ok := logLevels[strings.ToLower(value)]
-	if !ok {
-		return 0, fmt.Errorf("unknown log level %q, want debug, info, warn or error", value)
-	}
-
-	return level, nil
-}
-
-func parseLogFormat(value string) (logging.Format, error) {
-	switch format := logging.Format(strings.ToLower(value)); format {
-	case logging.FormatJSON, logging.FormatText:
-		return format, nil
-	default:
-		return "", fmt.Errorf("unknown log format %q, want json or text", value)
-	}
 }
