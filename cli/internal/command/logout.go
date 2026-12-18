@@ -38,7 +38,7 @@ func logout(ctx context.Context, cmd *cli.Command, store connections.Store) erro
 		return err
 	}
 
-	err = authority.SignOut(ctx, connection.Server, connection.Token)
+	err = authority.SignOut(ctx, connection.AuthorityURL, connection.Token)
 	if isSaved && sessionEnded(err) {
 		err = nil
 	}

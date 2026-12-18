@@ -12,16 +12,16 @@ import (
 )
 
 type connectionResult struct {
-	Name       string `json:"name"       yaml:"name"`
-	Server     string `json:"server"     yaml:"server"`
-	TokenSaved bool   `json:"tokenSaved" yaml:"tokenSaved"`
+	Name         string `json:"name"       yaml:"name"`
+	AuthorityURL string `json:"server"     yaml:"server"`
+	TokenSaved   bool   `json:"tokenSaved" yaml:"tokenSaved"`
 }
 
 func newConnectionResult(connection connections.Connection) connectionResult {
 	return connectionResult{
-		Name:       connection.Name,
-		Server:     connection.Server,
-		TokenSaved: connection.Token.Reveal() != "",
+		Name:         connection.Name,
+		AuthorityURL: connection.AuthorityURL,
+		TokenSaved:   connection.Token.Reveal() != "",
 	}
 }
 
@@ -35,7 +35,7 @@ func (result connectionResult) tableRow() []string {
 		tokenColumn = "saved"
 	}
 
-	return []string{quoteIfUnprintable(result.Name), quoteIfUnprintable(result.Server), tokenColumn}
+	return []string{quoteIfUnprintable(result.Name), quoteIfUnprintable(result.AuthorityURL), tokenColumn}
 }
 
 type connectionsResult struct {

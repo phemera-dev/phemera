@@ -37,8 +37,8 @@ var httpClient = &http.Client{
 // Connect refuses a plain HTTP server that isn't on this machine, and returns
 // clients that give every call 10 seconds and send token with it, if it isn't
 // empty.
-func Connect(server string, token secret.String) (*Clients, error) {
-	err := CheckServer(server)
+func Connect(authorityURL string, token secret.String) (*Clients, error) {
+	err := CheckServer(authorityURL)
 	if err != nil {
 		return nil, err
 	}
@@ -51,12 +51,12 @@ func Connect(server string, token secret.String) (*Clients, error) {
 	options := connect.WithInterceptors(interceptors...)
 
 	return &Clients{
-		login:   authorityv1connect.NewLoginServiceClient(httpClient, server, options),
-		project: authorityv1connect.NewProjectServiceClient(httpClient, server, options),
-		role:    authorityv1connect.NewRoleServiceClient(httpClient, server, options),
-		asset:   authorityv1connect.NewAssetServiceClient(httpClient, server, options),
-		binding: authorityv1connect.NewBindingServiceClient(httpClient, server, options),
-		ticket:  authorityv1connect.NewTicketServiceClient(httpClient, server, options),
+		login:   authorityv1connect.NewLoginServiceClient(httpClient, authorityURL, options),
+		project: authorityv1connect.NewProjectServiceClient(httpClient, authorityURL, options),
+		role:    authorityv1connect.NewRoleServiceClient(httpClient, authorityURL, options),
+		asset:   authorityv1connect.NewAssetServiceClient(httpClient, authorityURL, options),
+		binding: authorityv1connect.NewBindingServiceClient(httpClient, authorityURL, options),
+		ticket:  authorityv1connect.NewTicketServiceClient(httpClient, authorityURL, options),
 	}, nil
 }
 
@@ -75,10 +75,10 @@ func (c *Clients) Binding() authorityv1connect.BindingServiceClient { return c.b
 // Ticket returns the client for the TicketService.
 func (c *Clients) Ticket() authorityv1connect.TicketServiceClient { return c.ticket }
 
-// SignIn checks the user name and the password at the authority at server and
-// returns the token of a new session.
-func SignIn(ctx context.Context, server, userName string, password secret.String) (secret.String, error) {
-	clients, err := Connect(server, secret.String{})
+// SignIn checks the user name and the password at the authority at
+// authorityURL and returns the token of a new session.
+func SignIn(ctx context.Context, authorityURL, userName string, password secret.String) (secret.String, error) {
+	clients, err := Connect(authorityURL, secret.String{})
 	if err != nil {
 		return secret.String{}, err
 	}
@@ -94,9 +94,10 @@ func SignIn(ctx context.Context, server, userName string, password secret.String
 	return secret.New(response.Msg.GetToken()), nil
 }
 
-// SignOut ends the session that token belongs to at the authority at server.
-func SignOut(ctx context.Context, server string, token secret.String) error {
-	clients, err := Connect(server, token)
+// SignOut ends the session that token belongs to at the authority at
+// authorityURL.
+func SignOut(ctx context.Context, authorityURL string, token secret.String) error {
+	clients, err := Connect(authorityURL, token)
 	if err != nil {
 		return err
 	}
@@ -106,10 +107,10 @@ func SignOut(ctx context.Context, server string, token secret.String) error {
 	return err
 }
 
-// CheckServer returns an error unless server is a URL that phemera sends a
-// password or a token to: https, or http to this machine.
-func CheckServer(server string) error {
-	parsed, err := url.Parse(server)
+// CheckServer returns an error unless authorityURL is a URL that phemera
+// sends a password or a token to: https, or http to this machine.
+func CheckServer(authorityURL string) error {
+	parsed, err := url.Parse(authorityURL)
 	if err != nil {
 		return errors.New("invalid server URL, want one like https://authority.example")
 	}
@@ -130,9 +131,9 @@ func CheckServer(server string) error {
 		case "localhost", "127.0.0.1", "::1":
 			return nil
 		default:
-			return fmt.Errorf("refusing to send a password or a token over plain HTTP to %s, use https:// or a server on localhost", server)
+			return fmt.Errorf("refusing to send a password or a token over plain HTTP to %s, use https:// or a server on localhost", authorityURL)
 		}
 	default:
-		return fmt.Errorf("invalid server URL %q, want https:// or http:// to localhost", server)
+		return fmt.Errorf("invalid server URL %q, want https:// or http:// to localhost", authorityURL)
 	}
 }

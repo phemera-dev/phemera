@@ -24,8 +24,8 @@ type Connection struct {
 	// Name is what the user called the connection at login. Without a name
 	// from the user, it is the URL.
 	Name string
-	// Server is the URL of the authority, as the user gave it at login.
-	Server string
+	// AuthorityURL is the authority's URL, as the user gave it at login.
+	AuthorityURL string
 	// Token is the session token that the authority gave out. It is empty
 	// after the user signed out.
 	Token secret.String
@@ -44,10 +44,10 @@ type Store interface {
 	Current(connectionFlag string) (Connection, error)
 
 	// ForLogin returns the connection that phemera login signs in to: its
-	// server, the name it will be saved under, and no token. url is the
-	// server the user gave, and is empty to sign in again to a saved
-	// connection. connectionFlag is the value of --connection.
-	ForLogin(url, connectionFlag string) (Connection, error)
+	// authority's URL, the name it will be saved under, and no token.
+	// authorityURL is the URL the user gave, and is empty to sign in again
+	// to a saved connection. connectionFlag is the value of --connection.
+	ForLogin(authorityURL, connectionFlag string) (Connection, error)
 
 	// Save stores connection under its name and returns the connection that
 	// was stored under that name before.
@@ -83,7 +83,7 @@ func (fileStore) Current(connectionFlag string) (Connection, error) {
 	case usesVariables && serverVariable == "":
 		return Connection{}, errors.New("PHEMERA_TOKEN is set, but PHEMERA_SERVER isn't. Set both, or unset PHEMERA_TOKEN to use a saved connection")
 	case usesVariables:
-		return Connection{Server: serverVariable, Token: secret.New(tokenVariable)}, nil
+		return Connection{AuthorityURL: serverVariable, Token: secret.New(tokenVariable)}, nil
 	}
 
 	savedByName, err := readFile()
@@ -94,34 +94,34 @@ func (fileStore) Current(connectionFlag string) (Connection, error) {
 	return findSaved(savedByName, connectionFlag)
 }
 
-func (fileStore) ForLogin(url, connectionFlag string) (Connection, error) {
+func (fileStore) ForLogin(authorityURL, connectionFlag string) (Connection, error) {
 	savedByName, err := readFile()
 	if err != nil {
 		return Connection{}, err
 	}
 
-	if url == "" {
+	if authorityURL == "" {
 		signInAgain, err := findSaved(savedByName, connectionFlag)
 		if err != nil {
 			return Connection{}, err
 		}
 
-		return Connection{Name: signInAgain.Name, Server: signInAgain.Server}, nil
+		return Connection{Name: signInAgain.Name, AuthorityURL: signInAgain.AuthorityURL}, nil
 	}
 
-	name, err := nameForLogin(savedByName, url, connectionFlag)
+	name, err := nameForLogin(savedByName, authorityURL, connectionFlag)
 	if err != nil {
 		return Connection{}, err
 	}
 
-	return Connection{Name: name, Server: url}, nil
+	return Connection{Name: name, AuthorityURL: authorityURL}, nil
 }
 
 func (fileStore) Save(connection Connection) (Connection, error) {
 	var replaced Connection
 
 	err := changeFile(func(savedByName map[string]Connection) (bool, error) {
-		err := nameSavedForAnotherServer(savedByName, connection.Name, connection.Server)
+		err := nameSavedForAnotherServer(savedByName, connection.Name, connection.AuthorityURL)
 		if err != nil {
 			return false, err
 		}
@@ -142,7 +142,7 @@ func (fileStore) SignOut(connection Connection) error {
 			return false, nil
 		}
 
-		savedByName[connection.Name] = Connection{Name: saved.Name, Server: saved.Server}
+		savedByName[connection.Name] = Connection{Name: saved.Name, AuthorityURL: saved.AuthorityURL}
 
 		return true, nil
 	})
@@ -212,33 +212,33 @@ func findSaved(savedByName map[string]Connection, connectionFlag string) (Connec
 	}
 }
 
-// nameForLogin returns the name under which a login at url is saved. That is
-// connectionFlag if the user gave it. Without it, it is the name of the only
-// saved connection that already has this URL, and the URL itself if none has
-// it. A name that is saved for another URL is refused.
-func nameForLogin(savedByName map[string]Connection, url, connectionFlag string) (string, error) {
+// nameForLogin returns the name under which a login at authorityURL is
+// saved. That is connectionFlag if the user gave it. Without it, it is the
+// name of the only saved connection that already has this URL, and the URL
+// itself if none has it. A name that is saved for another URL is refused.
+func nameForLogin(savedByName map[string]Connection, authorityURL, connectionFlag string) (string, error) {
 	name := connectionFlag
 
 	if name == "" {
 		savedWithThisURL := map[string]Connection{}
 
 		for savedName, saved := range savedByName {
-			if saved.Server == url {
+			if saved.AuthorityURL == authorityURL {
 				savedWithThisURL[savedName] = saved
 			}
 		}
 
 		switch len(savedWithThisURL) {
 		case 0:
-			name = url
+			name = authorityURL
 		case 1:
 			return slices.Collect(maps.Keys(savedWithThisURL))[0], nil
 		default:
-			return "", fmt.Errorf("several saved connections use %s: %s. Choose one with --connection", url, quotedNames(savedWithThisURL))
+			return "", fmt.Errorf("several saved connections use %s: %s. Choose one with --connection", authorityURL, quotedNames(savedWithThisURL))
 		}
 	}
 
-	err := nameSavedForAnotherServer(savedByName, name, url)
+	err := nameSavedForAnotherServer(savedByName, name, authorityURL)
 	if err != nil {
 		return "", err
 	}
@@ -246,14 +246,14 @@ func nameForLogin(savedByName map[string]Connection, url, connectionFlag string)
 	return name, nil
 }
 
-// nameSavedForAnotherServer returns an error if name is saved for a server
-// other than server.
-func nameSavedForAnotherServer(savedByName map[string]Connection, name, server string) error {
+// nameSavedForAnotherServer returns an error if name is saved for an
+// authority URL other than authorityURL.
+func nameSavedForAnotherServer(savedByName map[string]Connection, name, authorityURL string) error {
 	savedUnderName, nameIsTaken := savedByName[name]
-	if nameIsTaken && savedUnderName.Server != server {
+	if nameIsTaken && savedUnderName.AuthorityURL != authorityURL {
 		return fmt.Errorf(
 			"the connection %q is saved for %q. Choose another name, or remove it first with `phemera connections remove %q`",
-			name, savedUnderName.Server, name,
+			name, savedUnderName.AuthorityURL, name,
 		)
 	}
 
@@ -289,8 +289,8 @@ type fileContent struct {
 // storedConnection is how a Connection is written to the file. The name is
 // the key in fileContent, so it isn't a field here.
 type storedConnection struct {
-	Server string `json:"server"`
-	Token  string `json:"token,omitempty"`
+	AuthorityURL string `json:"server"`
+	Token        string `json:"token,omitempty"`
 }
 
 // readFile returns the connections in the file by name. Before the first
@@ -324,7 +324,7 @@ func readFile() (map[string]Connection, error) {
 
 	savedByName := make(map[string]Connection, len(content.Connections))
 	for name, stored := range content.Connections {
-		savedByName[name] = Connection{Name: name, Server: stored.Server, Token: secret.New(stored.Token)}
+		savedByName[name] = Connection{Name: name, AuthorityURL: stored.AuthorityURL, Token: secret.New(stored.Token)}
 	}
 
 	return savedByName, nil
@@ -385,7 +385,7 @@ func changeFile(change func(savedByName map[string]Connection) (changed bool, er
 func writeFile(path string, savedByName map[string]Connection) error {
 	content := fileContent{Connections: make(map[string]storedConnection, len(savedByName))}
 	for name, saved := range savedByName {
-		content.Connections[name] = storedConnection{Server: saved.Server, Token: saved.Token.Reveal()}
+		content.Connections[name] = storedConnection{AuthorityURL: saved.AuthorityURL, Token: saved.Token.Reveal()}
 	}
 
 	fileText, err := json.MarshalIndent(content, "", "  ")
