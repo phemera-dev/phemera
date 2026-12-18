@@ -28,7 +28,7 @@ func createInitialAdminCommand() *cli.Command {
 				return errors.New("create-initial-admin takes exactly one argument, the user's name")
 			}
 
-			err := service.ValidateName(cmd.Args().First())
+			err := service.ValidateUserName(cmd.Args().First())
 			if err != nil {
 				return err
 			}
@@ -45,7 +45,7 @@ func createInitialAdminCommand() *cli.Command {
 
 // createInitialAdmin checks the schema and looks for users before it asks
 // for the password, so the user doesn't type it for nothing.
-func createInitialAdmin(ctx context.Context, databaseURL, name string, in io.Reader, out io.Writer) error {
+func createInitialAdmin(ctx context.Context, databaseURL, userName string, in io.Reader, out io.Writer) error {
 	pool, err := db.OpenMigrated(ctx, databaseURL)
 	if err != nil {
 		return err
@@ -69,12 +69,12 @@ func createInitialAdmin(ctx context.Context, databaseURL, name string, in io.Rea
 		return err
 	}
 
-	err = users.CreateInitialAdmin(ctx, name, plaintext)
+	err = users.CreateInitialAdmin(ctx, userName, plaintext)
 	if err != nil {
 		return err
 	}
 
-	slog.Info("created the initial admin", "name", name)
+	slog.Info("created the initial admin", "name", userName)
 
 	return nil
 }

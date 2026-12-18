@@ -60,14 +60,14 @@ func NewAuthenticator(users UserFinder, rnd random.Service) (*Authenticator, err
 }
 
 // Authenticate returns the user's ID if plaintext is their local password.
-func (a *Authenticator) Authenticate(ctx context.Context, name string, plaintext secret.String) (model.UserID, error) {
+func (a *Authenticator) Authenticate(ctx context.Context, userName string, plaintext secret.String) (model.UserID, error) {
 	// Checked before queueing for a password check, so it never ends in ErrBusy.
 	err := password.CheckMaxBytes(plaintext)
 	if err != nil {
 		return model.UserID{}, err
 	}
 
-	user, err := a.users.FindByName(ctx, name)
+	user, err := a.users.FindByName(ctx, userName)
 
 	var (
 		hash    string
