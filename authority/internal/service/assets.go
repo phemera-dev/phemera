@@ -6,9 +6,9 @@ import (
 	"fmt"
 
 	"github.com/phemera-dev/phemera/authority/internal/model"
+	"github.com/phemera-dev/phemera/authority/internal/secretengine"
 	"github.com/phemera-dev/phemera/authority/internal/sshkey"
 	"github.com/phemera-dev/phemera/internal/secret"
-	"github.com/phemera-dev/phemera/internal/secretengine"
 )
 
 // ErrSSHPasswordEmpty means the password for an SSH target has no characters.

@@ -8,9 +8,9 @@ import (
 	"github.com/The127/go-clock"
 
 	"github.com/phemera-dev/phemera/authority/internal/model"
+	"github.com/phemera-dev/phemera/authority/internal/secretengine"
 	"github.com/phemera-dev/phemera/authority/internal/sshkey"
 	"github.com/phemera-dev/phemera/internal/secret"
-	"github.com/phemera-dev/phemera/internal/secretengine"
 )
 
 var (
