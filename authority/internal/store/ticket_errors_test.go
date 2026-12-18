@@ -67,11 +67,29 @@ var _ = Describe("Ticket write errors", func() {
 		Expect(unit.Commit(ctx)).To(Succeed())
 	})
 
+	It("rolls back marking the ticket prepared if a later write fails", func(ctx SpecContext) {
+		var redeemed model.Ticket
+
+		unit := data.NewUnit()
+		unit.Tickets().Redeem(ticket.ID, now, &redeemed)
+		Expect(unit.Commit(ctx)).To(Succeed())
+
+		unit = data.NewUnit()
+		unit.Tickets().MarkPrepared(ticket.ID, now)
+		unit.Tickets().Add(&ticket)
+		Expect(unit.Commit(ctx)).To(MatchError(ContainSubstring("creating the ticket")))
+
+		unit = data.NewUnit()
+		unit.Tickets().MarkPrepared(ticket.ID, now)
+		Expect(unit.Commit(ctx)).To(Succeed())
+	})
+
 	It("rolls back a credential claim if a later write fails", func(ctx SpecContext) {
 		var redeemed, issued model.Ticket
 
 		unit := data.NewUnit()
 		unit.Tickets().Redeem(ticket.ID, now, &redeemed)
+		unit.Tickets().MarkPrepared(ticket.ID, now)
 		Expect(unit.Commit(ctx)).To(Succeed())
 
 		unit = data.NewUnit()

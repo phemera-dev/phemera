@@ -58,6 +58,7 @@ type Ticket struct {
 	ExpiresAt          pgtype.Timestamptz
 	RedeemedAt         pgtype.Timestamptz
 	CredentialIssuedAt pgtype.Timestamptz
+	PreparedAt         pgtype.Timestamptz
 }
 
 type User struct {
