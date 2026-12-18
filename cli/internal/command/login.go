@@ -119,7 +119,7 @@ func promptAndSignIn(ctx context.Context, cmd *cli.Command, server string) (secr
 		return secret.String{}, err
 	}
 
-	token, err := authority.SignIn(ctx, server, userName, secret.New(password))
+	token, err := authority.SignIn(ctx, server, userName, password)
 	if connect.CodeOf(err) == connect.CodeUnauthenticated {
 		return secret.String{}, fmt.Errorf("signing in at %s: wrong user name or password", quoteIfUnprintable(server))
 	}
@@ -134,39 +134,39 @@ func promptAndSignIn(ctx context.Context, cmd *cli.Command, server string) (secr
 // readCredentials asks for the user name and the password on a terminal.
 // Otherwise it reads them from the first two lines of in, so a script can
 // pipe them in.
-func readCredentials(ctx context.Context, in io.Reader, prompts io.Writer) (string, string, error) {
+func readCredentials(ctx context.Context, in io.Reader, prompts io.Writer) (string, secret.String, error) {
 	tty := terminal.New(in, prompts)
 
 	err := tty.Prompt("User name: ")
 	if err != nil {
-		return "", "", err
+		return "", secret.String{}, err
 	}
 
 	userName, err := tty.ReadLine(ctx)
 	if errors.Is(err, io.EOF) {
-		return "", "", errors.New("no user name on stdin")
+		return "", secret.String{}, errors.New("no user name on stdin")
 	}
 
 	if err != nil {
-		return "", "", fmt.Errorf("reading the user name: %w", err)
+		return "", secret.String{}, fmt.Errorf("reading the user name: %w", err)
 	}
 
 	password, err := readPassword(ctx, tty, "Password: ")
 	if err != nil {
-		return "", "", err
+		return "", secret.String{}, err
 	}
 
 	return userName, password, nil
 }
 
-func readPassword(ctx context.Context, tty *terminal.Terminal, prompt string) (string, error) {
+func readPassword(ctx context.Context, tty *terminal.Terminal, prompt string) (secret.String, error) {
 	password, err := tty.ReadSecret(ctx, prompt)
 	if errors.Is(err, io.EOF) {
-		return "", errors.New("no password on stdin")
+		return secret.String{}, errors.New("no password on stdin")
 	}
 
 	if err != nil {
-		return "", fmt.Errorf("reading the password: %w", err)
+		return secret.String{}, fmt.Errorf("reading the password: %w", err)
 	}
 
 	return password, nil
