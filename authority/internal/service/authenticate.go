@@ -70,22 +70,22 @@ func (a *Authenticator) Authenticate(ctx context.Context, userName string, plain
 	user, err := a.users.FindByName(ctx, userName)
 
 	var (
-		hash    string
-		failure error
+		passwordHashText string
+		failure          error
 	)
 
 	switch {
 	case errors.Is(err, model.ErrUserNotFound):
-		hash, failure = a.fixedHash, fmt.Errorf("%w: unknown user", ErrWrongCredentials)
+		passwordHashText, failure = a.fixedHash, fmt.Errorf("%w: unknown user", ErrWrongCredentials)
 	case err != nil:
 		return model.UserID{}, fmt.Errorf("looking up the user: %w", err)
 	case user.PasswordHash == nil:
-		hash, failure = a.fixedHash, fmt.Errorf("%w: no local password", ErrWrongCredentials)
+		passwordHashText, failure = a.fixedHash, fmt.Errorf("%w: no local password", ErrWrongCredentials)
 	default:
-		hash = user.PasswordHash.Reveal()
+		passwordHashText = user.PasswordHash.Reveal()
 	}
 
-	ok, err := a.verify(ctx, plaintext, hash)
+	ok, err := a.verify(ctx, plaintext, passwordHashText)
 
 	switch {
 	case err != nil:
@@ -99,7 +99,7 @@ func (a *Authenticator) Authenticate(ctx context.Context, userName string, plain
 	return user.ID, nil
 }
 
-func (a *Authenticator) verify(ctx context.Context, plaintext secret.String, hash string) (bool, error) {
+func (a *Authenticator) verify(ctx context.Context, plaintext secret.String, passwordHashText string) (bool, error) {
 	wait, cancel := context.WithTimeout(ctx, a.checkWait)
 	defer cancel()
 
@@ -114,7 +114,7 @@ func (a *Authenticator) verify(ctx context.Context, plaintext secret.String, has
 
 	defer a.checks.Release(1)
 
-	ok, err := password.Verify(plaintext, hash)
+	ok, err := password.Verify(plaintext, passwordHashText)
 	if err != nil {
 		return false, fmt.Errorf("checking the password: %w", err)
 	}
