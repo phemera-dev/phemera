@@ -20,39 +20,39 @@ var (
 	ErrCredentialUnsupported = errors.New("the asset's user logs in with a private key, which a worker can't get yet")
 )
 
-// AccessSessions manages ticket redemption and credential issuance.
-type AccessSessions struct {
+// TicketRedemptions redeems tickets and issues the credential of a redeemed ticket.
+type TicketRedemptions struct {
 	authorizer assetAccessAuthorizer
 	units      model.UnitFactory
 	engines    *secretengine.Engines
 	clk        clock.Service
 }
 
-// NewAccessSessions returns an AccessSessions service.
-func NewAccessSessions(
+// NewTicketRedemptions returns a TicketRedemptions service.
+func NewTicketRedemptions(
 	authorizer assetAccessAuthorizer,
 	units model.UnitFactory,
 	engines *secretengine.Engines,
 	clk clock.Service,
-) *AccessSessions {
-	return &AccessSessions{authorizer: authorizer, units: units, engines: engines, clk: clk}
+) *TicketRedemptions {
+	return &TicketRedemptions{authorizer: authorizer, units: units, engines: engines, clk: clk}
 }
 
 // Prepare redeems an unexpired ticket once and returns the SSH target.
 // Unknown, expired or redeemed tickets return model.ErrTicketNotRedeemable.
 // ErrAssetAccessDenied after redemption leaves the ticket consumed.
-func (a *AccessSessions) Prepare(ctx context.Context, ticketID model.TicketID) (model.SSHTarget, error) {
+func (r *TicketRedemptions) Prepare(ctx context.Context, ticketID model.TicketID) (model.SSHTarget, error) {
 	var ticket model.Ticket
 
-	unit := a.units.NewUnit()
-	unit.Tickets().Redeem(ticketID, a.clk.Now(), &ticket)
+	unit := r.units.NewUnit()
+	unit.Tickets().Redeem(ticketID, r.clk.Now(), &ticket)
 
 	err := unit.Commit(ctx)
 	if err != nil {
 		return model.SSHTarget{}, err
 	}
 
-	asset, err := a.authorizer.authorizeAssetAccess(ctx, ticket.UserID, ticket.AssetID)
+	asset, err := r.authorizer.authorizeAssetAccess(ctx, ticket.UserID, ticket.AssetID)
 	if err != nil {
 		return model.SSHTarget{}, err
 	}
@@ -71,22 +71,22 @@ func (a *AccessSessions) Prepare(ctx context.Context, ticketID model.TicketID) (
 // returns its password after authorization and host-key checks.
 // It reads the current asset; endpoint changes are not tracked.
 // A successful claim remains consumed even if credential issuance fails.
-func (a *AccessSessions) IssueCredential(
+func (r *TicketRedemptions) IssueCredential(
 	ctx context.Context,
 	ticketID model.TicketID,
 	observedHostKey string,
 ) (secret.Bytes, error) {
 	var ticket model.Ticket
 
-	unit := a.units.NewUnit()
-	unit.Tickets().IssueCredential(ticketID, a.clk.Now(), &ticket)
+	unit := r.units.NewUnit()
+	unit.Tickets().IssueCredential(ticketID, r.clk.Now(), &ticket)
 
 	err := unit.Commit(ctx)
 	if err != nil {
 		return secret.Bytes{}, err
 	}
 
-	asset, err := a.authorizer.authorizeAssetAccess(ctx, ticket.UserID, ticket.AssetID)
+	asset, err := r.authorizer.authorizeAssetAccess(ctx, ticket.UserID, ticket.AssetID)
 	if err != nil {
 		return secret.Bytes{}, err
 	}
@@ -105,7 +105,7 @@ func (a *AccessSessions) IssueCredential(
 		return secret.Bytes{}, ErrCredentialUnsupported
 	}
 
-	engine, err := a.engines.ByName(stored.EngineName)
+	engine, err := r.engines.ByName(stored.EngineName)
 	if err != nil {
 		return secret.Bytes{}, err
 	}

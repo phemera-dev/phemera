@@ -338,7 +338,7 @@ func TestCreateRoleRefusesAnAssetRuleWithoutALabelSelectorThatNoInterceptorCheck
 	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 }
 
-func TestCreateRoleFailsIfTheCallHasNoSession(t *testing.T) {
+func TestCreateRoleFailsIfTheCallHasNoLoginSession(t *testing.T) {
 	t.Parallel()
 
 	// arrange
@@ -349,15 +349,15 @@ func TestCreateRoleFailsIfTheCallHasNoSession(t *testing.T) {
 	_, err := handler.CreateRole(t.Context(), request)
 
 	// assert
-	assert.ErrorIs(t, err, errNoSession)
+	assert.ErrorIs(t, err, errNoLoginSession)
 }
 
-func TestCreateRoleCreatesTheRoleForTheUserOfTheSession(t *testing.T) {
+func TestCreateRoleCreatesTheRoleForTheUserOfTheLoginSession(t *testing.T) {
 	t.Parallel()
 
 	// arrange
 	ctx := signedInContext(t)
-	session, err := sessionFromContext(ctx)
+	loginSession, err := loginSessionFromContext(ctx)
 	require.NoError(t, err)
 
 	roles := &fakeRoles{created: &model.Role{}}
@@ -369,7 +369,7 @@ func TestCreateRoleCreatesTheRoleForTheUserOfTheSession(t *testing.T) {
 
 	// assert
 	require.NoError(t, err)
-	assert.Equal(t, session.UserID, roles.signedInUserID)
+	assert.Equal(t, loginSession.UserID, roles.signedInUserID)
 }
 
 func TestCreateRoleCreatesTheRoleWithTheNamesAndThePermissionsOfTheRequest(t *testing.T) {
@@ -678,14 +678,14 @@ func binaryCreateRoleRequest(t *testing.T, assetRule *authorityv1.CreateRoleRequ
 }
 
 // serveCreateRole sends the body to CreateRole behind the interceptors for the
-// session and the validation, as a signed-in user.
+// login session and the validation, as a signed-in user.
 func serveCreateRole(t *testing.T, roles Roles, contentType string, body []byte) *httptest.ResponseRecorder {
 	t.Helper()
 
-	sessions := &fakeSessions{byToken: map[string]model.Session{"abc": {ID: model.SessionID{1}, UserID: model.UserID{2}}}}
+	loginSessions := &fakeLoginSessions{byToken: map[string]model.LoginSession{"abc": {ID: model.LoginSessionID{1}, UserID: model.UserID{2}}}}
 	_, handler := authorityv1connect.NewRoleServiceHandler(
 		NewRoleService(roles),
-		connect.WithInterceptors(NewSessionInterceptor(sessions), validate.NewInterceptor()),
+		connect.WithInterceptors(NewLoginSessionInterceptor(loginSessions), validate.NewInterceptor()),
 	)
 
 	request := httptest.NewRequestWithContext(

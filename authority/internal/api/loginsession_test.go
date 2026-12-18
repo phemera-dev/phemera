@@ -22,20 +22,20 @@ import (
 	"github.com/phemera-dev/phemera/internal/secret"
 )
 
-func TestSessionInterceptorPutsTheSessionIntoTheContext(t *testing.T) {
+func TestLoginSessionInterceptorPutsTheLoginSessionIntoTheContext(t *testing.T) {
 	t.Parallel()
 
 	// arrange
-	session := model.Session{
-		ID:     model.SessionID{1},
+	loginSession := model.LoginSession{
+		ID:     model.LoginSessionID{1},
 		UserID: model.UserID{2},
 	}
-	sessions := &fakeSessions{byToken: map[string]model.Session{"abc": session}}
-	found := make(chan model.Session, 1)
-	client := testClient(t, NewSessionInterceptor(sessions), connect.UnaryInterceptorFunc(
+	loginSessions := &fakeLoginSessions{byToken: map[string]model.LoginSession{"abc": loginSession}}
+	found := make(chan model.LoginSession, 1)
+	client := testClient(t, NewLoginSessionInterceptor(loginSessions), connect.UnaryInterceptorFunc(
 		func(next connect.UnaryFunc) connect.UnaryFunc {
 			return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-				inContext, _ := sessionFromContext(ctx)
+				inContext, _ := loginSessionFromContext(ctx)
 				found <- inContext
 
 				return next(ctx, req)
@@ -48,21 +48,21 @@ func TestSessionInterceptorPutsTheSessionIntoTheContext(t *testing.T) {
 
 	// assert
 	require.NoError(t, err)
-	assert.Equal(t, session, <-found)
+	assert.Equal(t, loginSession, <-found)
 }
 
-func TestSessionInterceptorAddsTheUserAndTheSessionToTheLogger(t *testing.T) {
+func TestLoginSessionInterceptorAddsTheUserAndTheLoginSessionToTheLogger(t *testing.T) {
 	t.Parallel()
 
 	// arrange
 	var out bytes.Buffer
 
-	session := model.Session{
-		ID:     model.SessionID{1},
+	loginSession := model.LoginSession{
+		ID:     model.LoginSessionID{1},
 		UserID: model.UserID{2},
 	}
-	sessions := &fakeSessions{byToken: map[string]model.Session{"abc": session}}
-	handler := NewSessionInterceptor(sessions).WrapUnary(
+	loginSessions := &fakeLoginSessions{byToken: map[string]model.LoginSession{"abc": loginSession}}
+	handler := NewLoginSessionInterceptor(loginSessions).WrapUnary(
 		func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 			logging.FromContext(ctx).InfoContext(ctx, "handled")
 
@@ -76,30 +76,30 @@ func TestSessionInterceptorAddsTheUserAndTheSessionToTheLogger(t *testing.T) {
 
 	// assert
 	require.NoError(t, err)
-	assert.Contains(t, out.String(), "user_id="+session.UserID.String())
-	assert.Contains(t, out.String(), "session_id="+session.ID.String())
+	assert.Contains(t, out.String(), "user_id="+loginSession.UserID.String())
+	assert.Contains(t, out.String(), "session_id="+loginSession.ID.String())
 }
 
-func TestSessionInterceptorRefusesACallWithoutAToken(t *testing.T) {
+func TestLoginSessionInterceptorRefusesACallWithoutAToken(t *testing.T) {
 	t.Parallel()
 
 	// arrange
-	sessions := &fakeSessions{}
-	client := testClient(t, NewSessionInterceptor(sessions))
+	loginSessions := &fakeLoginSessions{}
+	client := testClient(t, NewLoginSessionInterceptor(loginSessions))
 
 	// act
 	_, err := client.CallUnary(t.Context(), connect.NewRequest(&emptypb.Empty{}))
 
 	// assert
 	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
-	assert.False(t, sessions.called.Load())
+	assert.False(t, loginSessions.called.Load())
 }
 
-func TestSessionInterceptorRefusesAnUnknownTokenWithoutTheReason(t *testing.T) {
+func TestLoginSessionInterceptorRefusesAnUnknownTokenWithoutTheReason(t *testing.T) {
 	t.Parallel()
 
 	// arrange
-	client := testClient(t, NewSessionInterceptor(&fakeSessions{}))
+	client := testClient(t, NewLoginSessionInterceptor(&fakeLoginSessions{}))
 
 	// act
 	_, err := client.CallUnary(t.Context(), requestWithToken("unknown"))
@@ -112,11 +112,11 @@ func TestSessionInterceptorRefusesAnUnknownTokenWithoutTheReason(t *testing.T) {
 	assert.Equal(t, "not signed in", connectErr.Message())
 }
 
-func TestSessionInterceptorDoesNotReportAFailedLookupAsNotSignedIn(t *testing.T) {
+func TestLoginSessionInterceptorDoesNotReportAFailedLookupAsNotSignedIn(t *testing.T) {
 	t.Parallel()
 
 	// arrange
-	client := testClient(t, NewSessionInterceptor(&fakeSessions{err: errors.New("connection refused")}))
+	client := testClient(t, NewLoginSessionInterceptor(&fakeLoginSessions{err: errors.New("connection refused")}))
 
 	// act
 	_, err := client.CallUnary(t.Context(), requestWithToken("abc"))
@@ -125,27 +125,27 @@ func TestSessionInterceptorDoesNotReportAFailedLookupAsNotSignedIn(t *testing.T)
 	assert.Equal(t, connect.CodeUnknown, connect.CodeOf(err))
 }
 
-func TestSessionInterceptorLetsAPublicProcedureThroughWithoutAToken(t *testing.T) {
+func TestLoginSessionInterceptorLetsAPublicProcedureThroughWithoutAToken(t *testing.T) {
 	t.Parallel()
 
 	// arrange
-	sessions := &fakeSessions{}
-	client := testClient(t, NewSessionInterceptor(sessions, testProcedure))
+	loginSessions := &fakeLoginSessions{}
+	client := testClient(t, NewLoginSessionInterceptor(loginSessions, testProcedure))
 
 	// act
 	_, err := client.CallUnary(t.Context(), connect.NewRequest(&emptypb.Empty{}))
 
 	// assert
 	require.NoError(t, err)
-	assert.False(t, sessions.called.Load())
+	assert.False(t, loginSessions.called.Load())
 }
 
-func TestSessionInterceptorRefusesAStreamWithoutAToken(t *testing.T) {
+func TestLoginSessionInterceptorRefusesAStreamWithoutAToken(t *testing.T) {
 	t.Parallel()
 
 	// arrange
 	reached := false
-	handler := NewSessionInterceptor(&fakeSessions{}).WrapStreamingHandler(
+	handler := NewLoginSessionInterceptor(&fakeLoginSessions{}).WrapStreamingHandler(
 		func(context.Context, connect.StreamingHandlerConn) error {
 			reached = true
 
@@ -195,25 +195,25 @@ func TestBearerTokenReadsTheAuthorizationHeader(t *testing.T) {
 	}
 }
 
-type fakeSessions struct {
-	byToken map[string]model.Session
+type fakeLoginSessions struct {
+	byToken map[string]model.LoginSession
 	err     error
 	called  atomic.Bool
 }
 
-func (f *fakeSessions) FindByToken(_ context.Context, token secret.String) (model.Session, error) {
+func (f *fakeLoginSessions) FindByToken(_ context.Context, token secret.String) (model.LoginSession, error) {
 	f.called.Store(true)
 
 	if f.err != nil {
-		return model.Session{}, f.err
+		return model.LoginSession{}, f.err
 	}
 
-	session, ok := f.byToken[token.Reveal()]
+	loginSession, ok := f.byToken[token.Reveal()]
 	if !ok {
-		return model.Session{}, fmt.Errorf("%w: unknown or expired token", service.ErrNotSignedIn)
+		return model.LoginSession{}, fmt.Errorf("%w: unknown or expired token", service.ErrNotSignedIn)
 	}
 
-	return session, nil
+	return loginSession, nil
 }
 
 type streamWithoutToken struct {
@@ -259,7 +259,7 @@ func requestWithToken(token string) *connect.Request[emptypb.Empty] {
 func signedInContext(t *testing.T) context.Context {
 	t.Helper()
 
-	session := model.Session{ID: model.SessionID{1}, UserID: model.UserID{2}}
+	loginSession := model.LoginSession{ID: model.LoginSessionID{1}, UserID: model.UserID{2}}
 
-	return context.WithValue(t.Context(), sessionKey{}, session)
+	return context.WithValue(t.Context(), loginSessionKey{}, loginSession)
 }

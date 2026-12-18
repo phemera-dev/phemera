@@ -57,8 +57,8 @@ var _ = Describe("WorkerSessionService", func() {
 			service.SSHSecretInput{Kind: model.SSHSecretKindPassword, Value: secret.NewBytes([]byte("test-password"))})
 		Expect(err).NotTo(HaveOccurred())
 
-		sessions := service.NewAccessSessions(authorizer, data, engines, clk)
-		_, handler := authorityinternalv1connect.NewWorkerSessionServiceHandler(NewWorkerSessionService(sessions),
+		ticketRedemptions := service.NewTicketRedemptions(authorizer, data, engines, clk)
+		_, handler := authorityinternalv1connect.NewWorkerSessionServiceHandler(NewWorkerSessionService(ticketRedemptions),
 			connect.WithInterceptors(validate.NewInterceptor()))
 		server := httptest.NewServer(handler)
 		DeferCleanup(server.Close)

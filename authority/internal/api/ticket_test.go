@@ -26,7 +26,7 @@ func TestCreateTicketRequestRefusesAnAssetIDThatIsNoUUID(t *testing.T) {
 	assert.ErrorContains(t, err, "asset_id")
 }
 
-func TestCreateTicketFailsIfTheCallHasNoSession(t *testing.T) {
+func TestCreateTicketFailsIfTheCallHasNoLoginSession(t *testing.T) {
 	t.Parallel()
 
 	// arrange
@@ -37,7 +37,7 @@ func TestCreateTicketFailsIfTheCallHasNoSession(t *testing.T) {
 	_, err := handler.CreateTicket(t.Context(), request)
 
 	// assert
-	assert.ErrorIs(t, err, errNoSession)
+	assert.ErrorIs(t, err, errNoLoginSession)
 }
 
 func TestCreateTicketRefusesAnAssetIDThatNoInterceptorChecked(t *testing.T) {
@@ -54,12 +54,12 @@ func TestCreateTicketRefusesAnAssetIDThatNoInterceptorChecked(t *testing.T) {
 	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 }
 
-func TestCreateTicketIssuesTheTicketToTheUserOfTheSessionForTheAssetOfTheRequest(t *testing.T) {
+func TestCreateTicketIssuesTheTicketToTheUserOfTheLoginSessionForTheAssetOfTheRequest(t *testing.T) {
 	t.Parallel()
 
 	// arrange
 	ctx := signedInContext(t)
-	session, err := sessionFromContext(ctx)
+	loginSession, err := loginSessionFromContext(ctx)
 	require.NoError(t, err)
 
 	tickets := &fakeTickets{issued: &model.Ticket{}}
@@ -71,7 +71,7 @@ func TestCreateTicketIssuesTheTicketToTheUserOfTheSessionForTheAssetOfTheRequest
 
 	// assert
 	require.NoError(t, err)
-	assert.Equal(t, session.UserID, tickets.userID)
+	assert.Equal(t, loginSession.UserID, tickets.userID)
 	assert.Equal(t, ticketAssetID, tickets.assetID.String())
 }
 

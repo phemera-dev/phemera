@@ -671,7 +671,7 @@ func TestCreateAssetRefusesARequestWhoseTargetTheHandlerDoesNotKnow(t *testing.T
 	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 }
 
-func TestCreateAssetFailsIfTheCallHasNoSession(t *testing.T) {
+func TestCreateAssetFailsIfTheCallHasNoLoginSession(t *testing.T) {
 	t.Parallel()
 
 	// arrange
@@ -682,15 +682,15 @@ func TestCreateAssetFailsIfTheCallHasNoSession(t *testing.T) {
 	_, err := handler.CreateAsset(t.Context(), request)
 
 	// assert
-	assert.ErrorIs(t, err, errNoSession)
+	assert.ErrorIs(t, err, errNoLoginSession)
 }
 
-func TestCreateAssetCreatesTheAssetForTheUserOfTheSession(t *testing.T) {
+func TestCreateAssetCreatesTheAssetForTheUserOfTheLoginSession(t *testing.T) {
 	t.Parallel()
 
 	// arrange
 	ctx := signedInContext(t)
-	session, err := sessionFromContext(ctx)
+	loginSession, err := loginSessionFromContext(ctx)
 	require.NoError(t, err)
 
 	assets := &fakeAssets{created: &model.Asset{SSH: &model.SSHTarget{}}}
@@ -701,7 +701,7 @@ func TestCreateAssetCreatesTheAssetForTheUserOfTheSession(t *testing.T) {
 
 	// assert
 	require.NoError(t, err)
-	assert.Equal(t, session.UserID, assets.signedInUserID)
+	assert.Equal(t, loginSession.UserID, assets.signedInUserID)
 }
 
 func TestCreateAssetCreatesTheSSHAssetWithTheValuesOfTheRequest(t *testing.T) {

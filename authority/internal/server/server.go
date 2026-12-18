@@ -135,8 +135,8 @@ func newAuthorityServers(
 		return authorityServers{}, err
 	}
 
-	sessions := service.NewSessions(data.Sessions(), data, rnd, clk, cfg.Login.TokenLifetime)
-	logins := service.NewLogins(authenticator, sessions)
+	loginSessions := service.NewLoginSessions(data.LoginSessions(), data, rnd, clk, cfg.Login.TokenLifetime)
+	logins := service.NewLogins(authenticator, loginSessions)
 	projects := service.NewProjects(data.Projects(), data)
 	authorizer := service.NewAuthorizer(data.Projects(), data.Roles(), data.Assets())
 	roles := service.NewRoles(authorizer, data.Projects(), data.Roles(), data)
@@ -145,11 +145,11 @@ func newAuthorityServers(
 	bindings := service.NewBindings(authorizer, data.Projects(), data.Roles(), data.Users(), data.Bindings(), data)
 
 	tickets := service.NewTickets(authorizer, data, clk)
-	accessSessions := service.NewAccessSessions(authorizer, data, engines, clk)
+	ticketRedemptions := service.NewTicketRedemptions(authorizer, data, engines, clk)
 
 	return authorityServers{
-		externalAPI: externalAPIServer(cfg.ExternalAPI.ListenAddress, externalCertificate, clk, logins, projects, roles, assets, bindings, tickets, sessions),
-		internalAPI: internalAPIServer(cfg.InternalAPI, internalCertificate, clk, accessSessions),
+		externalAPI: externalAPIServer(cfg.ExternalAPI.ListenAddress, externalCertificate, clk, logins, projects, roles, assets, bindings, tickets, loginSessions),
+		internalAPI: internalAPIServer(cfg.InternalAPI, internalCertificate, clk, ticketRedemptions),
 		metrics:     metricsServer(cfg.Metrics.ListenAddress, metricsHandler, pool),
 	}, nil
 }

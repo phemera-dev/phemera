@@ -358,9 +358,9 @@ func signIn(ctx context.Context, url string) secret.String {
 	DeferCleanup(pool.Close)
 
 	data := store.New(pool)
-	sessions := service.NewSessions(data.Sessions(), data, random.NewCryptoRandom(), clock.NewSystemClock(), time.Hour)
+	loginSessions := service.NewLoginSessions(data.LoginSessions(), data, random.NewCryptoRandom(), clock.NewSystemClock(), time.Hour)
 
-	token, err := sessions.Issue(ctx, storetest.AddUser(ctx, data, "alice"))
+	token, err := loginSessions.Issue(ctx, storetest.AddUser(ctx, data, "alice"))
 	Expect(err).NotTo(HaveOccurred())
 
 	return token

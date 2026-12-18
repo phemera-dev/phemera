@@ -15,12 +15,12 @@ import (
 // WorkerSessionService is the internal API for worker session setup.
 // Gateways must not receive target credentials.
 type WorkerSessionService struct {
-	sessions *service.AccessSessions
+	ticketRedemptions *service.TicketRedemptions
 }
 
 // NewWorkerSessionService returns a WorkerSessionService.
-func NewWorkerSessionService(sessions *service.AccessSessions) *WorkerSessionService {
-	return &WorkerSessionService{sessions: sessions}
+func NewWorkerSessionService(ticketRedemptions *service.TicketRedemptions) *WorkerSessionService {
+	return &WorkerSessionService{ticketRedemptions: ticketRedemptions}
 }
 
 // PrepareSession redeems the ticket and returns the SSH host of its asset.
@@ -34,7 +34,7 @@ func (s *WorkerSessionService) PrepareSession(
 		return nil, clientError(model.ErrTicketNotRedeemable)
 	}
 
-	target, err := s.sessions.Prepare(ctx, model.TicketID(ticketID))
+	target, err := s.ticketRedemptions.Prepare(ctx, model.TicketID(ticketID))
 	if err != nil {
 		return nil, clientError(err)
 	}
@@ -57,7 +57,7 @@ func (s *WorkerSessionService) IssueSessionCredential(
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("ticket must be a UUID"))
 	}
 
-	password, err := s.sessions.IssueCredential(ctx, model.TicketID(ticketID), req.Msg.GetObservedHostKey())
+	password, err := s.ticketRedemptions.IssueCredential(ctx, model.TicketID(ticketID), req.Msg.GetObservedHostKey())
 	if err != nil {
 		return nil, clientError(err)
 	}

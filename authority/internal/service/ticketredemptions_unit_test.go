@@ -32,10 +32,10 @@ func TestIssueCredentialReturnsTheErrorFromCommit(t *testing.T) {
 
 		return asset, nil
 	})
-	sessions := NewAccessSessions(authorizer, unit, engines, clk)
+	ticketRedemptions := NewTicketRedemptions(authorizer, unit, engines, clk)
 
 	// act
-	password, err := sessions.IssueCredential(t.Context(), ticketID, asset.SSH.HostKey)
+	password, err := ticketRedemptions.IssueCredential(t.Context(), ticketID, asset.SSH.HostKey)
 
 	// assert
 	require.ErrorIs(t, err, model.ErrTicketCredentialUnavailable)
@@ -72,10 +72,10 @@ func TestIssueCredentialFetchesTheSecretAfterCommit(t *testing.T) {
 
 		return asset, nil
 	})
-	sessions := NewAccessSessions(authorizer, unit, engines, clk)
+	ticketRedemptions := NewTicketRedemptions(authorizer, unit, engines, clk)
 
 	// act
-	password, err := sessions.IssueCredential(t.Context(), ticketID, asset.SSH.HostKey)
+	password, err := ticketRedemptions.IssueCredential(t.Context(), ticketID, asset.SSH.HostKey)
 
 	// assert
 	require.NoError(t, err)
@@ -152,8 +152,8 @@ func (f *fakeTicketUnit) Users() model.UserReadWriter {
 	panic("unexpected Users call")
 }
 
-func (f *fakeTicketUnit) Sessions() model.SessionReadWriter {
-	panic("unexpected Sessions call")
+func (f *fakeTicketUnit) LoginSessions() model.LoginSessionReadWriter {
+	panic("unexpected LoginSessions call")
 }
 
 func (f *fakeTicketUnit) Projects() model.ProjectReadWriter {
@@ -216,10 +216,10 @@ func TestIssueCredentialReturnsUnknownEngineError(t *testing.T) {
 	engine := &enginetest.FakeEngine{Values: map[secretengine.Reference][]byte{"reference-1": []byte("the password")}}
 	engines := secretengine.NewEngines(map[string]secretengine.Engine{"another-engine": engine})
 	clk, _ := clock.NewMockClock(time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC))
-	sessions := NewAccessSessions(allowAccessTo(asset), unit, engines, clk)
+	ticketRedemptions := NewTicketRedemptions(allowAccessTo(asset), unit, engines, clk)
 
 	// act
-	password, err := sessions.IssueCredential(t.Context(), model.TicketID{1}, asset.SSH.HostKey)
+	password, err := ticketRedemptions.IssueCredential(t.Context(), model.TicketID{1}, asset.SSH.HostKey)
 
 	// assert
 	require.ErrorIs(t, err, secretengine.ErrUnknownEngine)
@@ -238,10 +238,10 @@ func TestIssueCredentialReturnsTheErrorFromFetchingThePassword(t *testing.T) {
 	engine := &enginetest.FakeEngine{Values: map[secretengine.Reference][]byte{}}
 	engines := secretengine.NewEngines(map[string]secretengine.Engine{"test-engine": engine})
 	clk, _ := clock.NewMockClock(time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC))
-	sessions := NewAccessSessions(allowAccessTo(asset), unit, engines, clk)
+	ticketRedemptions := NewTicketRedemptions(allowAccessTo(asset), unit, engines, clk)
 
 	// act
-	password, err := sessions.IssueCredential(t.Context(), model.TicketID{1}, asset.SSH.HostKey)
+	password, err := ticketRedemptions.IssueCredential(t.Context(), model.TicketID{1}, asset.SSH.HostKey)
 
 	// assert
 	require.ErrorIs(t, err, secretengine.ErrNotFound)
@@ -264,10 +264,10 @@ func TestIssueCredentialReturnsTheErrorFromTheAccessCheck(t *testing.T) {
 	clk, _ := clock.NewMockClock(time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC))
 	engine := &enginetest.FakeEngine{Values: map[secretengine.Reference][]byte{"reference-1": []byte("the password")}}
 	engines := secretengine.NewEngines(map[string]secretengine.Engine{"test-engine": engine})
-	sessions := NewAccessSessions(assetAccessFunc(denyAccess), unit, engines, clk)
+	ticketRedemptions := NewTicketRedemptions(assetAccessFunc(denyAccess), unit, engines, clk)
 
 	// act
-	password, err := sessions.IssueCredential(t.Context(), ticket.ID, credentialClaimAsset().SSH.HostKey)
+	password, err := ticketRedemptions.IssueCredential(t.Context(), ticket.ID, credentialClaimAsset().SSH.HostKey)
 
 	// assert
 	require.ErrorIs(t, err, ErrAssetAccessDenied)
@@ -284,10 +284,10 @@ func TestPrepareReturnsTheErrorFromTheAccessCheck(t *testing.T) {
 	ticket := credentialClaimTicket()
 	unit := &fakeTicketUnit{result: ticket}
 	clk, _ := clock.NewMockClock(time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC))
-	sessions := NewAccessSessions(assetAccessFunc(denyAccess), unit, nil, clk)
+	ticketRedemptions := NewTicketRedemptions(assetAccessFunc(denyAccess), unit, nil, clk)
 
 	// act
-	target, err := sessions.Prepare(t.Context(), ticket.ID)
+	target, err := ticketRedemptions.Prepare(t.Context(), ticket.ID)
 
 	// assert
 	require.ErrorIs(t, err, ErrAssetAccessDenied)
@@ -316,10 +316,10 @@ func TestPrepareAsksTheAccessCheckForTheUserAndTheAssetOfTheTicket(t *testing.T)
 
 		return asset, nil
 	})
-	sessions := NewAccessSessions(authorizer, unit, nil, clk)
+	ticketRedemptions := NewTicketRedemptions(authorizer, unit, nil, clk)
 
 	// act
-	target, err := sessions.Prepare(t.Context(), ticket.ID)
+	target, err := ticketRedemptions.Prepare(t.Context(), ticket.ID)
 
 	// assert
 	require.NoError(t, err)
@@ -336,10 +336,10 @@ func TestIssueCredentialRejectsAnAssetWithoutAnSSHTarget(t *testing.T) {
 	ticket := credentialClaimTicket()
 	unit := &fakeTicketUnit{result: ticket}
 	clk, _ := clock.NewMockClock(time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC))
-	sessions := NewAccessSessions(allowAccessTo(&model.Asset{ID: ticket.AssetID}), unit, nil, clk)
+	ticketRedemptions := NewTicketRedemptions(allowAccessTo(&model.Asset{ID: ticket.AssetID}), unit, nil, clk)
 
 	// act
-	password, err := sessions.IssueCredential(t.Context(), ticket.ID, credentialClaimAsset().SSH.HostKey)
+	password, err := ticketRedemptions.IssueCredential(t.Context(), ticket.ID, credentialClaimAsset().SSH.HostKey)
 
 	// assert
 	require.ErrorIs(t, err, model.ErrAssetNotFound)

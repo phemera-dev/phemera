@@ -62,7 +62,7 @@ func TestLoginSignsInWithTheUserNameAndThePasswordOfTheRequest(t *testing.T) {
 	assert.Equal(t, "correct horse battery staple", logins.plaintext.Reveal())
 }
 
-func TestLoginReturnsTheTokenOfTheNewSession(t *testing.T) {
+func TestLoginReturnsTheTokenOfTheNewLoginSession(t *testing.T) {
 	t.Parallel()
 
 	// arrange
@@ -141,12 +141,12 @@ func TestLoginLogsALoginWhoseClientGaveUp(t *testing.T) {
 	assert.Contains(t, logs.String(), "user=alice")
 }
 
-func TestLogoutRevokesTheSessionOfTheCall(t *testing.T) {
+func TestLogoutRevokesTheLoginSessionOfTheCall(t *testing.T) {
 	t.Parallel()
 
 	// arrange
 	ctx := signedInContext(t)
-	session, err := sessionFromContext(ctx)
+	loginSession, err := loginSessionFromContext(ctx)
 	require.NoError(t, err)
 
 	logins := &fakeLogins{}
@@ -157,11 +157,11 @@ func TestLogoutRevokesTheSessionOfTheCall(t *testing.T) {
 
 	// assert
 	require.NoError(t, err)
-	assert.Equal(t, []model.Session{session}, logins.loggedOut)
-	assert.False(t, logins.allSessions)
+	assert.Equal(t, []model.LoginSession{loginSession}, logins.loggedOut)
+	assert.False(t, logins.allLoginSessions)
 }
 
-func TestLogoutRevokesEverySessionOfTheUserWhenTheRequestAsksForIt(t *testing.T) {
+func TestLogoutRevokesEveryLoginSessionOfTheUserWhenTheRequestAsksForIt(t *testing.T) {
 	t.Parallel()
 
 	// arrange
@@ -173,10 +173,10 @@ func TestLogoutRevokesEverySessionOfTheUserWhenTheRequestAsksForIt(t *testing.T)
 
 	// assert
 	require.NoError(t, err)
-	assert.True(t, logins.allSessions)
+	assert.True(t, logins.allLoginSessions)
 }
 
-func TestLogoutFailsWithoutRevokingAnythingIfTheCallHasNoSession(t *testing.T) {
+func TestLogoutFailsWithoutRevokingAnythingIfTheCallHasNoLoginSession(t *testing.T) {
 	t.Parallel()
 
 	// arrange
@@ -187,7 +187,7 @@ func TestLogoutFailsWithoutRevokingAnythingIfTheCallHasNoSession(t *testing.T) {
 	_, err := handler.Logout(t.Context(), connect.NewRequest(&authorityv1.LogoutRequest{AllSessions: true}))
 
 	// assert
-	require.ErrorIs(t, err, errNoSession)
+	require.ErrorIs(t, err, errNoLoginSession)
 	assert.Empty(t, logins.loggedOut)
 }
 
@@ -195,10 +195,10 @@ type fakeLogins struct {
 	token secret.String
 	err   error
 
-	userName    string
-	plaintext   secret.String
-	loggedOut   []model.Session
-	allSessions bool
+	userName         string
+	plaintext        secret.String
+	loggedOut        []model.LoginSession
+	allLoginSessions bool
 }
 
 func (f *fakeLogins) Login(_ context.Context, userName string, plaintext secret.String) (secret.String, error) {
@@ -208,9 +208,9 @@ func (f *fakeLogins) Login(_ context.Context, userName string, plaintext secret.
 	return f.token, f.err
 }
 
-func (f *fakeLogins) Logout(_ context.Context, session model.Session, allSessions bool) error {
-	f.loggedOut = append(f.loggedOut, session)
-	f.allSessions = allSessions
+func (f *fakeLogins) Logout(_ context.Context, loginSession model.LoginSession, allLoginSessions bool) error {
+	f.loggedOut = append(f.loggedOut, loginSession)
+	f.allLoginSessions = allLoginSessions
 
 	return f.err
 }
