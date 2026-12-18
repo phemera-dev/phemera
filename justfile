@@ -208,4 +208,4 @@ kind-down:
     kind delete cluster --name phemera
 
 # Run every check that CI runs, except fuzzing and mutate.
-ci: secrets arch images licenses workflows proto::ci authority::ci cli::ci ssh-proxy::ci session-gateway::ci test-e2e internal::ci docs::build
+ci: secrets arch images licenses lint vuln proto::ci authority::ci cli::ci ssh-proxy::ci session-gateway::ci test-e2e internal::ci docs::build
