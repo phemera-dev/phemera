@@ -33,13 +33,14 @@ func (id AssetID) String() string {
 	return uuid.UUID(id).String()
 }
 
-// AssetKind names the kind of target that an asset is.
+// AssetKind names the kind of target that an asset describes.
 type AssetKind string
 
-// AssetKindSSH is a host that phemera reaches over SSH.
+// AssetKindSSH describes a host that phemera reaches over SSH.
 const AssetKindSSH AssetKind = "ssh"
 
-// Asset is a target in one project that phemera gives access to.
+// Asset is one project's description of a target that phemera gives access
+// to.
 type Asset struct {
 	ID        AssetID
 	ProjectID ProjectID
@@ -52,31 +53,31 @@ type Asset struct {
 }
 
 // SSHTarget is the address of an SSH host, the key that the host proves its
-// identity with, and the user that phemera logs in as.
+// identity with, and the target login that phemera logs in as.
 type SSHTarget struct {
 	Host string
 	Port uint16
 	// HostKey is the host's public key as the key type and the key in
 	// base64, like "ssh-ed25519 AAAAC3...".
 	HostKey string
-	// UserName is the user that phemera logs in as on the host.
+	// UserName is the name of the target login on the host.
 	UserName string
-	// Secret says where the user's password or private key is stored.
+	// Secret says where the target login's password or private key is stored.
 	Secret StoredSSHSecret
 }
 
-// SSHSecretKind says what a user logs in to an SSH host with.
+// SSHSecretKind says what phemera logs in to an SSH host with.
 type SSHSecretKind string
 
 const (
-	// SSHSecretKindPassword is the user's password.
+	// SSHSecretKindPassword is the target login's password.
 	SSHSecretKindPassword SSHSecretKind = "password"
-	// SSHSecretKindPrivateKey is a private key of the user.
+	// SSHSecretKindPrivateKey is a private key of the target login.
 	SSHSecretKindPrivateKey SSHSecretKind = "private_key"
 )
 
 // StoredSSHSecret says where a secret engine keeps the password or private
-// key of an SSH target's user. It doesn't hold the password or the key.
+// key of an SSH asset's target login. It doesn't hold the password or the key.
 type StoredSSHSecret struct {
 	// EngineName names the secret engine.
 	EngineName string

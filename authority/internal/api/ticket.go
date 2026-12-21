@@ -11,12 +11,13 @@ import (
 	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
 )
 
-// Tickets issues tickets for asset access requests.
+// Tickets issues admission tickets for assets.
 type Tickets interface {
 	Create(ctx context.Context, userID model.UserID, assetID model.AssetID) (*model.Ticket, error)
 }
 
-// TicketService records asset access requests.
+// TicketService issues admission tickets. A user needs one to open a session
+// to an asset.
 type TicketService struct {
 	tickets Tickets
 }

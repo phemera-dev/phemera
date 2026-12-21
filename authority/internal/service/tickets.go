@@ -12,7 +12,7 @@ import (
 // TicketLifetime limits redemption and credential claims from ticket issuance.
 const TicketLifetime = time.Minute
 
-// Tickets issues tickets for asset access requests.
+// Tickets issues admission tickets for assets.
 type Tickets struct {
 	authorizer assetAccessAuthorizer
 	units      model.UnitFactory

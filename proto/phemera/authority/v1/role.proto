@@ -6,8 +6,8 @@ import "buf/validate/validate.proto";
 
 option go_package = "github.com/phemera-dev/phemera/gen/phemera/authority/v1;authorityv1";
 
-// RoleService creates and lists roles. A role is a named list of permissions
-// in one project.
+// RoleService creates and lists roles. A role is a named set of asset rules
+// and project permissions in one project.
 service RoleService {
   // CreateRole creates a role in a project and returns it. The caller always
   // needs the permissions create_roles and escalate in the project. Without
@@ -106,8 +106,9 @@ message CreateRoleRequest {
     message: "must start with a lowercase letter, go on with lowercase letters, digits and dashes, end with a letter or digit, and have at most 63 characters"
     expression: "this.matches('^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$')"
   }];
-  // Permissions are the permissions of the new role. A role without them
-  // gives its holders nothing.
+  // Permissions are the project permissions of the new role. A role without
+  // them gives its holders no project permissions, but its asset rules still
+  // apply.
   ProjectPermissions permissions = 3;
   // AssetRules say which assets of the project the holders of the new role
   // may reach. An asset that one of the rules selects is enough.
