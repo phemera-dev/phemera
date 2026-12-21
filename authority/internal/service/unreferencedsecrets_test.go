@@ -29,8 +29,7 @@ var _ = Describe("UnreferencedSecrets", func() {
 		assets  *Assets
 		secrets *UnreferencedSecrets
 		alice   model.UserID
-		target  model.SSHTarget
-		input   SSHSecretInput
+		target  SSHTargetInput
 	)
 
 	BeforeEach(func(ctx SpecContext) {
@@ -41,8 +40,16 @@ var _ = Describe("UnreferencedSecrets", func() {
 		assets = NewAssets(authorizer, data.Projects(), data.Assets(), data, engines, "test-engine")
 		secrets = NewUnreferencedSecrets(data.UnreferencedSecrets(), engines)
 		alice = storetest.AddUser(ctx, data, "alice")
-		target = model.SSHTarget{Host: "bastion.example", Port: 22, HostKey: hostKey, UserName: "deploy"}
-		input = SSHSecretInput{Kind: model.SSHSecretKindPassword, Value: secret.NewBytes([]byte("the value"))}
+		target = SSHTargetInput{
+			HostAddress: "bastion.example",
+			Port:        22,
+			HostKey:     hostKey,
+			UserName:    "deploy",
+			Secret: SSHSecretInput{
+				Kind:  model.SSHSecretKindPassword,
+				Value: secret.NewBytes([]byte("the value")),
+			},
+		}
 
 		_, err := NewProjects(data.Projects(), data).Create(ctx, alice, "payments")
 		Expect(err).NotTo(HaveOccurred())
@@ -53,10 +60,10 @@ var _ = Describe("UnreferencedSecrets", func() {
 	createOrphan := func(ctx SpecContext) (existing *model.Asset) {
 		GinkgoHelper()
 
-		existing, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, input)
+		existing, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target)
 		Expect(err).NotTo(HaveOccurred())
 
-		_, err = assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, input)
+		_, err = assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target)
 		Expect(err).To(MatchError(model.ErrAssetNameTaken))
 		Expect(engine.Values).To(HaveLen(2))
 
@@ -93,7 +100,7 @@ var _ = Describe("UnreferencedSecrets", func() {
 
 	It("deletes the tracking row of a value that never reached the engine", func(ctx SpecContext) {
 		engine.StoreErr = errors.New("the engine failed")
-		_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target, input)
+		_, err := assets.CreateSSH(ctx, alice, "payments", "bastion", nil, target)
 		Expect(err).To(HaveOccurred())
 		storetest.BackdateTrackedSecrets(ctx, pool, 2*UnreferencedSecretMinAge)
 

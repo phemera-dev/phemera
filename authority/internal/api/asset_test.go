@@ -13,6 +13,7 @@ import (
 	"github.com/phemera-dev/phemera/authority/internal/model"
 	"github.com/phemera-dev/phemera/authority/internal/service"
 	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
+	"github.com/phemera-dev/phemera/internal/secret"
 )
 
 func TestCreateAssetRequestAcceptsAnSSHHostWithLabels(t *testing.T) {
@@ -721,14 +722,16 @@ func TestCreateAssetCreatesTheSSHAssetWithTheValuesOfTheRequest(t *testing.T) {
 	assert.Equal(t, "payments", assets.projectName)
 	assert.Equal(t, "bastion", assets.assetName)
 	assert.Equal(t, map[string]string{"env": "prod"}, assets.labels)
-	assert.Equal(t, model.SSHTarget{
-		Host:     "bastion.example",
-		Port:     22,
-		HostKey:  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGVtcHR5",
-		UserName: "deploy",
+	assert.Equal(t, service.SSHTargetInput{
+		HostAddress: "bastion.example",
+		Port:        22,
+		HostKey:     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGVtcHR5",
+		UserName:    "deploy",
+		Secret: service.SSHSecretInput{
+			Kind:  model.SSHSecretKindPassword,
+			Value: secret.NewBytes([]byte("a password")),
+		},
 	}, assets.target)
-	assert.Equal(t, model.SSHSecretKindPassword, assets.secretInput.Kind)
-	assert.Equal(t, []byte("a password"), assets.secretInput.Value.Reveal())
 }
 
 func TestCreateAssetAnswersPermissionDeniedToAUserWithoutThePermissions(t *testing.T) {
@@ -752,8 +755,7 @@ type fakeAssets struct {
 	projectName    string
 	assetName      string
 	labels         map[string]string
-	target         model.SSHTarget
-	secretInput    service.SSHSecretInput
+	target         service.SSHTargetInput
 }
 
 func (f *fakeAssets) CreateSSH(
@@ -762,15 +764,13 @@ func (f *fakeAssets) CreateSSH(
 	projectName string,
 	assetName string,
 	labels map[string]string,
-	target model.SSHTarget,
-	secretInput service.SSHSecretInput,
+	target service.SSHTargetInput,
 ) (*model.Asset, error) {
 	f.signedInUserID = signedInUserID
 	f.projectName = projectName
 	f.assetName = assetName
 	f.labels = labels
 	f.target = target
-	f.secretInput = secretInput
 
 	return f.created, f.err
 }
