@@ -12,8 +12,7 @@ image:
     }
     "$runtime" build --file Containerfile --tag localhost/phemera-session-gateway ..
 
-# Run the session-gateway's unit tests with the race detector, and write
-# their coverage to coverage/ at the root of the repository.
+# Run the session-gateway's unit tests.
 test:
     mkdir -p ../coverage
     go test -race -coverpkg=github.com/phemera-dev/phemera/... -coverprofile=../coverage/session-gateway.out ./...
