@@ -27,7 +27,7 @@ func TestServerNegotiatesHTTP1(t *testing.T) {
 
 	srv := server.New(t.Context(), "invalid", &tls.Config{
 		Certificates: fixture.TLS.Certificates,
-	})
+	}, nil)
 	defer func() { _ = srv.Close() }()
 
 	served := make(chan error, 1)

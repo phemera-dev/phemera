@@ -11,6 +11,41 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const findRedeemableTicket = `-- name: FindRedeemableTicket :one
+SELECT t.id, t.asset_id, t.user_id, t.created_at, t.expires_at, t.xmin
+FROM tickets AS t
+WHERE t.id = $1 AND t.redeemed_at IS NULL
+  AND t.created_at <= $2 AND t.expires_at > $2
+`
+
+type FindRedeemableTicketParams struct {
+	ID  pgtype.UUID
+	Now pgtype.Timestamptz
+}
+
+type FindRedeemableTicketRow struct {
+	ID        pgtype.UUID
+	AssetID   pgtype.UUID
+	UserID    pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+	ExpiresAt pgtype.Timestamptz
+	Xmin      pgtype.Uint32
+}
+
+func (q *Queries) FindRedeemableTicket(ctx context.Context, arg FindRedeemableTicketParams) (FindRedeemableTicketRow, error) {
+	row := q.db.QueryRow(ctx, findRedeemableTicket, arg.ID, arg.Now)
+	var i FindRedeemableTicketRow
+	err := row.Scan(
+		&i.ID,
+		&i.AssetID,
+		&i.UserID,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.Xmin,
+	)
+	return i, err
+}
+
 const insertTicket = `-- name: InsertTicket :one
 INSERT INTO tickets (id, asset_id, user_id, created_at, expires_at)
 VALUES ($1, $2, $3, $4, $5)

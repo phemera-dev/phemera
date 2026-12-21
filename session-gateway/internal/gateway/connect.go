@@ -3,6 +3,7 @@ package gateway
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -14,6 +15,8 @@ import (
 
 	"github.com/phemera-dev/phemera/internal/logging"
 	"github.com/phemera-dev/phemera/internal/preamble"
+	"github.com/phemera-dev/phemera/internal/secret"
+	admission "github.com/phemera-dev/phemera/internal/ticket"
 )
 
 // DialWorker opens a connection to the configured SSH worker.
@@ -28,14 +31,17 @@ func TCPWorker(address string) DialWorker {
 	}
 }
 
+const checkTimeout = 5 * time.Second
+
 type handler struct {
-	clk  clock.Service
-	dial DialWorker
+	clk     clock.Service
+	dial    DialWorker
+	tickets admission.Checker
 }
 
-// New returns an HTTP/1 CONNECT handler.
-func New(dial DialWorker, clk clock.Service) http.Handler {
-	return handler{dial: dial, clk: clk}
+// New returns an admission-checking HTTP/1 CONNECT handler
+func New(dial DialWorker, clk clock.Service, tickets admission.Checker) http.Handler {
+	return handler{dial: dial, clk: clk, tickets: tickets}
 }
 
 func (g handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -62,6 +68,33 @@ func (g handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	logger := logging.FromContext(r.Context())
+
+	if g.tickets == nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+
+		return
+	}
+
+	checkCtx, cancel := context.WithTimeout(r.Context(), checkTimeout)
+
+	err := g.tickets.Check(checkCtx, secret.New(ticket))
+	if err == nil {
+		err = checkCtx.Err()
+	}
+
+	cancel()
+
+	if err != nil {
+		if errors.Is(err, admission.ErrInvalid) {
+			w.Header().Set("WWW-Authenticate", "Bearer")
+			w.WriteHeader(http.StatusUnauthorized)
+		} else {
+			logger.Error("checking the ticket with the authority failed")
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
+
+		return
+	}
 
 	worker, err := g.dial(r.Context())
 	if err != nil {

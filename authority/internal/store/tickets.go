@@ -12,6 +12,28 @@ import (
 	"github.com/phemera-dev/phemera/authority/internal/model"
 )
 
+// TicketReader reads admission tickets
+type TicketReader struct {
+	queries *sqlc.Queries
+}
+
+// FindRedeemable returns a redeemable ticket
+func (t *TicketReader) FindRedeemable(ctx context.Context, id model.TicketID, now time.Time) (model.Ticket, error) {
+	row, err := t.queries.FindRedeemableTicket(ctx, sqlc.FindRedeemableTicketParams{
+		ID:  databaseID(id),
+		Now: databaseTime(now),
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.Ticket{}, model.ErrTicketNotRedeemable
+	}
+
+	if err != nil {
+		return model.Ticket{}, fmt.Errorf("reading the ticket: %w", err)
+	}
+
+	return ticketFromRow(sqlc.IssueSessionCredentialRow(row)), nil
+}
+
 // TicketReadWriter records ticket writes, which the unit runs at Commit.
 type TicketReadWriter struct {
 	unit *Unit

@@ -1,3 +1,9 @@
+-- name: FindRedeemableTicket :one
+SELECT t.id, t.asset_id, t.user_id, t.created_at, t.expires_at, t.xmin
+FROM tickets AS t
+WHERE t.id = @id AND t.redeemed_at IS NULL
+  AND t.created_at <= @now AND t.expires_at > @now;
+
 -- name: InsertTicket :one
 INSERT INTO tickets (id, asset_id, user_id, created_at, expires_at)
 VALUES (@id, @asset_id, @user_id, @created_at, @expires_at)

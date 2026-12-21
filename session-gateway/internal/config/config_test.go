@@ -28,6 +28,7 @@ func TestVariablesOverrideDefaults(t *testing.T) {
 	// arrange
 	environ := []string{
 		"PHEMERA_SESSION_GATEWAY__SSH_PROXY_ADDRESS=worker.example:2022",
+		"PHEMERA_SESSION_GATEWAY__AUTHORITY__INTERNAL_API_ADDRESS=authority.example:8081",
 		"PHEMERA_SESSION_GATEWAY__LISTEN_ADDRESS=:9443",
 		"PHEMERA_SESSION_GATEWAY__TLS__CERT_FILE=/srv/tls/gateway.pem",
 		"PHEMERA_SESSION_GATEWAY__TLS__KEY_FILE=/srv/tls/gateway-key.pem",
@@ -41,7 +42,8 @@ func TestVariablesOverrideDefaults(t *testing.T) {
 	// assert
 	require.NoError(t, err)
 	assert.Equal(t, config.Config{
-		SSHProxyAddress: "worker.example:2022",
+		SSHProxyAddress:             "worker.example:2022",
+		AuthorityInternalAPIAddress: "authority.example:8081",
 
 		ListenAddress: ":9443",
 		TLS:           config.TLS{CertFile: "/srv/tls/gateway.pem", KeyFile: "/srv/tls/gateway-key.pem"},
@@ -134,6 +136,14 @@ func TestInvalidVariableFailsWithItsNameAndTheReason(t *testing.T) {
 			variable: "PHEMERA_SESSION_GATEWAY__TLS__DISABLED=",
 			message:  "PHEMERA_SESSION_GATEWAY__TLS__DISABLED: unknown setting",
 		},
+		"authority address without a host": {
+			variable: "PHEMERA_SESSION_GATEWAY__AUTHORITY__INTERNAL_API_ADDRESS=:8081",
+			message:  `PHEMERA_SESSION_GATEWAY__AUTHORITY__INTERNAL_API_ADDRESS: invalid authority address ":8081", want host:port`,
+		},
+		"authority address with port zero": {
+			variable: "PHEMERA_SESSION_GATEWAY__AUTHORITY__INTERNAL_API_ADDRESS=authority:0",
+			message:  `PHEMERA_SESSION_GATEWAY__AUTHORITY__INTERNAL_API_ADDRESS: invalid port in authority address "authority:0"`,
+		},
 		"worker address without a host": {
 			variable: "PHEMERA_SESSION_GATEWAY__SSH_PROXY_ADDRESS=:2022",
 			message:  `PHEMERA_SESSION_GATEWAY__SSH_PROXY_ADDRESS: invalid ssh-proxy address ":2022", want host:port`,
@@ -198,7 +208,8 @@ func TestEveryInvalidVariableIsReported(t *testing.T) {
 
 func defaultConfig() config.Config {
 	return config.Config{
-		SSHProxyAddress: "127.0.0.1:2022",
+		AuthorityInternalAPIAddress: "127.0.0.1:8081",
+		SSHProxyAddress:             "127.0.0.1:2022",
 
 		ListenAddress: "127.0.0.1:8443",
 		TLS: config.TLS{

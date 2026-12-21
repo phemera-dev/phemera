@@ -16,7 +16,8 @@ import (
 const (
 	envPrefix = "PHEMERA_SESSION_GATEWAY__"
 
-	sshProxyAddress = "SSH_PROXY_ADDRESS"
+	sshProxyAddress             = "SSH_PROXY_ADDRESS"
+	authorityInternalAPIAddress = "AUTHORITY__INTERNAL_API_ADDRESS"
 
 	listenAddress = "LISTEN_ADDRESS"
 	tlsCertFile   = "TLS__CERT_FILE"
@@ -27,7 +28,8 @@ const (
 
 // Config holds the session-gateway's settings.
 type Config struct {
-	SSHProxyAddress string
+	SSHProxyAddress             string
+	AuthorityInternalAPIAddress string
 
 	// ListenAddress is the host and port that the session-gateway serves
 	// HTTPS on.
@@ -54,7 +56,8 @@ type Log struct {
 func Load(environ []string) (Config, error) {
 	// tls.crt and tls.key are the file names in a Kubernetes TLS Secret.
 	values := map[string]string{
-		sshProxyAddress: "127.0.0.1:2022",
+		authorityInternalAPIAddress: "127.0.0.1:8081",
+		sshProxyAddress:             "127.0.0.1:2022",
 
 		listenAddress: "127.0.0.1:8443",
 		tlsCertFile:   "/etc/phemera/session-gateway/tls/tls.crt",
@@ -94,6 +97,7 @@ func Load(environ []string) (Config, error) {
 	}
 
 	check(sshProxyAddress, checkProxyAddress(values[sshProxyAddress]))
+	check(authorityInternalAPIAddress, checkAuthorityAddress(values[authorityInternalAPIAddress]))
 	check(listenAddress, checkListenAddress(values[listenAddress]))
 
 	level, err := logging.ParseLevel(values[logLevel])
@@ -107,12 +111,27 @@ func Load(environ []string) (Config, error) {
 	}
 
 	return Config{
-		SSHProxyAddress: values[sshProxyAddress],
+		SSHProxyAddress:             values[sshProxyAddress],
+		AuthorityInternalAPIAddress: values[authorityInternalAPIAddress],
 
 		ListenAddress: values[listenAddress],
 		TLS:           TLS{CertFile: values[tlsCertFile], KeyFile: values[tlsKeyFile]},
 		Log:           Log{Level: level, Format: format},
 	}, nil
+}
+
+func checkAuthorityAddress(value string) error {
+	host, port, err := net.SplitHostPort(value)
+	if err != nil || host == "" || strings.ContainsAny(host, " /?#@\t\r\n%\\") {
+		return fmt.Errorf("invalid authority address %q, want host:port", value)
+	}
+
+	number, err := strconv.ParseUint(port, 10, 16)
+	if err != nil || number == 0 {
+		return fmt.Errorf("invalid port in authority address %q", value)
+	}
+
+	return nil
 }
 
 func checkProxyAddress(value string) error {

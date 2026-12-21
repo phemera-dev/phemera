@@ -14,6 +14,8 @@ import (
 	"github.com/phemera-dev/phemera/internal/certreload"
 	"github.com/phemera-dev/phemera/internal/logging"
 	"github.com/phemera-dev/phemera/internal/systemd"
+	"github.com/phemera-dev/phemera/internal/ticket"
+	"github.com/phemera-dev/phemera/session-gateway/internal/authority"
 	"github.com/phemera-dev/phemera/session-gateway/internal/config"
 	"github.com/phemera-dev/phemera/session-gateway/internal/gateway"
 )
@@ -54,7 +56,7 @@ func Run(ctx context.Context, cfg config.Config) error {
 
 	go certificate.Watch(serving)
 
-	server := New(serving, cfg.SSHProxyAddress, &tls.Config{GetCertificate: certificate.Get})
+	server := New(serving, cfg.SSHProxyAddress, &tls.Config{GetCertificate: certificate.Get}, authority.NewClient(cfg.AuthorityInternalAPIAddress))
 	served := make(chan error, 1)
 
 	go func() {
@@ -96,14 +98,14 @@ func Run(ctx context.Context, cfg config.Config) error {
 
 // New builds the HTTPS gateway for a caller-supplied listener.
 // Canceling ctx also stops hijacked sessions.
-func New(ctx context.Context, sshProxyAddress string, tlsConfig *tls.Config) *http.Server {
+func New(ctx context.Context, sshProxyAddress string, tlsConfig *tls.Config, tickets ticket.Checker) *http.Server {
 	// CONNECT uses Hijack, which is only available over HTTP/1.
 	protocols := new(http.Protocols)
 	protocols.SetHTTP1(true)
 
 	return &http.Server{
 		Protocols:         protocols,
-		Handler:           gateway.New(gateway.TCPWorker(sshProxyAddress), clock.NewSystemClock()),
+		Handler:           gateway.New(gateway.TCPWorker(sshProxyAddress), clock.NewSystemClock(), tickets),
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 		TLSConfig:         tlsConfig,
 		ReadHeaderTimeout: 5 * time.Second,
