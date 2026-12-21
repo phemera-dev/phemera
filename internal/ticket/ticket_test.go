@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/phemera-dev/phemera/internal/secret"
-	"github.com/phemera-dev/phemera/ssh-proxy/internal/ticket"
+	"github.com/phemera-dev/phemera/internal/ticket"
 )
 
 func TestUnsignedReturnsTheTicketAsTheFingerprintOfTheClientKey(t *testing.T) {

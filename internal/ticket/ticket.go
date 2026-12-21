@@ -1,10 +1,9 @@
-// Package ticket reads admission tickets. The authority issues one for each
-// session, and the ssh-proxy checks it before it calls the authority.
+// Package ticket handles admission tickets
 package ticket
 
 import "github.com/phemera-dev/phemera/internal/secret"
 
-// Claims are the parts of an admission ticket that the ssh-proxy acts on.
+// Claims contains the ticket claims
 type Claims struct {
 	// ClientKeyFingerprint is the SHA256 fingerprint of the SSH public key
 	// that the client has to hold, like "SHA256:nThbg6kXUpJW...".

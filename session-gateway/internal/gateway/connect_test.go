@@ -19,6 +19,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/phemera-dev/phemera/internal/logging"
+	"github.com/phemera-dev/phemera/internal/secret"
+	"github.com/phemera-dev/phemera/internal/ticket"
 	"github.com/phemera-dev/phemera/session-gateway/internal/gateway"
 )
 
@@ -30,8 +32,14 @@ const (
 	bearer     = "Bearer " + testTicket
 )
 
+type checkerFunc func(context.Context, secret.String) error
+
+func (f checkerFunc) Check(ctx context.Context, admissionTicket secret.String) error {
+	return f(ctx, admissionTicket)
+}
+
 func newHandler(dial gateway.DialWorker) http.Handler {
-	return gateway.New(dial, clock.NewSystemClock())
+	return gateway.New(dial, clock.NewSystemClock(), checkerFunc(func(context.Context, secret.String) error { return nil }))
 }
 
 func rejectDial(t *testing.T) gateway.DialWorker {
@@ -281,6 +289,12 @@ type tunnel struct {
 func newTunnel(t *testing.T) *tunnel {
 	t.Helper()
 
+	return newTunnelWithChecker(t, checkerFunc(func(context.Context, secret.String) error { return nil }))
+}
+
+func newTunnelWithChecker(t *testing.T, checker ticket.Checker) *tunnel {
+	t.Helper()
+
 	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	require.NoError(t, err)
 
@@ -289,7 +303,7 @@ func newTunnel(t *testing.T) *tunnel {
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 
-	server := httptest.NewUnstartedServer(newHandler(gateway.TCPWorker(listener.Addr().String())))
+	server := httptest.NewUnstartedServer(gateway.New(gateway.TCPWorker(listener.Addr().String()), clock.NewSystemClock(), checker))
 	server.Config.BaseContext = func(net.Listener) context.Context { return ctx }
 
 	server.StartTLS()

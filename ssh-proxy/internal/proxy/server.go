@@ -16,9 +16,9 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/phemera-dev/phemera/internal/secret"
+	"github.com/phemera-dev/phemera/internal/ticket"
 	"github.com/phemera-dev/phemera/ssh-proxy/internal/authority"
 	"github.com/phemera-dev/phemera/ssh-proxy/internal/target"
-	"github.com/phemera-dev/phemera/ssh-proxy/internal/ticket"
 )
 
 const (

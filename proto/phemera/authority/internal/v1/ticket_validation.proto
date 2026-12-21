@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package phemera.authority.internal.v1;
+
+import "buf/validate/validate.proto";
+
+option go_package = "github.com/phemera-dev/phemera/gen/phemera/authorityinternal/v1;authorityinternalv1";
+
+// TicketValidationService checks tickets without redeeming them
+service TicketValidationService {
+  // CheckTicket checks eligibility for admission; redemption is still required
+  rpc CheckTicket(CheckTicketRequest) returns (CheckTicketResponse);
+}
+
+// CheckTicketRequest contains the admission ticket
+message CheckTicketRequest {
+  // Ticket is the admission ticket returned by CreateTicket
+  string ticket = 1 [(buf.validate.field).string = {
+    min_bytes: 1
+    max_bytes: 4096
+  }];
+}
+
+// CheckTicketResponse contains the admission decision
+message CheckTicketResponse {
+  // Valid indicates eligibility for admission
+  bool valid = 1;
+}
