@@ -124,7 +124,7 @@ func decodeAssetRules(encoded []byte) ([]model.AssetRule, error) {
 	var stored []storedAssetRule
 
 	decoder := json.NewDecoder(bytes.NewReader(encoded))
-	// A later version may store a key that narrows a rule, like the matchExpressions of TEP-0003.
+	// A later version may store a key that narrows a rule, like the matchExpressions of PEP-0003.
 	decoder.DisallowUnknownFields()
 
 	err := decoder.Decode(&stored)

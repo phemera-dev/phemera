@@ -157,7 +157,6 @@ Here it's the other way around: one thing has different names in different place
 | The part of the authority that keeps the passwords and keys for targets | "secret engine" in the code, "credential provider" in [PEP-0002] and [PEP-0005]. It isn't clear yet whether the two are the same thing. | secret engine |
 | Ending a login session | "sign out" and "log out", but also "revokes the session token" in [Signing in and out](cli/sign-in.md) and "end the session" in the CLI's help | sign out |
 | A worker asking for the target credential after it has redeemed a ticket | "claim" in the API's comments and the authority's code, "issue a session credential" in the names of the API calls, "fetches the password" on the [ssh-proxy](ssh-proxy/index.md) page | claim |
-| phemera's design documents | "PEP" since November 2026. `AGENTS.md`, `MAINTAINERS.md` and one code comment still say "TEP", which is the old name. | PEP |
 
 [PEP-0002]: https://github.com/phemera-dev/enhancements/tree/main/peps/0002-architecture
 [PEP-0003]: https://github.com/phemera-dev/enhancements/tree/main/peps/0003-data-model
