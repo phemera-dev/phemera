@@ -1,5 +1,4 @@
-# Generate the Go code for the .proto files into gen/ and the API reference into
-# docs/content/reference/, both at the root of the repository.
+# Generate the Go code and the API reference from the .proto files.
 generate:
     buf generate
 

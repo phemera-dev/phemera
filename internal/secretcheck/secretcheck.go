@@ -1,7 +1,8 @@
 // Package secretcheck reports exported struct fields, and parameters and
 // results of exported functions and interface methods, that are named like a
 // secret but hold a plain string or []byte instead of a secret.String or
-// secret.Bytes.
+// secret.Bytes. A result without a name is checked under the name of its
+// function.
 package secretcheck
 
 import (
@@ -48,15 +49,21 @@ func checkFunc(pass *analysis.Pass, decl *ast.FuncDecl) {
 		return
 	}
 
-	checkSignature(pass, decl.Type, decl.Name.Name)
+	checkSignature(pass, decl.Type, decl.Name, decl.Name.Name)
 }
 
-func checkSignature(pass *analysis.Pass, funcType *ast.FuncType, funcName string) {
+func checkSignature(pass *analysis.Pass, funcType *ast.FuncType, funcIdent *ast.Ident, funcName string) {
 	for _, list := range []*ast.FieldList{funcType.Params, funcType.Results} {
 		for _, field := range fields(list) {
 			for _, name := range field.Names {
 				report(pass, field.Type, name, funcName+"'s "+name.Name)
 			}
+		}
+	}
+
+	for _, field := range fields(funcType.Results) {
+		if len(field.Names) == 0 {
+			report(pass, field.Type, funcIdent, funcName+"'s result")
 		}
 	}
 }
@@ -97,7 +104,7 @@ func checkInterface(pass *analysis.Pass, typeName string, typ *ast.InterfaceType
 
 		name := method.Names[0]
 		if name.IsExported() {
-			checkSignature(pass, funcType, typeName+"."+name.Name)
+			checkSignature(pass, funcType, name, typeName+"."+name.Name)
 		}
 	}
 }

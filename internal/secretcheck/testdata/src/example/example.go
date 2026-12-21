@@ -18,6 +18,7 @@ type hidden struct {
 type Signer interface {
 	SignIn(name, password string)     // want `Signer.SignIn's password holds a secret as string, use secret.String`
 	Issue() (token string, err error) // want `Signer.Issue's token holds a secret as string, use secret.String`
+	ReadPassword() (string, error)    // want `Signer.ReadPassword's result holds a secret as string, use secret.String`
 	signOut(token string)
 }
 
@@ -31,6 +32,14 @@ func Issue() (token string, err error) { return "", nil } // want `Issue's token
 
 func Authenticate(name, plaintext string) {} // want `Authenticate's plaintext holds a secret as string, use secret.String`
 
+func ReadSecret() (string, error) { return "", nil } // want `ReadSecret's result holds a secret as string, use secret.String`
+
+func PrivateKey() []byte { return nil } // want `PrivateKey's result holds a secret as \[\]byte, use secret.Bytes`
+
 func TokenLifetime(tokenCount int) {}
+
+func TokenCount() int { return 0 }
+
+func readToken() string { return "" }
 
 func check(password string) {}

@@ -96,7 +96,7 @@ Inside a component, `api` turns Connect calls into calls to `service` and never 
 
 ### Secrets
 
-Keep passwords, tokens and other secrets in a `secret.String` from `internal/secret`. If the secret is binary, like a hash, keep it in a `secret.Bytes`. Both print and log as `****`, and only `Reveal()` returns the value. `just lint` fails if an exported field or parameter with a name like `password` or `token` is a plain `string` or `[]byte`.
+Keep passwords, tokens and other secrets in a `secret.String` from `internal/secret`. If the secret is binary, like a hash, keep it in a `secret.Bytes`. Both print and log as `****`, and only `Reveal()` returns the value. `just lint` fails if an exported field, parameter or result with a name like `password` or `token` is a plain `string` or `[]byte`. A result without a name is checked under the name of its function, so `ReadPassword() (string, error)` fails too.
 
 ### Time and randomness
 

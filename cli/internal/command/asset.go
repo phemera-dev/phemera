@@ -312,7 +312,7 @@ func setSSHSecret(
 		return err
 	}
 
-	sshLogin.Secret = &authorityv1.CreateAssetRequest_SSHLogin_Password{Password: password}
+	sshLogin.Secret = &authorityv1.CreateAssetRequest_SSHLogin_Password{Password: password.Reveal()}
 
 	return nil
 }

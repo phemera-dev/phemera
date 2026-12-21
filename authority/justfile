@@ -14,22 +14,17 @@ image:
     }
     "$runtime" build --file Containerfile --tag localhost/phemera-authority ..
 
-# Run the authority's unit tests with the race detector, and write their
-# coverage to coverage/ at the root of the repository.
+# Run the authority's unit tests.
 test:
     mkdir -p ../coverage
     go test -race -coverpkg=github.com/phemera-dev/phemera/... -coverprofile=../coverage/authority.out ./...
 
-# Run the authority's integration tests with the race detector, and write
-# their coverage to coverage/ at the root of the repository.
+# Run the authority's integration tests.
 test-integration:
     mkdir -p ../coverage
     go test -race -tags integration -coverpkg=github.com/phemera-dev/phemera/... -coverprofile=../coverage/authority-integration.out ./...
 
-# Create a database on the test Postgres server, start the authority against
-# it, run the API tests in api-tests/ against the authority, drop the database
-# and write the authority's coverage to coverage/ at the root of the
-# repository. Like the integration tests, they need Postgres.
+# Run the authority's API tests.
 test-api:
     ../dev/with-test-authority.sh ../coverage/authority-api.out \
         sh -c 'hurl --test --cacert "$PHEMERA_TEST_CA_FILE" --variable "authority=$PHEMERA_TEST_AUTHORITY" --variable "internal_authority=https://$PHEMERA_AUTHORITY__INTERNAL_API__LISTEN_ADDRESS" --variable "user=$PHEMERA_TEST_USER" --variable "password=$PHEMERA_TEST_PASSWORD" api-tests/*.hurl'
