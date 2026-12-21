@@ -70,7 +70,7 @@ The Deployment sets `PHEMERA_AUTHORITY__DATABASE__MIGRATE_ON_START` to `true`, s
 
 ## Internal API
 
-Only the ssh-proxy calls the internal API so far, and the ssh-proxy is a prototype for development. The internal API rejects calls until workload authentication is implemented, unless the development-only authentication bypass is enabled. Keep the bypass disabled and the internal API on its default address, `127.0.0.1:8081`, where nothing outside the Pod reaches it. It still serves HTTPS, and the authority doesn't start without its certificate. While no component in the cluster calls it, a self-signed certificate is enough:
+Only the ssh-proxy calls the internal API so far, and only when you give it the authority's address. The ssh-proxy is a prototype for development. The internal API rejects calls until workload authentication is implemented, unless the development-only authentication bypass is enabled. Keep the bypass disabled and the internal API on its default address, `127.0.0.1:8081`, where nothing outside the Pod reaches it. It still serves HTTPS, and the authority doesn't start without its certificate. While no component in the cluster calls it, a self-signed certificate is enough:
 
 ```yaml
 apiVersion: cert-manager.io/v1
@@ -231,11 +231,13 @@ spec:
             - name: metrics
               containerPort: 9464
           readinessProbe:
-            tcpSocket:
-              port: http
+            httpGet:
+              path: /readyz
+              port: metrics
           livenessProbe:
-            tcpSocket:
-              port: http
+            httpGet:
+              path: /healthz
+              port: metrics
             initialDelaySeconds: 30
             periodSeconds: 30
           resources:
@@ -285,7 +287,7 @@ The [configuration](config.md) page lists every setting.
 
 ### Probes
 
-The authority has no health endpoint yet, so both probes open a TCP connection to the external API. The authority opens its ports only after it has connected to the database and migrated it, so the readiness probe passes once the authority can answer calls. Note that the probes don't notice when the database goes away later.
+The liveness probe asks `/healthz` and the readiness probe asks `/readyz`, on the port of the metrics. `/readyz` fails while the database doesn't answer, so Kubernetes stops sending calls to the authority without restarting it. The page on [health checks](health.md) explains both checks.
 
 ### Resources
 
