@@ -193,8 +193,8 @@ func (s *Server) handle(ctx context.Context, connection net.Conn) {
 }
 
 // admit reads the preamble, checks its ticket and runs the SSH handshake
-// with the client. It only succeeds for a client that holds the key that the
-// ticket names, and it gives up after handshakeTimeout.
+// with the client. The client must prove possession of a key, which must
+// match any binding in the ticket. Admission times out after handshakeTimeout.
 func (s *Server) admit(ctx context.Context, connection net.Conn) (*ssh.ServerConn, <-chan ssh.NewChannel, secret.String, error) {
 	ctx, cancel := context.WithTimeoutCause(ctx, handshakeTimeout, errHandshakeTimeout)
 	defer cancel()
@@ -234,7 +234,7 @@ func (s *Server) handshake(connection net.Conn) (*ssh.ServerConn, <-chan ssh.New
 		Config:                  ssh.Config{KeyExchanges: algorithms.KeyExchanges},
 		PublicKeyAuthAlgorithms: algorithms.PublicKeyAuths,
 		PublicKeyCallback: func(_ ssh.ConnMetadata, key ssh.PublicKey) (*ssh.Permissions, error) {
-			if ssh.FingerprintSHA256(key) != claims.ClientKeyFingerprint {
+			if !claims.AllowsKey(ssh.FingerprintSHA256(key)) {
 				return nil, errors.New("the client's key isn't the key that the ticket names")
 			}
 

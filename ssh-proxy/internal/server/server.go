@@ -42,9 +42,9 @@ func Run(ctx context.Context, cfg config.Config) error {
 		return fmt.Errorf("listening for SSH clients: %w", err)
 	}
 
-	slog.Warn("the ssh-proxy takes tickets that nobody signed. Only run it for development")
+	slog.Warn("admission tickets are unsigned and not bound to SSH keys. Only run the ssh-proxy for development")
 
-	sshServer := proxy.NewServer(hostKey, ticket.Unsigned{}, sessions(cfg.Authority))
+	sshServer := proxy.NewServer(hostKey, ticket.Opaque{}, sessions(cfg.Authority))
 
 	slog.Info("ssh-proxy listening",
 		"address", listener.Addr().String(),
