@@ -30,6 +30,8 @@ Every setup also requires [Podman](https://podman.io/docs/installation) or [Dock
 
 If you use Nix and direnv, run `direnv allow` in the repository. It gives you a shell with every tool you need, in the versions the project uses. Without direnv, run `nix develop`.
 
+If Go's builds and tests use too much memory or CPU on your machine, copy `.envrc.local.example` to `.envrc.local` and adjust it. If you don't use direnv, set `GOMAXPROCS` yourself.
+
 The Nix shell also installs a pre-commit hook that runs `just lint`, `just test` and `just arch` and checks the staged changes with gitleaks. A commit with a lint error, a failing test, an import that `arch-go.yml` doesn't allow outside test files or a secret like a private key is refused.
 
 If you don't use Nix, install these tools yourself:
