@@ -42,6 +42,7 @@ spec:
     - server auth
   dnsNames:
     - localhost
+    - authority-internal
   ipAddresses:
     - 127.0.0.1
 ---

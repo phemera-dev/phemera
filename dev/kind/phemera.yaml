@@ -24,6 +24,10 @@ spec:
           env:
             - name: PHEMERA_AUTHORITY__LOG__FORMAT
               value: text
+            - name: PHEMERA_AUTHORITY__INTERNAL_API__LISTEN_ADDRESS
+              value: ":8081"
+            - name: PHEMERA_AUTHORITY__INTERNAL_API__DEV_ALLOW_UNAUTHENTICATED
+              value: "true"
             - name: PHEMERA_AUTHORITY__DATABASE__URL
               value: postgres://phemera:phemera@postgres:5432/phemera?sslmode=disable
             - name: PHEMERA_AUTHORITY__DATABASE__MIGRATE_ON_START
@@ -38,6 +42,8 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+            - name: internal-api
+              containerPort: 8081
             - name: metrics
               containerPort: 9464
           livenessProbe:
@@ -102,6 +108,19 @@ spec:
       targetPort: http
       nodePort: 30080
 ---
+# Keep the development API inside the cluster.
+apiVersion: v1
+kind: Service
+metadata:
+  name: authority-internal
+spec:
+  type: ClusterIP
+  selector:
+    app: authority
+  ports:
+    - port: 8081
+      targetPort: internal-api
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -124,10 +143,18 @@ spec:
           env:
             - name: PHEMERA_SSH_PROXY__LOG__FORMAT
               value: text
+            - name: PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS
+              value: authority-internal:8081
+            - name: SSL_CERT_FILE
+              value: /etc/phemera/ssh-proxy/ca/ca.pem
+          volumeMounts:
+            - name: dev-ca
+              mountPath: /etc/phemera/ssh-proxy/ca
+              readOnly: true
           ports:
             - name: ssh
               containerPort: 2022
-        # The ssh-proxy prototype connects every session to 127.0.0.1:2222.
+        # Register this test host as an SSH asset at 127.0.0.1:2222.
         - name: ssh-host
           image: lscr.io/linuxserver/openssh-server:latest@sha256:8cdd15198d23b44b2d5f2c229927f02f02a4cdce2e11cb430d0ef406160fb210
           env:
@@ -148,6 +175,12 @@ spec:
               mountPath: /config/ssh_host_keys
               readOnly: true
       volumes:
+        - name: dev-ca
+          secret:
+            secretName: dev-ca
+            items:
+              - key: tls.crt
+                path: ca.pem
         # just kind creates the Secret ssh-host-keys from dev/ssh-host/.
         - name: ssh-host-keys
           secret:
@@ -190,9 +223,16 @@ spec:
           env:
             - name: PHEMERA_SESSION_GATEWAY__SSH_PROXY_ADDRESS
               value: ssh-proxy:2022
+            - name: PHEMERA_SESSION_GATEWAY__AUTHORITY__INTERNAL_API_ADDRESS
+              value: authority-internal:8081
+            - name: SSL_CERT_FILE
+              value: /etc/phemera/session-gateway/ca/ca.pem
             - name: PHEMERA_SESSION_GATEWAY__LOG__FORMAT
               value: text
           volumeMounts:
+            - name: dev-ca
+              mountPath: /etc/phemera/session-gateway/ca
+              readOnly: true
             - name: tls
               mountPath: /etc/phemera/session-gateway/tls
               readOnly: true
@@ -200,6 +240,12 @@ spec:
             - name: https
               containerPort: 8443
       volumes:
+        - name: dev-ca
+          secret:
+            secretName: dev-ca
+            items:
+              - key: tls.crt
+                path: ca.pem
         - name: tls
           secret:
             secretName: session-gateway-tls
