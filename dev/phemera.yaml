@@ -20,10 +20,13 @@ processes:
     command: go build -o bin/ssh-proxy ./ssh-proxy/cmd/ssh-proxy && exec bin/ssh-proxy
     environment:
       - PHEMERA_SSH_PROXY__LOG__FORMAT=text
+      - PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS=127.0.0.1:8081
+      - SSL_CERT_FILE=dev/tls/ca.pem
 
   session-gateway:
     command: go build -o bin/session-gateway ./session-gateway/cmd/session-gateway && exec bin/session-gateway
     environment:
+      - SSL_CERT_FILE=dev/tls/ca.pem
       - PHEMERA_SESSION_GATEWAY__LOG__FORMAT=text
       - PHEMERA_SESSION_GATEWAY__TLS__CERT_FILE=dev/tls/session-gateway.pem
       - PHEMERA_SESSION_GATEWAY__TLS__KEY_FILE=dev/tls/session-gateway-key.pem
