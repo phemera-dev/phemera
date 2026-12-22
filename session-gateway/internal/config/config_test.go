@@ -136,6 +136,10 @@ func TestInvalidVariableFailsWithItsNameAndTheReason(t *testing.T) {
 			variable: "PHEMERA_SESSION_GATEWAY__TLS__DISABLED=",
 			message:  "PHEMERA_SESSION_GATEWAY__TLS__DISABLED: unknown setting",
 		},
+		"misspelled authority address": {
+			variable: "PHEMERA_SESSION_GATEWAY__AUTHORITY__INTERNAL_API_ADDR=a:1",
+			message:  "PHEMERA_SESSION_GATEWAY__AUTHORITY__INTERNAL_API_ADDR: unknown setting",
+		},
 		"authority address without a host": {
 			variable: "PHEMERA_SESSION_GATEWAY__AUTHORITY__INTERNAL_API_ADDRESS=:8081",
 			message:  `PHEMERA_SESSION_GATEWAY__AUTHORITY__INTERNAL_API_ADDRESS: invalid authority address ":8081", want host:port`,

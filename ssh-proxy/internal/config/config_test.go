@@ -121,6 +121,10 @@ func TestInvalidVariableFailsWithItsNameAndTheReason(t *testing.T) {
 			variable: "PHEMERA_SSH_PROXY__LISTEN_ADDRESS=:65536",
 			message:  `PHEMERA_SSH_PROXY__LISTEN_ADDRESS: invalid port in listen address ":65536"`,
 		},
+		"misspelled authority address": {
+			variable: "PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDR=a:1",
+			message:  "PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDR: unknown setting",
+		},
 		"authority address without a port": {
 			variable: "PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS=authority.example",
 			message:  `PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS: invalid address "authority.example", want host:port`,
