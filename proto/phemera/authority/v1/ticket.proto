@@ -6,7 +6,8 @@ import "buf/validate/validate.proto";
 
 option go_package = "github.com/phemera-dev/phemera/gen/phemera/authority/v1;authorityv1";
 
-// TicketService records asset access requests.
+// TicketService issues admission tickets. A user needs one to open a session
+// to an asset.
 service TicketService {
   // CreateTicket issues a ticket for the signed-in user and the requested
   // asset. If no binding in the asset's project gives the user a role with

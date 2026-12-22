@@ -119,7 +119,8 @@ type CreateAssetRequest struct {
 	// underscores and dots, and starts and ends with a letter or digit. A value
 	// is empty or follows the rule for a name.
 	Labels map[string]string `protobuf:"bytes,3,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	// Target says what kind of target the new asset is and how to reach it.
+	// Target says what kind of target the new asset describes and how to reach
+	// it.
 	//
 	// Types that are valid to be assigned to Target:
 	//
@@ -201,7 +202,7 @@ type isCreateAssetRequest_Target interface {
 }
 
 type CreateAssetRequest_Ssh struct {
-	// SSH makes the asset a host that phemera reaches over SSH.
+	// SSH makes the asset describe a host that phemera reaches over SSH.
 	Ssh *CreateAssetRequest_SSHAsset `protobuf:"bytes,4,opt,name=ssh,proto3,oneof"`
 }
 
@@ -219,7 +220,8 @@ type CreateAssetResponse struct {
 	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	// Labels are the keys and values that a role selects the new asset by.
 	Labels map[string]string `protobuf:"bytes,4,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	// Target says what kind of target the new asset is and how to reach it.
+	// Target says what kind of target the new asset describes and how to reach
+	// it.
 	//
 	// Types that are valid to be assigned to Target:
 	//
@@ -308,7 +310,8 @@ type isCreateAssetResponse_Target interface {
 }
 
 type CreateAssetResponse_Ssh struct {
-	// SSH is set for a host that phemera reaches over SSH.
+	// SSH is set for an asset that describes a host that phemera reaches over
+	// SSH.
 	Ssh *CreateAssetResponse_SSHAsset `protobuf:"bytes,5,opt,name=ssh,proto3,oneof"`
 }
 
@@ -409,11 +412,11 @@ func (x *ListAssetsResponse) GetAssets() []*ListAssetsResponse_Asset {
 	return nil
 }
 
-// SSHLogin is the user that phemera logs in as on an SSH host and what the
-// user logs in with.
+// SSHLogin is the target login, the account that phemera logs in as on an
+// SSH host, and what phemera logs in with.
 type CreateAssetRequest_SSHLogin struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// UserName is the user that phemera logs in as on the host, like
+	// UserName is the name of the target login on the host, like
 	// "deploy", "deploy@example.com" or "EXAMPLE\deploy".
 	//
 	// Rules: Uppercase and lowercase letters from A to Z, digits,
@@ -422,8 +425,8 @@ type CreateAssetRequest_SSHLogin struct {
 	// the same rule. At most 64 characters. These are the characters that
 	// useradd(8) allows, plus the at sign of a name with a domain.
 	UserName string `protobuf:"bytes,1,opt,name=user_name,json=userName,proto3" json:"user_name,omitempty"`
-	// Secret is what the user logs in with. phemera stores it and never
-	// returns it.
+	// Secret is what phemera logs in to the host with. phemera stores it and
+	// never returns it.
 	//
 	// Types that are valid to be assigned to Secret:
 	//
@@ -501,14 +504,14 @@ type isCreateAssetRequest_SSHLogin_Secret interface {
 }
 
 type CreateAssetRequest_SSHLogin_Password struct {
-	// Password is the user's password on the host.
+	// Password is the target login's password on the host.
 	//
 	// Rules: Not empty, at most 1024 bytes.
 	Password string `protobuf:"bytes,2,opt,name=password,proto3,oneof"`
 }
 
 type CreateAssetRequest_SSHLogin_PrivateKey struct {
-	// PrivateKey is a private key of the user in PEM, without a
+	// PrivateKey is a private key of the target login in PEM, without a
 	// passphrase. A key that phemera can't read or that has a passphrase
 	// fails with invalid_argument.
 	//
@@ -520,15 +523,14 @@ func (*CreateAssetRequest_SSHLogin_Password) isCreateAssetRequest_SSHLogin_Secre
 
 func (*CreateAssetRequest_SSHLogin_PrivateKey) isCreateAssetRequest_SSHLogin_Secret() {}
 
-// SSHAsset is an SSH host and what phemera logs in to it with.
+// SSHAsset describes an SSH host and what phemera logs in to it with.
 type CreateAssetRequest_SSHAsset struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Target is the host's address and its host key.
 	//
 	// Rules: Required.
 	Target *SSHTarget `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	// Login is the user that phemera logs in as and what the user logs in
-	// with.
+	// Login is the target login and what phemera logs in to the host with.
 	//
 	// Rules: Required.
 	Login         *CreateAssetRequest_SSHLogin `protobuf:"bytes,2,opt,name=login,proto3" json:"login,omitempty"`
@@ -580,12 +582,13 @@ func (x *CreateAssetRequest_SSHAsset) GetLogin() *CreateAssetRequest_SSHLogin {
 	return nil
 }
 
-// SSHAsset is an SSH host and the user that phemera logs in as.
+// SSHAsset describes an SSH host and the target login that phemera logs in
+// as.
 type CreateAssetResponse_SSHAsset struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Target is the host's address and its host key.
 	Target *SSHTarget `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	// UserName is the user that phemera logs in as on the host.
+	// UserName is the name of the target login on the host.
 	UserName      string `protobuf:"bytes,2,opt,name=user_name,json=userName,proto3" json:"user_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -635,12 +638,13 @@ func (x *CreateAssetResponse_SSHAsset) GetUserName() string {
 	return ""
 }
 
-// SSHAsset is an SSH host and the user that phemera logs in as.
+// SSHAsset describes an SSH host and the target login that phemera logs in
+// as.
 type ListAssetsResponse_SSHAsset struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Target is the host's address and its host key.
 	Target *SSHTarget `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	// UserName is the user that phemera logs in as on the host.
+	// UserName is the name of the target login on the host.
 	UserName      string `protobuf:"bytes,2,opt,name=user_name,json=userName,proto3" json:"user_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -702,7 +706,8 @@ type ListAssetsResponse_Asset struct {
 	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	// Labels are the keys and values that a role selects the asset by.
 	Labels map[string]string `protobuf:"bytes,4,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	// Target says what kind of target the asset is and how to reach it.
+	// Target says what kind of target the asset describes and how to reach
+	// it.
 	//
 	// Types that are valid to be assigned to Target:
 	//
@@ -791,7 +796,8 @@ type isListAssetsResponse_Asset_Target interface {
 }
 
 type ListAssetsResponse_Asset_Ssh struct {
-	// SSH is set for a host that phemera reaches over SSH.
+	// SSH is set for an asset that describes a host that phemera reaches
+	// over SSH.
 	Ssh *ListAssetsResponse_SSHAsset `protobuf:"bytes,5,opt,name=ssh,proto3,oneof"`
 }
 
