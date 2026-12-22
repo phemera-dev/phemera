@@ -125,6 +125,10 @@ func TestInvalidRequestsNeverReachTheAuthority(t *testing.T) {
 		"non CONNECT":      {http.MethodGet, bearer, "", http.StatusNotFound},
 		"missing ticket":   {http.MethodConnect, "", "", http.StatusUnauthorized},
 		"malformed ticket": {http.MethodConnect, "Bearer a b", "", http.StatusUnauthorized},
+		"not a UUID":       {http.MethodConnect, "Bearer invalid", "", http.StatusUnauthorized},
+		"uppercase UUID":   {http.MethodConnect, "Bearer " + strings.ToUpper(testTicket), "", http.StatusUnauthorized},
+		"compact UUID":     {http.MethodConnect, "Bearer " + strings.ReplaceAll(testTicket, "-", ""), "", http.StatusUnauthorized},
+		"4096 bytes":       {http.MethodConnect, "Bearer " + strings.Repeat("x", maxTicketBytes), "", http.StatusUnauthorized},
 		"body":             {http.MethodConnect, bearer, "body", http.StatusBadRequest},
 	} {
 		t.Run(name, func(t *testing.T) {
