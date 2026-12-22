@@ -17,6 +17,8 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/phemera-dev/phemera/cli/internal/sshsession"
+	"github.com/phemera-dev/phemera/internal/secret"
+	"github.com/phemera-dev/phemera/internal/ticket"
 )
 
 // proxy stands in for the ssh-proxy. It reads the line before the SSH
@@ -143,12 +145,14 @@ func (c *bufferedConn) Read(buffer []byte) (int, error) {
 	return c.reader.Read(buffer)
 }
 
+const ticketID = "9a735bfb-9035-4e07-977d-5f5a6939595b"
+
 func run(t *testing.T, address string, in string) (string, error) {
 	t.Helper()
 
 	var out bytes.Buffer
 
-	err := sshsession.Run(context.Background(), random.NewCryptoRandom(), address, sshsession.Streams{
+	err := sshsession.Run(context.Background(), random.NewCryptoRandom(), address, secret.New(ticketID), sshsession.Streams{
 		In:  strings.NewReader(in),
 		Out: &out,
 		Err: io.Discard,
@@ -157,13 +161,22 @@ func run(t *testing.T, address string, in string) (string, error) {
 	return out.String(), err
 }
 
-func TestRunSendsTheFingerprintOfItsKeyAsTheTicket(t *testing.T) {
+func TestRunRejectsInvalidTicketBeforeDialing(t *testing.T) {
+	invalid := secret.New(ticketID + "\nextra")
+	err := sshsession.Run(context.Background(), random.NewCryptoRandom(), "", invalid, sshsession.Streams{})
+
+	require.ErrorIs(t, err, ticket.ErrInvalid)
+	assert.NotContains(t, err.Error(), ticketID)
+}
+
+func TestRunSendsTheTicketAndAuthenticatesWithAnSSHKey(t *testing.T) {
 	served := startProxy(t)
 
 	_, err := run(t, served.address, "")
 
 	require.NoError(t, err)
-	assert.Equal(t, "phemera-session-v1 "+<-served.keyFingerprint, <-served.preamble)
+	assert.Equal(t, "phemera-session-v1 "+ticketID, <-served.preamble)
+	assert.NotEmpty(t, <-served.keyFingerprint)
 }
 
 func TestRunRelaysTheInputToTheShellAndTheShellsOutputBack(t *testing.T) {
@@ -221,7 +234,7 @@ func TestRunStopsWhenTheContextEnds(t *testing.T) {
 	failed := make(chan error, 1)
 
 	go func() {
-		failed <- sshsession.Run(ctx, random.NewCryptoRandom(), served.address, sshsession.Streams{
+		failed <- sshsession.Run(ctx, random.NewCryptoRandom(), served.address, secret.New(ticketID), sshsession.Streams{
 			In:  in,
 			Out: io.Discard,
 			Err: io.Discard,

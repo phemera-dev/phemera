@@ -307,7 +307,7 @@ func TestClientThatSignsWithSHA1IsRefused(t *testing.T) {
 	require.NoError(t, err)
 
 	setup := start(t, func(s *setup) {
-		s.verifier.claims.ClientKeyFingerprint = ssh.FingerprintSHA256(signer.PublicKey())
+		s.verifier = &verifier{claims: ticket.Claims{ClientKeyFingerprint: ssh.FingerprintSHA256(signer.PublicKey())}}
 	})
 
 	// act
@@ -322,7 +322,7 @@ func TestTicketThatTheVerifierRefusesGetsNoSSHConnection(t *testing.T) {
 	t.Parallel()
 
 	// arrange
-	setup := start(t, func(s *setup) { s.verifier.err = assert.AnError })
+	setup := start(t, func(s *setup) { s.verifier = &verifier{err: assert.AnError} })
 
 	// act
 	_, err := setup.connect(t, setup.clientKey)
@@ -367,25 +367,50 @@ func TestHostWithAnotherKeyThanExpectedGetsNoPassword(t *testing.T) {
 	assert.Zero(t, setup.sessions.issued.Load())
 }
 
+const admissionID = "9a735bfb-9035-4e07-977d-5f5a6939595b"
+
+func useAuthorityTicket(s *setup) {
+	s.verifier = ticket.Opaque{}
+	s.preamble = admissionID
+}
+
+func TestMalformedAuthorityTicketStopsBeforeRedemption(t *testing.T) {
+	t.Parallel()
+
+	for _, value := range []string{"SHA256:abc", strings.ToUpper(admissionID), strings.ReplaceAll(admissionID, "-", "")} {
+		t.Run(value, func(t *testing.T) {
+			setup := start(t, useAuthorityTicket, func(s *setup) { s.preamble = value })
+
+			_, err := setup.connect(t, setup.clientKey)
+
+			require.Error(t, err)
+			assert.Zero(t, setup.sessions.prepared.Load())
+			assert.Zero(t, setup.sessions.issued.Load())
+		})
+	}
+}
+
 func TestAuthorityGetsTheClientsTicketForTheHostAndForThePassword(t *testing.T) {
 	t.Parallel()
 
 	// arrange
-	setup := start(t)
+	setup := start(t, useAuthorityTicket)
 
 	// act
 	setup.session(t)
 
 	// assert
-	assert.Equal(t, "the-ticket", setup.sessions.preparedTicket.Load())
-	assert.Equal(t, "the-ticket", setup.sessions.issuedTicket.Load())
+	assert.EqualValues(t, 1, setup.sessions.prepared.Load())
+	assert.EqualValues(t, 1, setup.sessions.issued.Load())
+	assert.Equal(t, admissionID, setup.sessions.preparedTicket.Load())
+	assert.Equal(t, admissionID, setup.sessions.issuedTicket.Load())
 }
 
 func TestClientIsToldWhenTheAuthorityRefusesItsTicket(t *testing.T) {
 	t.Parallel()
 
 	// arrange
-	setup := start(t, func(s *setup) { s.sessions.prepareErr = assert.AnError })
+	setup := start(t, useAuthorityTicket, func(s *setup) { s.sessions.prepareErr = assert.AnError })
 	client := setup.client(t)
 
 	// act
@@ -396,6 +421,8 @@ func TestClientIsToldWhenTheAuthorityRefusesItsTicket(t *testing.T) {
 
 	require.ErrorAs(t, err, &refused)
 	assert.Equal(t, ssh.ConnectionFailed, refused.Reason)
+	assert.EqualValues(t, 1, setup.sessions.prepared.Load())
+	assert.Zero(t, setup.sessions.issued.Load())
 }
 
 func TestTicketThatTheAuthorityRefusesEndsTheConnection(t *testing.T) {
@@ -594,7 +621,8 @@ type setup struct {
 	proxyKey  ssh.PublicKey
 	clientKey ssh.Signer
 	host      *sshtest.Host
-	verifier  *verifier
+	verifier  ticket.Verifier
+	preamble  string
 	sessions  *sessions
 	stop      context.CancelFunc
 
@@ -624,6 +652,7 @@ func start(t *testing.T, configure ...func(*setup)) *setup {
 		proxyKey:  proxyKey.PublicKey(),
 		clientKey: clientKey,
 		host:      host,
+		preamble:  "the-ticket",
 		verifier:  &verifier{claims: ticket.Claims{ClientKeyFingerprint: ssh.FingerprintSHA256(clientKey.PublicKey())}},
 		sessions: &sessions{
 			session: authority.PreparedSession{
@@ -696,7 +725,7 @@ func (s *setup) connect(t *testing.T, key ssh.Signer) (*ssh.Client, error) {
 		_ = connection.Close()
 	})
 
-	_, err = io.WriteString(connection, "phemera-session-v1 the-ticket\n")
+	_, err = io.WriteString(connection, "phemera-session-v1 "+s.preamble+"\n")
 	require.NoError(t, err)
 
 	clientConn, channels, requests, err := ssh.NewClientConn(connection, s.address, s.clientConfig(key))
