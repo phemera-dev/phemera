@@ -104,7 +104,7 @@ func TestSaveCreatesTheFileAndItsDirectoryForTheOwnerOnly(t *testing.T) {
 	store := newStore(t, noFile)
 
 	// act
-	_, err := store.Save(connections.Connection{Name: "new", Server: newServer, Token: secret.New("new token")})
+	_, err := store.Save(connections.Connection{Name: "new", AuthorityURL: newServer, Token: secret.New("new token")})
 
 	// assert
 	require.NoError(t, err)
@@ -127,7 +127,7 @@ func TestSaveRefusesADirectoryThatOtherUsersCanUseAndWritesNothing(t *testing.T)
 	require.NoError(t, os.Chmod(directory, 0o755)) //nolint:gosec // The test needs a directory that is open to others.
 
 	// act
-	_, err := store.Save(connections.Connection{Name: "new", Server: newServer, Token: secret.New("new token")})
+	_, err := store.Save(connections.Connection{Name: "new", AuthorityURL: newServer, Token: secret.New("new token")})
 
 	// assert
 	require.Error(t, err)

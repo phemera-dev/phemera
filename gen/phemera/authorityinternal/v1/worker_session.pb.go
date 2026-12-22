@@ -78,7 +78,8 @@ type PrepareSessionResponse struct {
 	Host string `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
 	// Port is the TCP port that the host's SSH server listens on.
 	Port uint32 `protobuf:"varint,3,opt,name=port,proto3" json:"port,omitempty"`
-	// UserName is the user that the worker logs in as on the host.
+	// UserName is the name of the target login, the account that the worker
+	// logs in as on the host.
 	UserName string `protobuf:"bytes,4,opt,name=user_name,json=userName,proto3" json:"user_name,omitempty"`
 	// HostKey is the expected SSH public key (type and base64 data).
 	// The worker must verify it before requesting credentials.
@@ -268,7 +269,7 @@ type isIssueSessionCredentialResponse_Credential interface {
 }
 
 type IssueSessionCredentialResponse_Password struct {
-	// Password is the password of the user on the host.
+	// Password is the target login's password on the host.
 	Password string `protobuf:"bytes,1,opt,name=password,proto3,oneof"`
 }
 

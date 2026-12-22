@@ -4,8 +4,9 @@ This page is generated from the comments in the `.proto` files in `proto/`. Clie
 
 ## phemera.authority.v1.AssetService { #phemera.authority.v1.AssetService }
 
-AssetService creates and lists assets. An asset is a target in one project
-that phemera gives access to, like an SSH host.
+AssetService creates and lists assets. An asset is one project's
+description of a target that phemera gives access to, like an SSH host. It
+says how phemera identifies the target and connects to it.
 
 | Method | Request | Response | Description |
 | ------ | ------- | -------- | ----------- |
@@ -44,8 +45,8 @@ bindings.
 
 ## phemera.authority.v1.RoleService { #phemera.authority.v1.RoleService }
 
-RoleService creates and lists roles. A role is a named list of permissions
-in one project.
+RoleService creates and lists roles. A role is a named set of asset rules
+and project permissions in one project.
 
 | Method | Request | Response | Description |
 | ------ | ------- | -------- | ----------- |
@@ -54,7 +55,8 @@ in one project.
 
 ## phemera.authority.v1.TicketService { #phemera.authority.v1.TicketService }
 
-TicketService records asset access requests.
+TicketService issues admission tickets. A user needs one to open a session
+to an asset.
 
 | Method | Request | Response | Description |
 | ------ | ------- | -------- | ----------- |
@@ -71,7 +73,7 @@ CreateAssetRequest is the input of AssetService.CreateAsset.
 | `project_name` | `string` | ProjectName is the name of the project that gets the asset. | Starts with a lowercase letter, goes on with lowercase letters, digits and dashes, and ends with a letter or digit. At most 63 characters. |
 | `name` | `string` | Name is the name of the new asset. | Starts with a lowercase letter, goes on with lowercase letters, digits and dashes, and ends with a letter or digit. At most 63 characters. |
 | `labels` | `repeated phemera.authority.v1.CreateAssetRequest.LabelsEntry` | Labels are the labels of the new asset. | At most 64 labels. A key is an optional DNS name and a slash, followed by a name. The DNS name has at most 253 characters, in lowercase parts of at most 63. A name has at most 63 letters, digits, dashes, underscores and dots, and starts and ends with a letter or digit. A value is empty or follows the rule for a name. |
-| `ssh` | `phemera.authority.v1.CreateAssetRequest.SSHAsset` | SSH makes the asset a host that phemera reaches over SSH. |  |
+| `ssh` | `phemera.authority.v1.CreateAssetRequest.SSHAsset` | SSH makes the asset describe a host that phemera reaches over SSH. |  |
 
 ### phemera.authority.v1.CreateAssetRequest.LabelsEntry { #phemera.authority.v1.CreateAssetRequest.LabelsEntry }
 
@@ -84,23 +86,23 @@ CreateAssetRequest is the input of AssetService.CreateAsset.
 
 ### phemera.authority.v1.CreateAssetRequest.SSHAsset { #phemera.authority.v1.CreateAssetRequest.SSHAsset }
 
-SSHAsset is an SSH host and what phemera logs in to it with.
+SSHAsset describes an SSH host and what phemera logs in to it with.
 
 | Field | Type | Description | Rules |
 | ----- | ---- | ----------- | ----- |
 | `target` | `phemera.authority.v1.SSHTarget` | Target is the host's address and its host key. | Required. |
-| `login` | `phemera.authority.v1.CreateAssetRequest.SSHLogin` | Login is the user that phemera logs in as and what the user logs in with. | Required. |
+| `login` | `phemera.authority.v1.CreateAssetRequest.SSHLogin` | Login is the target login and what phemera logs in to the host with. | Required. |
 
 ### phemera.authority.v1.CreateAssetRequest.SSHLogin { #phemera.authority.v1.CreateAssetRequest.SSHLogin }
 
-SSHLogin is the user that phemera logs in as on an SSH host and what the
-user logs in with.
+SSHLogin is the target login, the account that phemera logs in as on an
+SSH host, and what phemera logs in with.
 
 | Field | Type | Description | Rules |
 | ----- | ---- | ----------- | ----- |
-| `user_name` | `string` | UserName is the user that phemera logs in as on the host, like "deploy", "deploy@example.com" or "EXAMPLE\deploy". | Uppercase and lowercase letters from A to Z, digits, underscores, dots, dashes and at signs. It doesn't start with a dash. A Windows domain and one backslash may come first, and the domain follows the same rule. At most 64 characters. These are the characters that useradd(8) allows, plus the at sign of a name with a domain. |
-| `password` | `string` | Password is the user's password on the host. | Not empty, at most 1024 bytes. |
-| `private_key` | `string` | PrivateKey is a private key of the user in PEM, without a passphrase. A key that phemera can't read or that has a passphrase fails with invalid_argument. | Not empty, at most 16384 bytes. |
+| `user_name` | `string` | UserName is the name of the target login on the host, like "deploy", "deploy@example.com" or "EXAMPLE\deploy". | Uppercase and lowercase letters from A to Z, digits, underscores, dots, dashes and at signs. It doesn't start with a dash. A Windows domain and one backslash may come first, and the domain follows the same rule. At most 64 characters. These are the characters that useradd(8) allows, plus the at sign of a name with a domain. |
+| `password` | `string` | Password is the target login's password on the host. | Not empty, at most 1024 bytes. |
+| `private_key` | `string` | PrivateKey is a private key of the target login in PEM, without a passphrase. A key that phemera can't read or that has a passphrase fails with invalid_argument. | Not empty, at most 16384 bytes. |
 
 ### phemera.authority.v1.CreateAssetResponse { #phemera.authority.v1.CreateAssetResponse }
 
@@ -112,7 +114,7 @@ CreateAssetResponse is the result of AssetService.CreateAsset.
 | `project_id` | `string` | ProjectID identifies the project that the new asset belongs to. It is a UUID. |  |
 | `name` | `string` | Name is the new asset's name. |  |
 | `labels` | `repeated phemera.authority.v1.CreateAssetResponse.LabelsEntry` | Labels are the keys and values that a role selects the new asset by. |  |
-| `ssh` | `phemera.authority.v1.CreateAssetResponse.SSHAsset` | SSH is set for a host that phemera reaches over SSH. |  |
+| `ssh` | `phemera.authority.v1.CreateAssetResponse.SSHAsset` | SSH is set for an asset that describes a host that phemera reaches over SSH. |  |
 
 ### phemera.authority.v1.CreateAssetResponse.LabelsEntry { #phemera.authority.v1.CreateAssetResponse.LabelsEntry }
 
@@ -125,12 +127,13 @@ CreateAssetResponse is the result of AssetService.CreateAsset.
 
 ### phemera.authority.v1.CreateAssetResponse.SSHAsset { #phemera.authority.v1.CreateAssetResponse.SSHAsset }
 
-SSHAsset is an SSH host and the user that phemera logs in as.
+SSHAsset describes an SSH host and the target login that phemera logs in
+as.
 
 | Field | Type | Description | Rules |
 | ----- | ---- | ----------- | ----- |
 | `target` | `phemera.authority.v1.SSHTarget` | Target is the host's address and its host key. |  |
-| `user_name` | `string` | UserName is the user that phemera logs in as on the host. |  |
+| `user_name` | `string` | UserName is the name of the target login on the host. |  |
 
 ### phemera.authority.v1.ListAssetsRequest { #phemera.authority.v1.ListAssetsRequest }
 
@@ -158,7 +161,7 @@ Asset is one asset in the list.
 | `project_id` | `string` | ProjectID identifies the project that the asset belongs to. It is a UUID. |  |
 | `name` | `string` | Name is the asset's name. |  |
 | `labels` | `repeated phemera.authority.v1.ListAssetsResponse.Asset.LabelsEntry` | Labels are the keys and values that a role selects the asset by. |  |
-| `ssh` | `phemera.authority.v1.ListAssetsResponse.SSHAsset` | SSH is set for a host that phemera reaches over SSH. |  |
+| `ssh` | `phemera.authority.v1.ListAssetsResponse.SSHAsset` | SSH is set for an asset that describes a host that phemera reaches over SSH. |  |
 
 ### phemera.authority.v1.ListAssetsResponse.Asset.LabelsEntry { #phemera.authority.v1.ListAssetsResponse.Asset.LabelsEntry }
 
@@ -171,12 +174,13 @@ Asset is one asset in the list.
 
 ### phemera.authority.v1.ListAssetsResponse.SSHAsset { #phemera.authority.v1.ListAssetsResponse.SSHAsset }
 
-SSHAsset is an SSH host and the user that phemera logs in as.
+SSHAsset describes an SSH host and the target login that phemera logs in
+as.
 
 | Field | Type | Description | Rules |
 | ----- | ---- | ----------- | ----- |
 | `target` | `phemera.authority.v1.SSHTarget` | Target is the host's address and its host key. |  |
-| `user_name` | `string` | UserName is the user that phemera logs in as on the host. |  |
+| `user_name` | `string` | UserName is the name of the target login on the host. |  |
 
 ### phemera.authority.v1.SSHTarget { #phemera.authority.v1.SSHTarget }
 
@@ -325,7 +329,7 @@ CreateRoleRequest is the input of RoleService.CreateRole.
 | ----- | ---- | ----------- | ----- |
 | `project_name` | `string` | ProjectName is the name of the project that gets the role. | Starts with a lowercase letter, goes on with lowercase letters, digits and dashes, and ends with a letter or digit. At most 63 characters. |
 | `name` | `string` | Name is the name of the new role. | Starts with a lowercase letter, goes on with lowercase letters, digits and dashes, and ends with a letter or digit. At most 63 characters. |
-| `permissions` | `phemera.authority.v1.ProjectPermissions` | Permissions are the permissions of the new role. A role without them gives its holders nothing. |  |
+| `permissions` | `phemera.authority.v1.ProjectPermissions` | Permissions are the project permissions of the new role. A role without them gives its holders no project permissions, but its asset rules still apply. |  |
 | `asset_rules` | `repeated phemera.authority.v1.CreateRoleRequest.AssetRule` | AssetRules say which assets of the project the holders of the new role may reach. An asset that one of the rules selects is enough. | At most 64 rules. |
 
 ### phemera.authority.v1.CreateRoleRequest.AssetRule { #phemera.authority.v1.CreateRoleRequest.AssetRule }
@@ -511,7 +515,7 @@ WorkerSessionService.IssueSessionCredential.
 
 | Field | Type | Description | Rules |
 | ----- | ---- | ----------- | ----- |
-| `password` | `string` | Password is the password of the user on the host. |  |
+| `password` | `string` | Password is the target login's password on the host. |  |
 
 ### phemera.authority.internal.v1.PrepareSessionRequest { #phemera.authority.internal.v1.PrepareSessionRequest }
 
@@ -529,6 +533,6 @@ PrepareSessionResponse is the result of WorkerSessionService.PrepareSession.
 | ----- | ---- | ----------- | ----- |
 | `host` | `string` | Host is the SSH host's DNS name or IP address. |  |
 | `port` | `uint32` | Port is the TCP port that the host's SSH server listens on. |  |
-| `user_name` | `string` | UserName is the user that the worker logs in as on the host. |  |
+| `user_name` | `string` | UserName is the name of the target login, the account that the worker logs in as on the host. |  |
 | `host_key` | `string` | HostKey is the expected SSH public key (type and base64 data). The worker must verify it before requesting credentials. |  |
 

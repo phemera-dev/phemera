@@ -136,8 +136,9 @@ type CreateRoleRequest struct {
 	// Rules: Starts with a lowercase letter, goes on with lowercase letters,
 	// digits and dashes, and ends with a letter or digit. At most 63 characters.
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// Permissions are the permissions of the new role. A role without them
-	// gives its holders nothing.
+	// Permissions are the project permissions of the new role. A role without
+	// them gives its holders no project permissions, but its asset rules still
+	// apply.
 	Permissions *ProjectPermissions `protobuf:"bytes,3,opt,name=permissions,proto3" json:"permissions,omitempty"`
 	// AssetRules say which assets of the project the holders of the new role
 	// may reach. An asset that one of the rules selects is enough.

@@ -12,15 +12,15 @@ import (
 	"github.com/phemera-dev/phemera/internal/secret"
 )
 
-// ErrInvalidName means a user name is empty, starts or ends with whitespace,
-// or has NUL.
-var ErrInvalidName = errors.New("the name must not be empty, start or end with whitespace, or contain NUL")
+// ErrInvalidUserName means a user name is empty, starts or ends with
+// whitespace, or has NUL.
+var ErrInvalidUserName = errors.New("the name must not be empty, start or end with whitespace, or contain NUL")
 
-// ValidateName returns ErrInvalidName if name is empty, starts or ends with
-// whitespace, or has NUL, which Postgres refuses in text.
-func ValidateName(name string) error {
-	if name == "" || strings.TrimSpace(name) != name || strings.ContainsRune(name, 0) {
-		return ErrInvalidName
+// ValidateUserName returns ErrInvalidUserName if userName is empty, starts or
+// ends with whitespace, or has NUL, which Postgres refuses in text.
+func ValidateUserName(userName string) error {
+	if userName == "" || strings.TrimSpace(userName) != userName || strings.ContainsRune(userName, 0) {
+		return ErrInvalidUserName
 	}
 
 	return nil
@@ -53,26 +53,26 @@ func (u *Users) AnyExist(ctx context.Context) (bool, error) {
 // CreateInitialAdmin creates the first user, with a local password. It
 // returns model.ErrUsersExist if any user exists, also when another run
 // creates one at the same time.
-func (u *Users) CreateInitialAdmin(ctx context.Context, name string, plaintext secret.String) error {
-	err := ValidateName(name)
+func (u *Users) CreateInitialAdmin(ctx context.Context, userName string, plaintext secret.String) error {
+	err := ValidateUserName(userName)
 	if err != nil {
 		return err
 	}
 
-	hash, err := password.Hash(u.rnd, plaintext)
+	passwordHashText, err := password.Hash(u.rnd, plaintext)
 	if err != nil {
 		return err
 	}
 
-	id, err := model.NewUserID()
+	userID, err := model.NewUserID()
 	if err != nil {
 		return err
 	}
 
-	passwordHash := secret.New(hash)
+	passwordHash := secret.New(passwordHashText)
 
 	unit := u.units.NewUnit()
-	unit.Users().AddIfNoneExist(&model.User{ID: id, Name: name, PasswordHash: &passwordHash})
+	unit.Users().AddIfNoneExist(&model.User{ID: userID, Name: userName, PasswordHash: &passwordHash})
 
 	return unit.Commit(ctx)
 }

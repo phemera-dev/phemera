@@ -84,7 +84,7 @@ func TestCurrentIsTheConnectionNamedByTheFlag(t *testing.T) {
 	// assert
 	require.NoError(t, err)
 	assert.Equal(t, "admin", current.Name)
-	assert.Equal(t, productionServer, current.Server)
+	assert.Equal(t, productionServer, current.AuthorityURL)
 	assert.Equal(t, "admin token", current.Token.Reveal())
 }
 
@@ -99,7 +99,7 @@ func TestCurrentIsTheConnectionNamedByTheVariableWhenThereIsNoFlag(t *testing.T)
 	// assert
 	require.NoError(t, err)
 	assert.Equal(t, "staging", current.Name)
-	assert.Equal(t, stagingServer, current.Server)
+	assert.Equal(t, stagingServer, current.AuthorityURL)
 	assert.Equal(t, "staging token", current.Token.Reveal())
 }
 
@@ -126,7 +126,7 @@ func TestCurrentIsTheOnlySavedConnectionWhenNoNameIsGiven(t *testing.T) {
 	// assert
 	require.NoError(t, err)
 	assert.Equal(t, "production", current.Name)
-	assert.Equal(t, productionServer, current.Server)
+	assert.Equal(t, productionServer, current.AuthorityURL)
 	assert.Equal(t, "production token", current.Token.Reveal())
 }
 
@@ -231,7 +231,7 @@ func TestCurrentIsMadeFromTheServerAndTheTokenVariables(t *testing.T) {
 	// assert
 	require.NoError(t, err)
 	assert.Empty(t, current.Name)
-	assert.Equal(t, scriptServer, current.Server)
+	assert.Equal(t, scriptServer, current.AuthorityURL)
 	assert.Equal(t, "script token", current.Token.Reveal())
 }
 
@@ -246,7 +246,7 @@ func TestCurrentFromTheServerVariableAloneHasNoToken(t *testing.T) {
 	// assert
 	require.NoError(t, err)
 	assert.Empty(t, current.Name)
-	assert.Equal(t, productionServer, current.Server)
+	assert.Equal(t, productionServer, current.AuthorityURL)
 	assert.Empty(t, current.Token.Reveal())
 }
 
@@ -263,7 +263,7 @@ func TestCurrentFromTheVariablesIgnoresTheConnectionVariable(t *testing.T) {
 	// assert
 	require.NoError(t, err)
 	assert.Empty(t, current.Name)
-	assert.Equal(t, scriptServer, current.Server)
+	assert.Equal(t, scriptServer, current.AuthorityURL)
 }
 
 func TestCurrentFromTheVariablesDoesNotReadTheFile(t *testing.T) {
@@ -277,7 +277,7 @@ func TestCurrentFromTheVariablesDoesNotReadTheFile(t *testing.T) {
 
 	// assert
 	require.NoError(t, err)
-	assert.Equal(t, scriptServer, current.Server)
+	assert.Equal(t, scriptServer, current.AuthorityURL)
 }
 
 func TestCurrentFailsForATokenVariableWithoutAServerVariable(t *testing.T) {
@@ -320,7 +320,7 @@ func TestForLoginWithAURLAndAFlagIsSavedUnderTheNameFromTheFlag(t *testing.T) {
 	// assert
 	require.NoError(t, err)
 	assert.Equal(t, "new", forLogin.Name)
-	assert.Equal(t, newServer, forLogin.Server)
+	assert.Equal(t, newServer, forLogin.AuthorityURL)
 	assert.Empty(t, forLogin.Token.Reveal())
 }
 
@@ -334,7 +334,7 @@ func TestForLoginWithAURLAndNoFlagIsSavedUnderTheURL(t *testing.T) {
 	// assert
 	require.NoError(t, err)
 	assert.Equal(t, newServer, forLogin.Name)
-	assert.Equal(t, newServer, forLogin.Server)
+	assert.Equal(t, newServer, forLogin.AuthorityURL)
 }
 
 func TestForLoginWithAURLDoesNotTakeTheNameFromTheConnectionVariable(t *testing.T) {
@@ -348,7 +348,7 @@ func TestForLoginWithAURLDoesNotTakeTheNameFromTheConnectionVariable(t *testing.
 	// assert
 	require.NoError(t, err)
 	assert.Equal(t, newServer, forLogin.Name)
-	assert.Equal(t, newServer, forLogin.Server)
+	assert.Equal(t, newServer, forLogin.AuthorityURL)
 }
 
 func TestForLoginWithASavedURLAndANewFlagNameIsASecondConnectionToThatServer(t *testing.T) {
@@ -361,7 +361,7 @@ func TestForLoginWithASavedURLAndANewFlagNameIsASecondConnectionToThatServer(t *
 	// assert
 	require.NoError(t, err)
 	assert.Equal(t, "third", forLogin.Name)
-	assert.Equal(t, productionServer, forLogin.Server)
+	assert.Equal(t, productionServer, forLogin.AuthorityURL)
 }
 
 func TestForLoginWithAFlagNameThatIsSavedForTheSameURLIsThatConnection(t *testing.T) {
@@ -374,7 +374,7 @@ func TestForLoginWithAFlagNameThatIsSavedForTheSameURLIsThatConnection(t *testin
 	// assert
 	require.NoError(t, err)
 	assert.Equal(t, "staging", forLogin.Name)
-	assert.Equal(t, stagingServer, forLogin.Server)
+	assert.Equal(t, stagingServer, forLogin.AuthorityURL)
 	assert.Empty(t, forLogin.Token.Reveal())
 }
 
@@ -417,7 +417,7 @@ func TestForLoginWithAURLThatOneConnectionHasIsThatConnection(t *testing.T) {
 	// assert
 	require.NoError(t, err)
 	assert.Equal(t, "staging", forLogin.Name)
-	assert.Equal(t, stagingServer, forLogin.Server)
+	assert.Equal(t, stagingServer, forLogin.AuthorityURL)
 }
 
 func TestForLoginFailsForAURLThatSeveralConnectionsHave(t *testing.T) {
@@ -457,7 +457,7 @@ func TestForLoginWithoutAURLIsTheConnectionNamedByTheFlagWithoutItsToken(t *test
 	// assert
 	require.NoError(t, err)
 	assert.Equal(t, "staging", forLogin.Name)
-	assert.Equal(t, stagingServer, forLogin.Server)
+	assert.Equal(t, stagingServer, forLogin.AuthorityURL)
 	assert.Empty(t, forLogin.Token.Reveal())
 }
 
@@ -472,7 +472,7 @@ func TestForLoginWithoutAURLIsTheConnectionNamedByTheVariable(t *testing.T) {
 	// assert
 	require.NoError(t, err)
 	assert.Equal(t, "staging", forLogin.Name)
-	assert.Equal(t, stagingServer, forLogin.Server)
+	assert.Equal(t, stagingServer, forLogin.AuthorityURL)
 }
 
 func TestForLoginWithoutAURLIsTheOnlySavedConnection(t *testing.T) {
@@ -485,7 +485,7 @@ func TestForLoginWithoutAURLIsTheOnlySavedConnection(t *testing.T) {
 	// assert
 	require.NoError(t, err)
 	assert.Equal(t, "production", forLogin.Name)
-	assert.Equal(t, productionServer, forLogin.Server)
+	assert.Equal(t, productionServer, forLogin.AuthorityURL)
 	assert.Empty(t, forLogin.Token.Reveal())
 }
 
@@ -501,7 +501,7 @@ func TestForLoginWithoutAURLDoesNotUseTheServerAndTheTokenVariables(t *testing.T
 	// assert
 	require.NoError(t, err)
 	assert.Equal(t, "production", forLogin.Name)
-	assert.Equal(t, productionServer, forLogin.Server)
+	assert.Equal(t, productionServer, forLogin.AuthorityURL)
 }
 
 func TestForLoginWithoutAURLFailsWhenSeveralAreSavedAndNoNameIsGiven(t *testing.T) {
@@ -557,7 +557,7 @@ func TestSaveStoresANewConnectionThatCurrentThenReturns(t *testing.T) {
 	store := newStore(t, noFile)
 
 	// act
-	_, err := store.Save(connections.Connection{Name: "new", Server: newServer, Token: secret.New("new token")})
+	_, err := store.Save(connections.Connection{Name: "new", AuthorityURL: newServer, Token: secret.New("new token")})
 
 	// assert
 	require.NoError(t, err)
@@ -565,7 +565,7 @@ func TestSaveStoresANewConnectionThatCurrentThenReturns(t *testing.T) {
 	current, err := store.Current("new")
 	require.NoError(t, err)
 	assert.Equal(t, "new", current.Name)
-	assert.Equal(t, newServer, current.Server)
+	assert.Equal(t, newServer, current.AuthorityURL)
 	assert.Equal(t, "new token", current.Token.Reveal())
 }
 
@@ -574,12 +574,12 @@ func TestSaveReturnsNoConnectionForANameThatWasNotSaved(t *testing.T) {
 	store := newStore(t, onlyProductionFile)
 
 	// act
-	replaced, err := store.Save(connections.Connection{Name: "new", Server: newServer, Token: secret.New("new token")})
+	replaced, err := store.Save(connections.Connection{Name: "new", AuthorityURL: newServer, Token: secret.New("new token")})
 
 	// assert
 	require.NoError(t, err)
 	assert.Empty(t, replaced.Name)
-	assert.Empty(t, replaced.Server)
+	assert.Empty(t, replaced.AuthorityURL)
 	assert.Empty(t, replaced.Token.Reveal())
 }
 
@@ -588,12 +588,12 @@ func TestSaveReturnsTheConnectionThatWasSavedUnderTheNameBefore(t *testing.T) {
 	store := newStore(t, onlyProductionFile)
 
 	// act
-	replaced, err := store.Save(connections.Connection{Name: "production", Server: productionServer, Token: secret.New("new token")})
+	replaced, err := store.Save(connections.Connection{Name: "production", AuthorityURL: productionServer, Token: secret.New("new token")})
 
 	// assert
 	require.NoError(t, err)
 	assert.Equal(t, "production", replaced.Name)
-	assert.Equal(t, productionServer, replaced.Server)
+	assert.Equal(t, productionServer, replaced.AuthorityURL)
 	assert.Equal(t, "production token", replaced.Token.Reveal())
 }
 
@@ -602,7 +602,7 @@ func TestSaveReplacesTheTokenOfASavedConnection(t *testing.T) {
 	store := newStore(t, onlyProductionFile)
 
 	// act
-	_, err := store.Save(connections.Connection{Name: "production", Server: productionServer, Token: secret.New("new token")})
+	_, err := store.Save(connections.Connection{Name: "production", AuthorityURL: productionServer, Token: secret.New("new token")})
 
 	// assert
 	require.NoError(t, err)
@@ -617,14 +617,14 @@ func TestSaveFailsForANameThatIsSavedForAnotherServerAndKeepsTheSavedConnection(
 	store := newStore(t, onlyProductionFile)
 
 	// act
-	_, err := store.Save(connections.Connection{Name: "production", Server: newServer, Token: secret.New("new token")})
+	_, err := store.Save(connections.Connection{Name: "production", AuthorityURL: newServer, Token: secret.New("new token")})
 
 	// assert
 	require.Error(t, err)
 
 	current, err := store.Current("production")
 	require.NoError(t, err)
-	assert.Equal(t, productionServer, current.Server)
+	assert.Equal(t, productionServer, current.AuthorityURL)
 	assert.Equal(t, "production token", current.Token.Reveal())
 }
 
@@ -633,14 +633,14 @@ func TestSaveKeepsTheOtherConnections(t *testing.T) {
 	store := newStore(t, threeConnectionsFile)
 
 	// act
-	_, err := store.Save(connections.Connection{Name: "new", Server: newServer, Token: secret.New("new token")})
+	_, err := store.Save(connections.Connection{Name: "new", AuthorityURL: newServer, Token: secret.New("new token")})
 
 	// assert
 	require.NoError(t, err)
 
 	staging, err := store.Current("staging")
 	require.NoError(t, err)
-	assert.Equal(t, stagingServer, staging.Server)
+	assert.Equal(t, stagingServer, staging.AuthorityURL)
 	assert.Equal(t, "staging token", staging.Token.Reveal())
 }
 
@@ -649,7 +649,7 @@ func TestSaveWritesTheFileWithTheConnectionsByName(t *testing.T) {
 	store := newStore(t, onlyProductionFile)
 
 	// act
-	_, err := store.Save(connections.Connection{Name: "new", Server: newServer, Token: secret.New("new token")})
+	_, err := store.Save(connections.Connection{Name: "new", AuthorityURL: newServer, Token: secret.New("new token")})
 
 	// assert
 	require.NoError(t, err)
@@ -667,7 +667,7 @@ func TestSaveWritesTheFileWithTheConnectionsByName(t *testing.T) {
 func TestSignOutRemovesTheTokenAndKeepsTheConnection(t *testing.T) {
 	// arrange
 	store := newStore(t, onlyProductionFile)
-	production := connections.Connection{Name: "production", Server: productionServer, Token: secret.New("production token")}
+	production := connections.Connection{Name: "production", AuthorityURL: productionServer, Token: secret.New("production token")}
 
 	// act
 	err := store.SignOut(production)
@@ -677,14 +677,14 @@ func TestSignOutRemovesTheTokenAndKeepsTheConnection(t *testing.T) {
 
 	current, err := store.Current("production")
 	require.NoError(t, err)
-	assert.Equal(t, productionServer, current.Server)
+	assert.Equal(t, productionServer, current.AuthorityURL)
 	assert.Empty(t, current.Token.Reveal())
 }
 
 func TestSignOutLeavesNoTokenFieldInTheFile(t *testing.T) {
 	// arrange
 	store := newStore(t, onlyProductionFile)
-	production := connections.Connection{Name: "production", Server: productionServer, Token: secret.New("production token")}
+	production := connections.Connection{Name: "production", AuthorityURL: productionServer, Token: secret.New("production token")}
 
 	// act
 	err := store.SignOut(production)
@@ -700,7 +700,7 @@ func TestSignOutLeavesNoTokenFieldInTheFile(t *testing.T) {
 func TestSignOutKeepsATokenThatIsNotTheGivenOne(t *testing.T) {
 	// arrange
 	store := newStore(t, onlyProductionFile)
-	signedInEarlier := connections.Connection{Name: "production", Server: productionServer, Token: secret.New("an older token")}
+	signedInEarlier := connections.Connection{Name: "production", AuthorityURL: productionServer, Token: secret.New("an older token")}
 
 	// act
 	err := store.SignOut(signedInEarlier)
@@ -716,7 +716,7 @@ func TestSignOutKeepsATokenThatIsNotTheGivenOne(t *testing.T) {
 func TestSignOutKeepsTheTokensOfTheOtherConnections(t *testing.T) {
 	// arrange
 	store := newStore(t, threeConnectionsFile)
-	production := connections.Connection{Name: "production", Server: productionServer, Token: secret.New("production token")}
+	production := connections.Connection{Name: "production", AuthorityURL: productionServer, Token: secret.New("production token")}
 
 	// act
 	err := store.SignOut(production)
@@ -732,7 +732,7 @@ func TestSignOutKeepsTheTokensOfTheOtherConnections(t *testing.T) {
 func TestSignOutChangesNothingForAConnectionThatIsNotSaved(t *testing.T) {
 	// arrange
 	store := newStore(t, onlyProductionFile)
-	notSaved := connections.Connection{Name: "staging", Server: stagingServer, Token: secret.New("production token")}
+	notSaved := connections.Connection{Name: "staging", AuthorityURL: stagingServer, Token: secret.New("production token")}
 
 	// act
 	err := store.SignOut(notSaved)
@@ -756,11 +756,11 @@ func TestListReturnsAllConnectionsSortedByName(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, saved, 3)
 	assert.Equal(t, "admin", saved[0].Name)
-	assert.Equal(t, productionServer, saved[0].Server)
+	assert.Equal(t, productionServer, saved[0].AuthorityURL)
 	assert.Equal(t, "admin token", saved[0].Token.Reveal())
 	assert.Equal(t, "production", saved[1].Name)
 	assert.Equal(t, "staging", saved[2].Name)
-	assert.Equal(t, stagingServer, saved[2].Server)
+	assert.Equal(t, stagingServer, saved[2].AuthorityURL)
 }
 
 func TestListReturnsNoConnectionsWhenNothingIsSaved(t *testing.T) {
@@ -797,7 +797,7 @@ func TestRemoveReturnsTheConnectionItDeleted(t *testing.T) {
 	// assert
 	require.NoError(t, err)
 	assert.Equal(t, "staging", removed.Name)
-	assert.Equal(t, stagingServer, removed.Server)
+	assert.Equal(t, stagingServer, removed.AuthorityURL)
 	assert.Equal(t, "staging token", removed.Token.Reveal())
 }
 
@@ -859,7 +859,7 @@ func TestListNeverSeesAHalfWrittenFile(t *testing.T) {
 		defer close(savingDone)
 
 		for saveNumber := range saveCount {
-			_, err := store.Save(connections.Connection{Name: strconv.Itoa(saveNumber), Server: newServer, Token: longToken})
+			_, err := store.Save(connections.Connection{Name: strconv.Itoa(saveNumber), AuthorityURL: newServer, Token: longToken})
 			saveErr = errors.Join(saveErr, err)
 		}
 	}()
@@ -897,7 +897,7 @@ func TestSaveKeepsEveryConnectionWhenManySaveAtOnce(t *testing.T) {
 	// act
 	for saveNumber := range saveCount {
 		saves.Go(func() {
-			_, err := store.Save(connections.Connection{Name: strconv.Itoa(saveNumber), Server: newServer})
+			_, err := store.Save(connections.Connection{Name: strconv.Itoa(saveNumber), AuthorityURL: newServer})
 			saveErrs <- err
 		})
 	}
@@ -920,7 +920,7 @@ func TestSaveLeavesOnlyTheFileAndItsLockBehind(t *testing.T) {
 	store := newStore(t, noFile)
 
 	// act
-	_, err := store.Save(connections.Connection{Name: "new", Server: newServer, Token: secret.New("new token")})
+	_, err := store.Save(connections.Connection{Name: "new", AuthorityURL: newServer, Token: secret.New("new token")})
 
 	// assert
 	require.NoError(t, err)

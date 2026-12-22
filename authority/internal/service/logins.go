@@ -24,8 +24,8 @@ func NewLogins(authenticator *Authenticator, loginSessions *LoginSessions) *Logi
 }
 
 // Login returns a new session token if plaintext is the user's password.
-func (l *Logins) Login(ctx context.Context, name string, plaintext secret.String) (secret.String, error) {
-	userID, err := l.authenticator.Authenticate(ctx, name, plaintext)
+func (l *Logins) Login(ctx context.Context, userName string, plaintext secret.String) (secret.String, error) {
+	userID, err := l.authenticator.Authenticate(ctx, userName, plaintext)
 	if err != nil {
 		return secret.String{}, err
 	}

@@ -150,7 +150,7 @@ func (s *Server) handle(ctx context.Context, connection net.Conn) {
 		cancel()
 	}()
 
-	host, session, err := s.openHost(ctx, admissionTicket)
+	hostConnection, session, err := s.openHost(ctx, admissionTicket)
 	if err != nil {
 		logger.Warn("opened no session", "error", logText(err))
 		refuseSession(ctx, channels)
@@ -159,14 +159,14 @@ func (s *Server) handle(ctx context.Context, connection net.Conn) {
 	}
 
 	go func() {
-		_ = host.Wait()
+		_ = hostConnection.Wait()
 
 		cancel()
 	}()
 
 	// While the host leaves a request unanswered, the SSH library can stop reading the client's connection.
 	context.AfterFunc(ctx, func() {
-		_ = host.Close()
+		_ = hostConnection.Close()
 	})
 
 	logger.Info("session opened", "user_name", session.UserName)
@@ -181,11 +181,11 @@ func (s *Server) handle(ctx context.Context, connection net.Conn) {
 		}
 
 		relays.Go(func() {
-			relayChannel(logger, newChannel, host)
+			relayChannel(logger, newChannel, hostConnection)
 		})
 	}
 
-	_ = host.Close()
+	_ = hostConnection.Close()
 
 	relays.Wait()
 
@@ -264,7 +264,7 @@ func (s *Server) openHost(ctx context.Context, admissionTicket secret.String) (*
 		return nil, authority.PreparedSession{}, fmt.Errorf("preparing the session: %w", err)
 	}
 
-	host, err := target.Connect(ctx, target.Host{
+	hostConnection, err := target.Connect(ctx, target.Host{
 		Address:  session.Host,
 		Port:     session.Port,
 		UserName: session.UserName,
@@ -276,7 +276,7 @@ func (s *Server) openHost(ctx context.Context, admissionTicket secret.String) (*
 		return nil, authority.PreparedSession{}, err
 	}
 
-	return host, session, nil
+	return hostConnection, session, nil
 }
 
 // refuseSession answers the client's next channel with a failure, so the
@@ -294,8 +294,8 @@ func refuseSession(ctx context.Context, channels <-chan ssh.NewChannel) {
 
 // relayChannel opens a session on the host for the client's channel and
 // relays between the two until one side ends.
-func relayChannel(logger *slog.Logger, newChannel ssh.NewChannel, host *ssh.Client) {
-	hostChannel, hostRequests, err := host.OpenChannel("session", nil)
+func relayChannel(logger *slog.Logger, newChannel ssh.NewChannel, hostConnection *ssh.Client) {
+	hostChannel, hostRequests, err := hostConnection.OpenChannel("session", nil)
 	if err != nil {
 		logger.Warn("the host opened no session", "error", logText(err))
 

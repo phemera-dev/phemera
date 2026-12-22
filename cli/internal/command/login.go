@@ -49,19 +49,19 @@ func login(ctx context.Context, cmd *cli.Command, store connections.Store) error
 		return errors.New("want at most one URL")
 	}
 
-	url := cmd.Args().First()
+	authorityURL := cmd.Args().First()
 	connectionFlag := cmd.String("connection")
 
 	if cmd.Bool("print-token") {
-		return loginAndPrintToken(ctx, cmd, url, connectionFlag)
+		return loginAndPrintToken(ctx, cmd, authorityURL, connectionFlag)
 	}
 
-	connection, err := store.ForLogin(url, connectionFlag)
+	connection, err := store.ForLogin(authorityURL, connectionFlag)
 	if err != nil {
 		return err
 	}
 
-	connection.Token, err = promptAndSignIn(ctx, cmd, connection.Server)
+	connection.Token, err = promptAndSignIn(ctx, cmd, connection.AuthorityURL)
 	if err != nil {
 		return err
 	}
@@ -71,7 +71,7 @@ func login(ctx context.Context, cmd *cli.Command, store connections.Store) error
 		if endSession(ctx, connection) != nil {
 			return fmt.Errorf(
 				"%w. The new session at %s couldn't be ended and stays valid until it expires",
-				err, quoteIfUnprintable(connection.Server),
+				err, quoteIfUnprintable(connection.AuthorityURL),
 			)
 		}
 
@@ -86,8 +86,8 @@ func login(ctx context.Context, cmd *cli.Command, store connections.Store) error
 	return nil
 }
 
-func loginAndPrintToken(ctx context.Context, cmd *cli.Command, url, connectionFlag string) error {
-	if url == "" {
+func loginAndPrintToken(ctx context.Context, cmd *cli.Command, authorityURL, connectionFlag string) error {
+	if authorityURL == "" {
 		return errors.New("--print-token needs a URL: phemera login <url> --print-token")
 	}
 
@@ -95,7 +95,7 @@ func loginAndPrintToken(ctx context.Context, cmd *cli.Command, url, connectionFl
 		return errors.New("--print-token saves nothing, so it takes no --connection")
 	}
 
-	token, err := promptAndSignIn(ctx, cmd, url)
+	token, err := promptAndSignIn(ctx, cmd, authorityURL)
 	if err != nil {
 		return err
 	}
@@ -103,13 +103,13 @@ func loginAndPrintToken(ctx context.Context, cmd *cli.Command, url, connectionFl
 	return printResult(cmd, loginResult{Token: token.Reveal()})
 }
 
-func promptAndSignIn(ctx context.Context, cmd *cli.Command, server string) (secret.String, error) {
-	err := authority.CheckServer(server)
+func promptAndSignIn(ctx context.Context, cmd *cli.Command, authorityURL string) (secret.String, error) {
+	err := authority.CheckServer(authorityURL)
 	if err != nil {
 		return secret.String{}, err
 	}
 
-	_, err = fmt.Fprintf(cmd.Root().ErrWriter, "Signing in at %s\n", quoteIfUnprintable(server))
+	_, err = fmt.Fprintf(cmd.Root().ErrWriter, "Signing in at %s\n", quoteIfUnprintable(authorityURL))
 	if err != nil {
 		return secret.String{}, err
 	}
@@ -119,13 +119,13 @@ func promptAndSignIn(ctx context.Context, cmd *cli.Command, server string) (secr
 		return secret.String{}, err
 	}
 
-	token, err := authority.SignIn(ctx, server, userName, password)
+	token, err := authority.SignIn(ctx, authorityURL, userName, password)
 	if connect.CodeOf(err) == connect.CodeUnauthenticated {
-		return secret.String{}, fmt.Errorf("signing in at %s: wrong user name or password", quoteIfUnprintable(server))
+		return secret.String{}, fmt.Errorf("signing in at %s: wrong user name or password", quoteIfUnprintable(authorityURL))
 	}
 
 	if err != nil {
-		return secret.String{}, callFailed("signing in", connections.Connection{Server: server}, err)
+		return secret.String{}, callFailed("signing in", connections.Connection{AuthorityURL: authorityURL}, err)
 	}
 
 	return token, nil

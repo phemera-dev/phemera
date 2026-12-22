@@ -11,12 +11,13 @@ import (
 	authorityv1 "github.com/phemera-dev/phemera/gen/phemera/authority/v1"
 )
 
-// Tickets issues tickets for asset access requests.
+// Tickets issues admission tickets for assets.
 type Tickets interface {
 	Create(ctx context.Context, userID model.UserID, assetID model.AssetID) (*model.Ticket, error)
 }
 
-// TicketService records asset access requests.
+// TicketService issues admission tickets. A user needs one to open a session
+// to an asset.
 type TicketService struct {
 	tickets Tickets
 }
@@ -36,12 +37,12 @@ func (s *TicketService) CreateTicket(
 		return nil, err
 	}
 
-	id, err := uuid.Parse(req.Msg.GetAssetId())
+	assetID, err := uuid.Parse(req.Msg.GetAssetId())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("asset_id must be a UUID"))
 	}
 
-	ticket, err := s.tickets.Create(ctx, signedInUserID, model.AssetID(id))
+	ticket, err := s.tickets.Create(ctx, signedInUserID, model.AssetID(assetID))
 	if err != nil {
 		return nil, clientError(err)
 	}

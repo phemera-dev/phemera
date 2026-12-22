@@ -12,7 +12,7 @@ import (
 // TicketLifetime limits redemption and credential claims from ticket issuance.
 const TicketLifetime = time.Minute
 
-// Tickets issues tickets for asset access requests.
+// Tickets issues admission tickets for assets.
 type Tickets struct {
 	authorizer assetAccessAuthorizer
 	units      model.UnitFactory
@@ -33,14 +33,14 @@ func (t *Tickets) Create(ctx context.Context, userID model.UserID, assetID model
 		return nil, err
 	}
 
-	id, err := model.NewTicketID()
+	ticketID, err := model.NewTicketID()
 	if err != nil {
 		return nil, err
 	}
 
 	now := t.clk.Now()
 	ticket := &model.Ticket{
-		ID:        id,
+		ID:        ticketID,
 		AssetID:   assetID,
 		UserID:    userID,
 		CreatedAt: now,
