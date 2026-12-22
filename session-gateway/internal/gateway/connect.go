@@ -54,7 +54,9 @@ func (g handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	scheme, ticket, ok := strings.Cut(r.Header.Get("Authorization"), " ")
 	ticket = strings.TrimLeft(ticket, " ")
 
-	if !ok || !strings.EqualFold(scheme, "Bearer") || len(r.Header.Values("Authorization")) != 1 || !preamble.ValidTicket(ticket) {
+	admissionTicket := secret.New(ticket)
+	if !ok || !strings.EqualFold(scheme, "Bearer") || len(r.Header.Values("Authorization")) != 1 || !preamble.ValidTicket(ticket) ||
+		!admission.ValidID(admissionTicket) {
 		w.Header().Set("WWW-Authenticate", "Bearer")
 		w.WriteHeader(http.StatusUnauthorized)
 
@@ -77,7 +79,7 @@ func (g handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	checkCtx, cancel := context.WithTimeout(r.Context(), checkTimeout)
 
-	err := g.tickets.Check(checkCtx, secret.New(ticket))
+	err := g.tickets.Check(checkCtx, admissionTicket)
 	if err == nil {
 		err = checkCtx.Err()
 	}
