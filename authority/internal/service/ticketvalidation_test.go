@@ -23,6 +23,7 @@ var _ = Describe("TicketValidation", func() {
 	start := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
 
 	var (
+		bindings          *Bindings
 		tickets           *Tickets
 		ticketRedemptions *TicketRedemptions
 		ticketValidation  *TicketValidation
@@ -41,6 +42,7 @@ var _ = Describe("TicketValidation", func() {
 		engines := secretengine.NewEngines(map[string]secretengine.Engine{"test-engine": engine})
 		authorizer := NewAuthorizer(data.Projects(), data.Roles(), data.Assets())
 		assets := NewAssets(authorizer, data.Projects(), data.Assets(), data, engines, "test-engine")
+		bindings = NewBindings(authorizer, data.Projects(), data.Roles(), data.Users(), data.Bindings(), data)
 		tickets = NewTickets(authorizer, data, clk)
 		ticketRedemptions = NewTicketRedemptions(authorizer, data, engines, clk)
 		ticketValidation = NewTicketValidation(data.Tickets(), authorizer, clk)
@@ -144,6 +146,28 @@ var _ = Describe("TicketValidation", func() {
 
 			_, err = ticketRedemptions.Prepare(ctx, id)
 			Expect(err).NotTo(HaveOccurred())
+		})
+
+		It("rejects previously issued tickets after access revocation", func(ctx SpecContext) {
+			id := newTicket(ctx)
+			Expect(ticketValidation.Check(ctx, id)).To(Succeed())
+
+			projectBindings, err := bindings.List(ctx, "payments")
+			Expect(err).NotTo(HaveOccurred())
+
+			var operatorBindingID model.BindingID
+
+			for _, binding := range projectBindings {
+				if binding.RoleName == "operator" && binding.UserName == "alice" {
+					operatorBindingID = binding.ID
+					break
+				}
+			}
+
+			Expect(operatorBindingID).NotTo(BeZero())
+
+			Expect(bindings.Delete(ctx, alice, "payments", operatorBindingID)).To(Succeed())
+			Expect(ticketValidation.Check(ctx, id)).To(MatchError(ErrAssetAccessDenied))
 		})
 	})
 })
