@@ -55,13 +55,3 @@ type Verifier interface {
 	// ticket.
 	Verify(ticket secret.String) (Claims, error)
 }
-
-// Unsigned takes a ticket that consists of the fingerprint of the client's
-// key and nothing else. Nobody signed such a ticket, so everyone can write
-// one for their own key.
-type Unsigned struct{}
-
-// Verify returns the ticket's text as the fingerprint of the client's key.
-func (Unsigned) Verify(ticket secret.String) (Claims, error) {
-	return Claims{ClientKeyFingerprint: ticket.Reveal()}, nil
-}
