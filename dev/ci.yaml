@@ -1,0 +1,10 @@
+# Use the SSH host and readiness probe from dev/deps.yaml.
+processes:
+  ci:
+    command: just ci
+    depends_on:
+      ssh-host:
+        condition: process_healthy
+    availability:
+      exit_on_end: true
+      exit_on_skipped: true

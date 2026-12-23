@@ -199,6 +199,8 @@ just dev-deps
 just test-e2e
 ```
 
+Keep `just dev-deps` running in one terminal and run `just test-e2e` in another. The `phemera connect` test opens a shell on the SSH host that `just dev-deps` serves at `127.0.0.1:2222`. Leave port `2022` free for the test proxy. Stop any proxy started by `just dev` or `just kind` first.
+
 Like `just test-api`, this starts the authority on a database of its own and creates the initial admin. A test finds the authority in `PHEMERA_TEST_AUTHORITY` and the admin's user name and password in `PHEMERA_TEST_USER` and `PHEMERA_TEST_PASSWORD`. If a test needs an empty database, it creates one in `setup` and drops it in `teardown`. `e2e/authority/create-initial-admin.bats` shows how.
 
 ### Coverage

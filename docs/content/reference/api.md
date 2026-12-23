@@ -487,6 +487,30 @@ CreateTicketResponse is the result of TicketService.CreateTicket.
 
 The authority serves the package `phemera.authority.internal.v1` on its internal API. phemera's other components, like the ssh-proxy, call it. Users don't. [Configuration](../authority/config.md) describes both APIs.
 
+### phemera.authority.internal.v1.TicketValidationService { #phemera.authority.internal.v1.TicketValidationService }
+
+TicketValidationService checks tickets without redeeming them
+
+| Method | Request | Response | Description |
+| ------ | ------- | -------- | ----------- |
+| `CheckTicket` | [phemera.authority.internal.v1.CheckTicketRequest](#phemera.authority.internal.v1.CheckTicketRequest) | [phemera.authority.internal.v1.CheckTicketResponse](#phemera.authority.internal.v1.CheckTicketResponse) | CheckTicket checks eligibility for admission; redemption is still required |
+
+### phemera.authority.internal.v1.CheckTicketRequest { #phemera.authority.internal.v1.CheckTicketRequest }
+
+CheckTicketRequest contains the admission ticket
+
+| Field | Type | Description | Rules |
+| ----- | ---- | ----------- | ----- |
+| `ticket` | `string` | Ticket is the admission ticket returned by CreateTicket | Not empty, at most 4096 bytes. |
+
+### phemera.authority.internal.v1.CheckTicketResponse { #phemera.authority.internal.v1.CheckTicketResponse }
+
+CheckTicketResponse contains the admission decision
+
+| Field | Type | Description | Rules |
+| ----- | ---- | ----------- | ----- |
+| `valid` | `bool` | Valid indicates eligibility for admission |  |
+
 ### phemera.authority.internal.v1.WorkerSessionService { #phemera.authority.internal.v1.WorkerSessionService }
 
 WorkerSessionService prepares access sessions and issues target credentials

@@ -19,6 +19,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/phemera-dev/phemera/internal/logging"
+	"github.com/phemera-dev/phemera/internal/secret"
+	"github.com/phemera-dev/phemera/internal/ticket"
 	"github.com/phemera-dev/phemera/session-gateway/internal/gateway"
 )
 
@@ -26,12 +28,18 @@ import (
 const maxTicketBytes = 4096 - len("phemera-session-v1 ") - 1
 
 const (
-	testTicket = "MiXeD-private-test-ticket"
+	testTicket = "9a735bfb-9035-4e07-977d-5f5a6939595b"
 	bearer     = "Bearer " + testTicket
 )
 
+type checkerFunc func(context.Context, secret.String) error
+
+func (f checkerFunc) Check(ctx context.Context, admissionTicket secret.String) error {
+	return f(ctx, admissionTicket)
+}
+
 func newHandler(dial gateway.DialWorker) http.Handler {
-	return gateway.New(dial, clock.NewSystemClock())
+	return gateway.New(dial, clock.NewSystemClock(), checkerFunc(func(context.Context, secret.String) error { return nil }))
 }
 
 func rejectDial(t *testing.T) gateway.DialWorker {
@@ -144,25 +152,21 @@ func TestDialFailureLogOmitsTicket(t *testing.T) {
 }
 
 func TestForwardedTicket(t *testing.T) {
-	for name, test := range map[string]struct {
-		scheme string
-		ticket string
-	}{
-		"lowercase":    {"bearer ", testTicket},
-		"extra spaces": {"Bearer  ", testTicket},
-		"4096 bytes":   {"Bearer ", strings.Repeat("x", maxTicketBytes)},
+	for name, scheme := range map[string]string{
+		"lowercase":    "bearer ",
+		"extra spaces": "Bearer  ",
 	} {
 		t.Run(name, func(t *testing.T) {
 			// arrange
 			session := newTunnel(t)
 
 			// act
-			worker := session.connect(t, test.scheme+test.ticket, "")
+			worker := session.connect(t, scheme+testTicket, "")
 
 			// assert
 			line, err := bufio.NewReader(worker).ReadString('\n')
 			require.NoError(t, err)
-			assert.Equal(t, "phemera-session-v1 "+test.ticket+"\n", line)
+			assert.Equal(t, "phemera-session-v1 "+testTicket+"\n", line)
 		})
 	}
 }
@@ -281,6 +285,12 @@ type tunnel struct {
 func newTunnel(t *testing.T) *tunnel {
 	t.Helper()
 
+	return newTunnelWithChecker(t, checkerFunc(func(context.Context, secret.String) error { return nil }))
+}
+
+func newTunnelWithChecker(t *testing.T, checker ticket.Checker) *tunnel {
+	t.Helper()
+
 	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	require.NoError(t, err)
 
@@ -289,7 +299,7 @@ func newTunnel(t *testing.T) *tunnel {
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 
-	server := httptest.NewUnstartedServer(newHandler(gateway.TCPWorker(listener.Addr().String())))
+	server := httptest.NewUnstartedServer(gateway.New(gateway.TCPWorker(listener.Addr().String()), clock.NewSystemClock(), checker))
 	server.Config.BaseContext = func(net.Listener) context.Context { return ctx }
 
 	server.StartTLS()

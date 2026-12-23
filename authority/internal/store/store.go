@@ -49,6 +49,11 @@ func (s *Store) Bindings() *BindingReader {
 	return &BindingReader{queries: sqlc.New(s.pool)}
 }
 
+// Tickets returns a ticket reader
+func (s *Store) Tickets() *TicketReader {
+	return &TicketReader{queries: sqlc.New(s.pool)}
+}
+
 // UnreferencedSecrets returns the queries that find and delete the tracking
 // rows of stored secrets that nothing refers to.
 func (s *Store) UnreferencedSecrets() *UnreferencedSecrets {

@@ -70,6 +70,7 @@ func internalAPIServer(
 	certificate *certreload.Certificate,
 	clk clock.Service,
 	ticketRedemptions *service.TicketRedemptions,
+	ticketValidation *service.TicketValidation,
 ) *http.Server {
 	options := connect.WithInterceptors(
 		requestlog.Interceptor(clk),
@@ -80,6 +81,7 @@ func internalAPIServer(
 
 	mux := http.NewServeMux()
 	mux.Handle(authorityinternalv1connect.NewWorkerSessionServiceHandler(api.NewWorkerSessionService(ticketRedemptions), options))
+	mux.Handle(authorityinternalv1connect.NewTicketValidationServiceHandler(api.NewTicketValidationService(ticketValidation), options))
 
 	return newServer(cfg.ListenAddress, &tls.Config{GetCertificate: certificate.Get}, mux)
 }

@@ -227,6 +227,10 @@ func TestNewAuthorityServersRequiresWorkloadAuthenticationUnlessDevelopmentBypas
 
 			_, err = client.IssueSessionCredential(t.Context(), connect.NewRequest(&authorityinternalv1.IssueSessionCredentialRequest{}))
 			assert.Equal(t, tt.want, connect.CodeOf(err))
+
+			validation := authorityinternalv1connect.NewTicketValidationServiceClient(server.Client(), server.URL)
+			_, err = validation.CheckTicket(t.Context(), connect.NewRequest(&authorityinternalv1.CheckTicketRequest{}))
+			assert.Equal(t, tt.want, connect.CodeOf(err))
 		})
 	}
 }
