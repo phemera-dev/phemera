@@ -4,7 +4,7 @@ The session-gateway is the planned public entry point for sessions. Its role is 
 
 The session-gateway accepts HTTP/1.1 `CONNECT` requests over TLS. It sends the ticket from the `Authorization: Bearer <ticket>` header to the configured ssh-proxy in the preamble the worker expects. It then relays SSH in both directions. The address in the request never determines which worker the gateway connects to.
 
-Only run this prototype in isolated development. The gateway checks tickets with the authority before connecting to a worker; unauthenticated requests may therefore reach the authority without a gateway concurrency limit. Local signature verification is pending [#363](https://github.com/phemera-dev/phemera/issues/363), and end-to-end admission is pending [#362](https://github.com/phemera-dev/phemera/issues/362) and [#285](https://github.com/phemera-dev/phemera/issues/285).
+Only run this prototype in isolated development. The gateway checks tickets with the authority before connecting to a worker; unauthenticated requests may therefore reach the authority without a gateway concurrency limit. Local signature verification is pending [#363](https://github.com/phemera-dev/phemera/issues/363). The ssh-proxy now redeems authority-issued tickets. The CLI still connects directly to the proxy until [#285](https://github.com/phemera-dev/phemera/issues/285) routes sessions through the gateway.
 
 Until workload authentication ([#190](https://github.com/phemera-dev/phemera/issues/190)) is available, validation requires `PHEMERA_AUTHORITY__INTERNAL_API__DEV_ALLOW_UNAUTHENTICATED=true` and a trusted authority TLS certificate. The connection from the gateway to the worker runs without TLS.
 
