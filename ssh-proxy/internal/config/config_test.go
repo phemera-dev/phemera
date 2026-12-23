@@ -11,11 +11,13 @@ import (
 	"github.com/phemera-dev/phemera/ssh-proxy/internal/config"
 )
 
-func TestDefaultsApplyWithoutVariables(t *testing.T) {
+const authorityInternalAPIAddress = "authority.example:8081"
+
+func TestDefaultsApplyWithOnlyTheAuthorityAddress(t *testing.T) {
 	t.Parallel()
 
 	// act
-	cfg, err := config.Load(nil)
+	cfg, err := config.Load(withAuthorityAddress())
 
 	// assert
 	require.NoError(t, err)
@@ -49,10 +51,10 @@ func TestNamesAfterThePrefixIgnoreLetterCase(t *testing.T) {
 	t.Parallel()
 
 	// arrange
-	environ := []string{
+	environ := withAuthorityAddress(
 		"PHEMERA_SSH_PROXY__log__level=debug",
 		"PHEMERA_SSH_PROXY__Log__Format=text",
-	}
+	)
 
 	// act
 	cfg, err := config.Load(environ)
@@ -66,7 +68,7 @@ func TestEmptyVariableKeepsTheDefault(t *testing.T) {
 	t.Parallel()
 
 	// act
-	cfg, err := config.Load([]string{"PHEMERA_SSH_PROXY__LISTEN_ADDRESS="})
+	cfg, err := config.Load(withAuthorityAddress("PHEMERA_SSH_PROXY__LISTEN_ADDRESS="))
 
 	// assert
 	require.NoError(t, err)
@@ -89,7 +91,7 @@ func TestVariablesThatAreNotSettingsAreIgnored(t *testing.T) {
 			t.Parallel()
 
 			// act
-			cfg, err := config.Load([]string{variable})
+			cfg, err := config.Load(withAuthorityAddress(variable))
 
 			// assert
 			require.NoError(t, err)
@@ -168,10 +170,31 @@ func TestInvalidVariableFailsWithItsNameAndTheReason(t *testing.T) {
 			t.Parallel()
 
 			// act
-			_, err := config.Load([]string{test.variable})
+			_, err := config.Load(withAuthorityAddress(test.variable))
 
 			// assert
 			require.EqualError(t, err, test.message)
+		})
+	}
+}
+
+func TestAuthorityAddressIsRequired(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string][]string{
+		"unset": nil,
+		"empty": {"PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS="},
+	}
+
+	for name, environ := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// act
+			_, err := config.Load(environ)
+
+			// assert
+			require.EqualError(t, err, "PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS: must be set")
 		})
 	}
 }
@@ -180,10 +203,10 @@ func TestEveryInvalidVariableIsReported(t *testing.T) {
 	t.Parallel()
 
 	// arrange
-	environ := []string{
+	environ := withAuthorityAddress(
 		"PHEMERA_SSH_PROXY__LOG__LEVEL=loud",
 		"PHEMERA_SSH_PROXY__LOG__FORMAT=xml",
-	}
+	)
 
 	// act
 	_, err := config.Load(environ)
@@ -193,9 +216,14 @@ func TestEveryInvalidVariableIsReported(t *testing.T) {
 	require.ErrorContains(t, err, "PHEMERA_SSH_PROXY__LOG__FORMAT: ")
 }
 
+func withAuthorityAddress(variables ...string) []string {
+	return append([]string{"PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS=" + authorityInternalAPIAddress}, variables...)
+}
+
 func defaultConfig() config.Config {
 	return config.Config{
 		ListenAddress: "127.0.0.1:2022",
+		Authority:     config.Authority{InternalAPIAddress: authorityInternalAPIAddress},
 		Log:           config.Log{Level: slog.LevelInfo, Format: logging.FormatJSON},
 	}
 }

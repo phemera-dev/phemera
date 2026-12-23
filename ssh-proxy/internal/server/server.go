@@ -44,7 +44,7 @@ func Run(ctx context.Context, cfg config.Config) error {
 
 	slog.Warn("admission tickets are unsigned and not bound to SSH keys. Only run the ssh-proxy for development")
 
-	sshServer := proxy.NewServer(hostKey, ticket.Opaque{}, sessions(cfg.Authority))
+	sshServer := proxy.NewServer(hostKey, ticket.Opaque{}, authority.NewClient(cfg.Authority.InternalAPIAddress))
 
 	slog.Info("ssh-proxy listening",
 		"address", listener.Addr().String(),
@@ -74,17 +74,4 @@ func Run(ctx context.Context, cfg config.Config) error {
 	}
 
 	return <-served
-}
-
-// sessions returns a client for the authority at the address in cfg. Without
-// an address, it returns the stand-in for development.
-func sessions(cfg config.Authority) authority.Sessions {
-	if cfg.InternalAPIAddress == "" {
-		slog.Warn("the ssh-proxy asks no authority and connects every session to the SSH host of the development environment. " +
-			"Only run it for development")
-
-		return authority.DevSSHHost{}
-	}
-
-	return authority.NewClient(cfg.InternalAPIAddress)
 }
