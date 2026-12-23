@@ -39,7 +39,7 @@ If the ssh-proxy can't open the session, for example because the host doesn't an
 
 ## Ask the authority for the host
 
-The proxy uses `PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS` to reach the authority. Both development setups configure it and trust the local CA. The SSH target comes from the asset associated with the ticket.
+The proxy uses `PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS` to reach the authority. Every setup needs this setting, and the proxy doesn't start without it. Both development setups configure it and trust the local CA. The SSH target comes from the asset associated with the ticket.
 
 The proxy calls `PrepareSession` before connecting to the target. The authority redeems the ticket and returns the target address, login name and expected SSH host key.
 
@@ -50,25 +50,24 @@ If either check fails, the target receives no password. The ticket has already b
 
 The internal API uses TLS. Until workload authentication is available, the development authority accepts calls without a client certificate. Keep this API isolated.
 
-If you run the proxy separately and omit the authority address or leave it empty, it uses the test host without checking with the authority. Reserve that fallback for isolated proxy tests.
-
 ## Settings
 
 You configure the ssh-proxy with environment variables:
 
 ```sh
+PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS=authority.example:8081 \
 PHEMERA_SSH_PROXY__LISTEN_ADDRESS=127.0.0.1:2200 \
 PHEMERA_SSH_PROXY__LOG__FORMAT=text \
 ssh-proxy
 ```
 
-This makes the ssh-proxy listen on port 2200 of the local machine and write logs that are easy to read.
+This makes the ssh-proxy call the authority at `authority.example:8081`, listen on port 2200 of the local machine and write logs that are easy to read.
 
 Every variable starts with `PHEMERA_SSH_PROXY__`. Two underscores separate the parts of a name. After the prefix, upper and lower case don't matter in names, or in values like `debug`. A setting keeps its default when its variable isn't set or is empty. If a value is invalid, or a variable starts with `PHEMERA_SSH_PROXY__` but isn't a setting, the ssh-proxy stops and lists each problem.
 
 | Variable | Default | Values |
 |---|---|---|
 | `PHEMERA_SSH_PROXY__LISTEN_ADDRESS` | `127.0.0.1:2022` | A host and port, like `:2022` or `[::1]:2022` |
-| `PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS` | None | Host and port of the authority's internal HTTPS API. If unset or empty, the worker uses the development SSH host. |
+| `PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS` | None, required | The host and port of the authority's internal API, like `authority.example:8081` |
 | `PHEMERA_SSH_PROXY__LOG__LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `PHEMERA_SSH_PROXY__LOG__FORMAT` | `json` | `json` for log collectors, or `text`, which is easier to read locally |
