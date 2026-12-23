@@ -34,8 +34,17 @@ type Config struct {
 // Authority holds the settings for the ssh-proxy's calls to the authority.
 type Authority struct {
 	// InternalAPIAddress is the host and port of the authority's internal
-	// API. It's empty if the ssh-proxy calls no authority.
+	// API. Every session requires this address.
 	InternalAPIAddress string
+}
+
+// Validate checks the required internal API address.
+func (a Authority) Validate() error {
+	if a.InternalAPIAddress == "" {
+		return errors.New("an authority address is required")
+	}
+
+	return checkAddress(a.InternalAPIAddress)
 }
 
 // Log holds the logging settings.
@@ -87,9 +96,8 @@ func Load(environ []string) (Config, error) {
 
 	check(listenAddress, checkListenAddress(values[listenAddress]))
 
-	if values[authorityInternalAPIAddress] != "" {
-		check(authorityInternalAPIAddress, checkAddress(values[authorityInternalAPIAddress]))
-	}
+	authority := Authority{InternalAPIAddress: values[authorityInternalAPIAddress]}
+	check(authorityInternalAPIAddress, authority.Validate())
 
 	level, err := logging.ParseLevel(values[logLevel])
 	check(logLevel, err)
@@ -103,7 +111,7 @@ func Load(environ []string) (Config, error) {
 
 	return Config{
 		ListenAddress: values[listenAddress],
-		Authority:     Authority{InternalAPIAddress: values[authorityInternalAPIAddress]},
+		Authority:     authority,
 		Log:           Log{Level: level, Format: format},
 	}, nil
 }

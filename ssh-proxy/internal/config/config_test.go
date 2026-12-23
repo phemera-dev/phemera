@@ -11,11 +11,22 @@ import (
 	"github.com/phemera-dev/phemera/ssh-proxy/internal/config"
 )
 
-func TestDefaultsApplyWithoutVariables(t *testing.T) {
+const testAuthority = "PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS=authority.example:8081"
+
+func TestAuthorityAddressIsRequired(t *testing.T) {
+	t.Parallel()
+
+	for _, env := range [][]string{nil, {"PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS="}} {
+		_, err := config.Load(env)
+		require.EqualError(t, err, "PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS: an authority address is required")
+	}
+}
+
+func TestDefaultsWithAuthority(t *testing.T) {
 	t.Parallel()
 
 	// act
-	cfg, err := config.Load(nil)
+	cfg, err := config.Load([]string{testAuthority})
 
 	// assert
 	require.NoError(t, err)
@@ -51,6 +62,7 @@ func TestNamesAfterThePrefixIgnoreLetterCase(t *testing.T) {
 	// arrange
 	environ := []string{
 		"PHEMERA_SSH_PROXY__log__level=debug",
+		testAuthority,
 		"PHEMERA_SSH_PROXY__Log__Format=text",
 	}
 
@@ -66,7 +78,7 @@ func TestEmptyVariableKeepsTheDefault(t *testing.T) {
 	t.Parallel()
 
 	// act
-	cfg, err := config.Load([]string{"PHEMERA_SSH_PROXY__LISTEN_ADDRESS="})
+	cfg, err := config.Load([]string{testAuthority, "PHEMERA_SSH_PROXY__LISTEN_ADDRESS="})
 
 	// assert
 	require.NoError(t, err)
@@ -89,7 +101,7 @@ func TestVariablesThatAreNotSettingsAreIgnored(t *testing.T) {
 			t.Parallel()
 
 			// act
-			cfg, err := config.Load([]string{variable})
+			cfg, err := config.Load([]string{testAuthority, variable})
 
 			// assert
 			require.NoError(t, err)
@@ -168,7 +180,7 @@ func TestInvalidVariableFailsWithItsNameAndTheReason(t *testing.T) {
 			t.Parallel()
 
 			// act
-			_, err := config.Load([]string{test.variable})
+			_, err := config.Load([]string{testAuthority, test.variable})
 
 			// assert
 			require.EqualError(t, err, test.message)
@@ -196,6 +208,7 @@ func TestEveryInvalidVariableIsReported(t *testing.T) {
 func defaultConfig() config.Config {
 	return config.Config{
 		ListenAddress: "127.0.0.1:2022",
+		Authority:     config.Authority{InternalAPIAddress: "authority.example:8081"},
 		Log:           config.Log{Level: slog.LevelInfo, Format: logging.FormatJSON},
 	}
 }

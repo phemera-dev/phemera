@@ -50,7 +50,7 @@ If either check fails, the target receives no password. The ticket has already b
 
 The internal API uses TLS. Until workload authentication is available, the development authority accepts calls without a client certificate. Keep this API isolated.
 
-If you run the proxy separately and omit the authority address or leave it empty, it uses the test host without checking with the authority. Reserve that fallback for isolated proxy tests.
+The proxy requires an authority address and refuses to start if it is missing or empty. In development, register the test host at `127.0.0.1:2222` as an SSH asset as described in [Open a session](#open-a-session). The authority checks access and redeems the ticket for that asset like any other.
 
 ## Settings
 
@@ -58,6 +58,8 @@ You configure the ssh-proxy with environment variables:
 
 ```sh
 PHEMERA_SSH_PROXY__LISTEN_ADDRESS=127.0.0.1:2200 \
+PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS=127.0.0.1:8081 \
+SSL_CERT_FILE=dev/tls/ca.pem \
 PHEMERA_SSH_PROXY__LOG__FORMAT=text \
 ssh-proxy
 ```
@@ -69,6 +71,6 @@ Every variable starts with `PHEMERA_SSH_PROXY__`. Two underscores separate the p
 | Variable | Default | Values |
 |---|---|---|
 | `PHEMERA_SSH_PROXY__LISTEN_ADDRESS` | `127.0.0.1:2022` | A host and port, like `:2022` or `[::1]:2022` |
-| `PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS` | None | Host and port of the authority's internal HTTPS API. If unset or empty, the worker uses the development SSH host. |
+| `PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS` | None | Required host and port of the authority's internal HTTPS API, such as `127.0.0.1:8081`. |
 | `PHEMERA_SSH_PROXY__LOG__LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `PHEMERA_SSH_PROXY__LOG__FORMAT` | `json` | `json` for log collectors, or `text`, which is easier to read locally |
