@@ -60,6 +60,21 @@ HTTP 200
 [Captures]
 ticket: jsonpath "$.id"
 
+# Only the internal listener exposes ticket validation.
+POST {{authority}}/phemera.authority.internal.v1.TicketValidationService/CheckTicket
+Authorization: Bearer {{token}}
+Content-Type: application/json
+{"ticket":"{{ticket}}"}
+HTTP 404
+
+# Validation leaves the ticket available for PrepareSession.
+POST {{internal_authority}}/phemera.authority.internal.v1.TicketValidationService/CheckTicket
+Content-Type: application/json
+{"ticket":"{{ticket}}"}
+HTTP 200
+[Asserts]
+jsonpath "$.valid" == true
+
 POST {{authority}}/phemera.authority.internal.v1.WorkerSessionService/PrepareSession
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -76,6 +91,15 @@ jsonpath "$.port" == 2222
 jsonpath "$.userName" == "deploy"
 jsonpath "$.hostKey" == "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXe7le0QyMyXW1xMO1Sd7lgeKsvxe/ZFGc8Cp6+7DW0"
 body not contains "worker-test-password"
+
+# PrepareSession has redeemed the ticket.
+POST {{internal_authority}}/phemera.authority.internal.v1.TicketValidationService/CheckTicket
+Content-Type: application/json
+{"ticket":"{{ticket}}"}
+HTTP 200
+[Asserts]
+# ProtoJSON can omit a false scalar.
+body matches /^\s*\{\s*("valid"\s*:\s*false\s*)?\}\s*$/
 
 POST {{internal_authority}}/phemera.authority.internal.v1.WorkerSessionService/PrepareSession
 Content-Type: application/json
@@ -126,11 +150,27 @@ Content-Type: application/json
 {"ticket":"{{redeemed_ticket}}"}
 HTTP 200
 
+# Check the same unredeemed ticket on both sides of the binding deletion.
+POST {{internal_authority}}/phemera.authority.internal.v1.TicketValidationService/CheckTicket
+Content-Type: application/json
+{"ticket":"{{unredeemed_ticket}}"}
+HTTP 200
+[Asserts]
+jsonpath "$.valid" == true
+
 POST {{authority}}/phemera.authority.v1.BindingService/DeleteBinding
 Authorization: Bearer {{token}}
 Content-Type: application/json
 {"projectName":"api-tests-worker-session","bindingId":"{{operator_binding_id}}"}
 HTTP 200
+
+POST {{internal_authority}}/phemera.authority.internal.v1.TicketValidationService/CheckTicket
+Content-Type: application/json
+{"ticket":"{{unredeemed_ticket}}"}
+HTTP 200
+[Asserts]
+# ProtoJSON can omit a false scalar.
+body matches /^\s*\{\s*("valid"\s*:\s*false\s*)?\}\s*$/
 
 POST {{internal_authority}}/phemera.authority.internal.v1.WorkerSessionService/PrepareSession
 Content-Type: application/json
