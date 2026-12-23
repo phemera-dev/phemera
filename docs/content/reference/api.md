@@ -501,7 +501,7 @@ CheckTicketRequest contains the admission ticket
 
 | Field | Type | Description | Rules |
 | ----- | ---- | ----------- | ----- |
-| `ticket` | `string` | Ticket is the admission ticket returned by CreateTicket |  |
+| `ticket` | `string` | Ticket is the admission ticket returned by CreateTicket | Not empty, at most 4096 bytes. |
 
 ### phemera.authority.internal.v1.CheckTicketResponse { #phemera.authority.internal.v1.CheckTicketResponse }
 
