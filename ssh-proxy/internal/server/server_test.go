@@ -15,6 +15,16 @@ import (
 	"github.com/phemera-dev/phemera/ssh-proxy/internal/server"
 )
 
+func TestRunRejectsMissingAuthorityBeforeListening(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+
+	err := server.Run(ctx, config.Config{ListenAddress: "127.0.0.1:0"})
+	require.ErrorContains(t, err, "an authority address is required")
+}
+
 func TestRunTellsSystemdWhenItListensAndWhenItStops(t *testing.T) {
 	// arrange
 	socket := systemdtest.Listen(t)
@@ -23,7 +33,10 @@ func TestRunTellsSystemdWhenItListensAndWhenItStops(t *testing.T) {
 
 	// act
 	go func() {
-		runErrorChan <- server.Run(ctx, config.Config{ListenAddress: "127.0.0.1:0"})
+		runErrorChan <- server.Run(ctx, config.Config{
+			ListenAddress: "127.0.0.1:0",
+			Authority:     config.Authority{InternalAPIAddress: "127.0.0.1:8081"},
+		})
 	}()
 
 	ready := systemdtest.Receive(t, socket)
@@ -47,7 +60,10 @@ func TestRunFailsWhenTheListenAddressIsTaken(t *testing.T) {
 	t.Cleanup(func() { _ = taken.Close() })
 
 	// act
-	err = server.Run(context.Background(), config.Config{ListenAddress: taken.Addr().String()})
+	err = server.Run(context.Background(), config.Config{
+		ListenAddress: taken.Addr().String(),
+		Authority:     config.Authority{InternalAPIAddress: "127.0.0.1:8081"},
+	})
 
 	// assert
 	require.Error(t, err)
