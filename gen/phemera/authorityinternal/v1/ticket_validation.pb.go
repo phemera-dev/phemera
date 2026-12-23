@@ -26,6 +26,8 @@ const (
 type CheckTicketRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Ticket is the admission ticket returned by CreateTicket
+	//
+	// Rules: Not empty, at most 4096 bytes.
 	Ticket        string `protobuf:"bytes,1,opt,name=ticket,proto3" json:"ticket,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
