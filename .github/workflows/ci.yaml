@@ -40,7 +40,12 @@ jobs:
           persist-credentials: false
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - name: Run every check
-        run: nix develop --command just ci
+        env:
+          CONTAINER_RUNTIME: docker
+        # The job already provides Postgres. Start only the SSH dependency.
+        run: >-
+          nix develop --command process-compose up --no-server --tui=false
+          --config dev/deps.yaml --config dev/ci.yaml ci
       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           # The test recipes in just ci write these.
