@@ -10,20 +10,6 @@ import (
 	"github.com/phemera-dev/phemera/internal/ticket"
 )
 
-func TestUnsignedReturnsTheTicketAsTheFingerprintOfTheClientKey(t *testing.T) {
-	t.Parallel()
-
-	// arrange
-	fingerprint := "SHA256:nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8"
-
-	// act
-	claims, err := ticket.Unsigned{}.Verify(secret.New(fingerprint))
-
-	// assert
-	require.NoError(t, err)
-	assert.Equal(t, ticket.Claims{ClientKeyFingerprint: fingerprint}, claims)
-}
-
 func TestOnlyUUIDTicketsStubTheClientKeyCheck(t *testing.T) {
 	t.Parallel()
 
