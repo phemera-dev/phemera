@@ -36,10 +36,8 @@ test-e2e:
     trap 'rm -rf "$work"' EXIT
     mkdir "$work/bin" "$work/coverage"
     go build -cover -coverpkg=github.com/phemera-dev/phemera/... -o "$work/bin/phemera" ./cli/cmd/phemera
-    if [[ "${PHEMERA_TEST_DEV_SSH:-}" == true ]]; then
-        go build -o "$work/bin/ssh-proxy" ./ssh-proxy/cmd/ssh-proxy
-        export PHEMERA_TEST_SSH_PROXY="$work/bin/ssh-proxy"
-    fi
+    go build -o "$work/bin/ssh-proxy" ./ssh-proxy/cmd/ssh-proxy
+    export PHEMERA_TEST_SSH_PROXY="$work/bin/ssh-proxy"
     PATH="$work/bin:$PATH" dev/with-test-authority.sh coverage/authority-e2e.out \
         env GOCOVERDIR="$work/coverage" bats --recursive e2e/
     go tool covdata textfmt -i="$work/coverage" -o coverage/cli-e2e.out

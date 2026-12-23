@@ -58,9 +58,6 @@ create_prod_asset() {
 
 # Use the same authority and CA as the CLI. A running dev proxy uses a
 # separate database and cannot redeem tickets issued by the test authority.
-# This requires PHEMERA_TEST_DEV_SSH to be set to true as an ENV variable
-# This can be axed/refactored once we have config file based initial setup
-# or at least some initial seeding functionality.
 start_test_proxy() {
     local log="$BATS_TEST_TMPDIR/proxy.log"
     PHEMERA_SSH_PROXY__LISTEN_ADDRESS=127.0.0.1:2022 \
@@ -91,10 +88,6 @@ teardown() {
 }
 
 @test "connect opens a shell on the authorized development SSH host" {
-    if [ "${PHEMERA_TEST_DEV_SSH:-}" != true ]; then
-        skip "requires the SSH host from just dev-deps"
-    fi
-
     start_test_proxy
     sign_in login "$PHEMERA_TEST_AUTHORITY"
     project="connect-shell-$BATS_TEST_NUMBER-$$-$RANDOM"
