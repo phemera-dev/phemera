@@ -9,13 +9,11 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"os"
-	"strconv"
-	"strings"
 	"time"
 
+	"github.com/phemera-dev/phemera/internal/gatewayaddr"
 	"github.com/phemera-dev/phemera/internal/secret"
 )
 
@@ -29,19 +27,8 @@ func dialGateway(ctx context.Context, address string, admissionTicket secret.Str
 }
 
 func establishGateway(ctx context.Context, address string, admissionTicket secret.String, config *tls.Config) (net.Conn, error) {
-	host, port, err := net.SplitHostPort(address)
-	if err != nil || host == "" || strings.ContainsAny(host, " /?#@\t\r\n%\\") {
-		return nil, errors.New("want a gateway address in host:port format")
-	}
-
-	ip, _ := netip.ParseAddr(host)
-	if ip.IsUnspecified() {
-		return nil, errors.New("want a client-reachable gateway host")
-	}
-
-	number, err := strconv.ParseUint(port, 10, 16)
-	if err != nil || number == 0 {
-		return nil, errors.New("want a valid gateway port")
+	if err := gatewayaddr.Validate(address); err != nil {
+		return nil, err
 	}
 
 	// Bound TCP, TLS and CONNECT establishment, not the SSH session.

@@ -18,6 +18,7 @@ import (
 	"github.com/knadh/koanf/v2"
 
 	"github.com/phemera-dev/phemera/authority/internal/db/dburl"
+	"github.com/phemera-dev/phemera/internal/gatewayaddr"
 	"github.com/phemera-dev/phemera/internal/logging"
 )
 
@@ -399,19 +400,8 @@ func checkDatabaseURL(url string) error {
 }
 
 func checkSessionGatewayAddress(value string) error {
-	host, port, err := net.SplitHostPort(value)
-	if err != nil || host == "" || strings.ContainsAny(host, " /?#@\t\r\n%\\") {
-		return fmt.Errorf("invalid session-gateway address %q, want host:port", value)
-	}
-
-	ip, _ := netip.ParseAddr(host)
-	if ip.IsUnspecified() {
-		return fmt.Errorf("invalid session-gateway address %q, want a client-reachable host", value)
-	}
-
-	number, err := strconv.ParseUint(port, 10, 16)
-	if err != nil || number == 0 {
-		return fmt.Errorf("invalid port in session-gateway address %q", value)
+	if err := gatewayaddr.Validate(value); err != nil {
+		return fmt.Errorf("invalid session-gateway address %q: %w", value, err)
 	}
 
 	return nil

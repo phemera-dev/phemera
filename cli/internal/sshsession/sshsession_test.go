@@ -263,5 +263,128 @@ func TestRunStopsWhenTheContextEnds(t *testing.T) {
 
 	cancel()
 
-	assert.ErrorIs(t, <-failed, context.Canceled)
+	err := <-failed
+	require.ErrorIs(t, err, context.Canceled)
+	assert.ErrorContains(t, err, served.address)
+}
+
+func TestSSHHandshakeDeadline(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		parentTimeout time.Duration
+		sshTimeout    time.Duration
+	}{
+		{name: "handshake timeout", parentTimeout: 5 * time.Second, sshTimeout: 100 * time.Millisecond},
+		{name: "earlier caller deadline", parentTimeout: 100 * time.Millisecond, sshTimeout: 5 * time.Second},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			address, config := testGateway(t, func(w http.ResponseWriter, _ *http.Request) {
+				conn, _, err := http.NewResponseController(w).Hijack()
+				if err != nil {
+					t.Error(err)
+
+					return
+				}
+
+				defer func() { _ = conn.Close() }()
+
+				// Bound the test server even if the client's deadline is broken.
+				if err := conn.SetDeadline(time.Now().Add(3 * time.Second)); err != nil {
+					t.Error(err)
+
+					return
+				}
+
+				if _, err := io.WriteString(conn, "HTTP/1.1 200 Connection Established\r\n\r\n"); err != nil {
+					t.Error(err)
+
+					return
+				}
+
+				// Accept the CONNECT tunnel but never send an SSH banner.
+				_, _ = io.Copy(io.Discard, conn)
+			})
+
+			connection, err := dialGateway(context.Background(), address, secret.New(ticketID), config)
+			require.NoError(t, err)
+
+			defer func() { _ = connection.Close() }()
+
+			ctx, cancel := context.WithTimeout(context.Background(), tc.parentTimeout)
+			defer cancel()
+
+			started := time.Now()
+
+			client, err := newSSHClient(ctx, connection, address, &ssh.ClientConfig{
+				User:            userName,
+				HostKeyCallback: ssh.InsecureIgnoreHostKey(), //nolint:gosec // The test server never presents a host key.
+			}, tc.sshTimeout)
+			if client != nil {
+				_ = client.Close()
+			}
+
+			require.ErrorIs(t, err, context.DeadlineExceeded)
+			assert.Less(t, time.Since(started), 2*time.Second, "handshake must time out before the test server closes")
+			assert.ErrorContains(t, err, address)
+			assert.ErrorContains(t, err, "logging in to the ssh-proxy")
+		})
+	}
+}
+
+// deadlineConn records the deadlines imposed on an already established tunnel.
+type deadlineConn struct {
+	net.Conn
+	deadlines []time.Time
+}
+
+func (c *deadlineConn) SetDeadline(deadline time.Time) error {
+	c.deadlines = append(c.deadlines, deadline)
+
+	return c.Conn.SetDeadline(deadline)
+}
+
+func TestSSHHandshakeClearsDeadline(t *testing.T) {
+	served := startProxy(t)
+
+	connection, err := dialGateway(context.Background(), served.address, secret.New(ticketID), served.tlsConfig)
+	require.NoError(t, err)
+
+	defer func() { _ = connection.Close() }()
+
+	tracked := &deadlineConn{Conn: connection}
+	key, err := generateKey(random.NewCryptoRandom())
+	require.NoError(t, err)
+
+	client, err := newSSHClient(context.Background(), tracked, served.address, &ssh.ClientConfig{
+		User:            userName,
+		Auth:            []ssh.AuthMethod{ssh.PublicKeys(key)},
+		HostKeyCallback: ssh.InsecureIgnoreHostKey(), //nolint:gosec // The test proxy generates a fresh host key.
+	}, sshHandshakeTimeout)
+	require.NoError(t, err)
+
+	defer func() { _ = client.Close() }()
+
+	require.Len(t, tracked.deadlines, 2)
+	assert.False(t, tracked.deadlines[0].IsZero())
+	assert.True(t, tracked.deadlines[1].IsZero())
+
+	session, err := client.NewSession()
+	require.NoError(t, err)
+
+	defer func() { _ = session.Close() }()
+}
+
+func TestRunContextDeadlineIncludesGatewayAddress(t *testing.T) {
+	address, config := testGateway(t, func(_ http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+
+	err := runWithTLS(ctx, random.NewCryptoRandom(), address, secret.New(ticketID), Streams{}, config)
+
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.ErrorContains(t, err, address)
+	assert.NotContains(t, err.Error(), ticketID)
 }

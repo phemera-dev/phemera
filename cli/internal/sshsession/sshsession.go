@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"time"
 
@@ -23,7 +24,8 @@ const (
 	// The ssh-proxy ignores the user name.
 	userName = "session"
 
-	dialTimeout = 10 * time.Second
+	dialTimeout         = 10 * time.Second
+	sshHandshakeTimeout = 10 * time.Second
 
 	defaultTerminalType = "xterm"
 )
@@ -64,7 +66,7 @@ func runWithTLS(ctx context.Context, rnd random.Service, address string, admissi
 
 	err := run(ctx, rnd, address, admissionTicket, streams, tlsConfig)
 	if err != nil && ctx.Err() != nil {
-		return ctx.Err()
+		return fmt.Errorf("session through the session-gateway at %q: %w", address, ctx.Err())
 	}
 
 	return err
@@ -91,17 +93,15 @@ func run(ctx context.Context, rnd random.Service, address string, admissionTicke
 	})
 	defer stop()
 
-	sshConnection, channels, requests, err := ssh.NewClientConn(connection, address, &ssh.ClientConfig{
+	client, err := newSSHClient(ctx, connection, address, &ssh.ClientConfig{
 		User: userName,
 		Auth: []ssh.AuthMethod{ssh.PublicKeys(key)},
 		// The ssh-proxy creates a new host key every time it starts.
 		HostKeyCallback: ssh.InsecureIgnoreHostKey(), //nolint:gosec // The prototype has no host key to compare with.
-	})
+	}, sshHandshakeTimeout)
 	if err != nil {
-		return fmt.Errorf("logging in to the ssh-proxy through the session-gateway at %q: %w", address, err)
+		return err
 	}
-
-	client := ssh.NewClient(sshConnection, channels, requests)
 
 	defer func() {
 		_ = client.Close()
@@ -117,6 +117,39 @@ func run(ctx context.Context, rnd random.Service, address string, admissionTicke
 	}()
 
 	return relay(ctx, session, streams)
+}
+
+// newSSHClient bounds SSH authentication separately from CONNECT. The caller
+// closes connection when ctx is canceled, including during the handshake.
+func newSSHClient(ctx context.Context, connection net.Conn, address string, config *ssh.ClientConfig, timeout time.Duration) (*ssh.Client, error) {
+	handshake, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	deadline, _ := handshake.Deadline()
+	if err := connection.SetDeadline(deadline); err != nil {
+		return nil, fmt.Errorf("setting the SSH handshake deadline through the session-gateway at %q: %w", address, err)
+	}
+
+	sshConnection, channels, requests, err := ssh.NewClientConn(connection, address, config)
+	if err != nil {
+		// A socket deadline may fire just before the context timer.
+		if handshake.Err() != nil {
+			err = handshake.Err()
+		} else if errors.Is(err, os.ErrDeadlineExceeded) {
+			err = context.DeadlineExceeded
+		}
+
+		return nil, fmt.Errorf("logging in to the ssh-proxy through the session-gateway at %q: %w", address, err)
+	}
+
+	// Do not impose the authentication deadline on the interactive session.
+	if err := connection.SetDeadline(time.Time{}); err != nil {
+		_ = sshConnection.Close()
+
+		return nil, fmt.Errorf("clearing the SSH handshake deadline through the session-gateway at %q: %w", address, err)
+	}
+
+	return ssh.NewClient(sshConnection, channels, requests), nil
 }
 
 func generateKey(rnd random.Service) (ssh.Signer, error) {
