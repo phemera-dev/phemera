@@ -15,9 +15,6 @@ import (
 	"github.com/phemera-dev/phemera/internal/secret"
 )
 
-// just dev and just kind serve the ssh-proxy prototype on this address.
-const sshProxyAddress = "127.0.0.1:2022"
-
 func connectCommand(store connections.Store) *cli.Command {
 	return &cli.Command{
 		Name:      "connect",
@@ -58,7 +55,7 @@ func openSession(ctx context.Context, cmd *cli.Command, store connections.Store)
 
 	admissionTicket := secret.New(response.Msg.GetId())
 
-	return sshsession.Run(ctx, random.NewCryptoRandom(), sshProxyAddress, admissionTicket, sshsession.Streams{
+	return sshsession.Run(ctx, random.NewCryptoRandom(), response.Msg.GetSessionGatewayAddress(), admissionTicket, sshsession.Streams{
 		In:  cmd.Root().Reader,
 		Out: cmd.Root().Writer,
 		Err: cmd.Root().ErrWriter,

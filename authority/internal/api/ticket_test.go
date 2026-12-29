@@ -30,7 +30,7 @@ func TestCreateTicketFailsIfTheCallHasNoLoginSession(t *testing.T) {
 	t.Parallel()
 
 	// arrange
-	handler := NewTicketService(nil)
+	handler := NewTicketService(nil, "gateway.example:443")
 	request := connect.NewRequest(&authorityv1.CreateTicketRequest{AssetId: ticketAssetID})
 
 	// act
@@ -44,7 +44,7 @@ func TestCreateTicketRefusesAnAssetIDThatNoInterceptorChecked(t *testing.T) {
 	t.Parallel()
 
 	// arrange
-	handler := NewTicketService(nil)
+	handler := NewTicketService(nil, "gateway.example:443")
 	request := connect.NewRequest(&authorityv1.CreateTicketRequest{AssetId: "not a UUID"})
 
 	// act
@@ -63,7 +63,7 @@ func TestCreateTicketIssuesTheTicketToTheUserOfTheLoginSessionForTheAssetOfTheRe
 	require.NoError(t, err)
 
 	tickets := &fakeTickets{issued: &model.Ticket{}}
-	handler := NewTicketService(tickets)
+	handler := NewTicketService(tickets, "gateway.example:443")
 	request := connect.NewRequest(&authorityv1.CreateTicketRequest{AssetId: ticketAssetID})
 
 	// act
@@ -80,7 +80,7 @@ func TestCreateTicketReturnsTheTicketThatWasIssued(t *testing.T) {
 
 	// arrange
 	issued := &model.Ticket{ID: model.TicketID{1}, AssetID: model.AssetID{2}, UserID: model.UserID{3}}
-	handler := NewTicketService(&fakeTickets{issued: issued})
+	handler := NewTicketService(&fakeTickets{issued: issued}, "gateway.example:443")
 	request := connect.NewRequest(&authorityv1.CreateTicketRequest{AssetId: ticketAssetID})
 
 	// act
@@ -91,13 +91,14 @@ func TestCreateTicketReturnsTheTicketThatWasIssued(t *testing.T) {
 	assert.Equal(t, issued.ID.String(), response.Msg.GetId())
 	assert.Equal(t, issued.AssetID.String(), response.Msg.GetAssetId())
 	assert.Equal(t, issued.UserID.String(), response.Msg.GetUserId())
+	assert.Equal(t, "gateway.example:443", response.Msg.GetSessionGatewayAddress())
 }
 
 func TestCreateTicketAnswersPermissionDeniedWhenAccessToTheAssetIsDenied(t *testing.T) {
 	t.Parallel()
 
 	// arrange
-	handler := NewTicketService(&fakeTickets{err: service.ErrAssetAccessDenied})
+	handler := NewTicketService(&fakeTickets{err: service.ErrAssetAccessDenied}, "gateway.example:443")
 	request := connect.NewRequest(&authorityv1.CreateTicketRequest{AssetId: ticketAssetID})
 
 	// act

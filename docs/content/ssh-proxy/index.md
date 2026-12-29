@@ -23,11 +23,11 @@ phemera asset list --project-name ssh-demo
 
 The project administrator can create assets but needs an asset rule to connect. The binding above grants access to assets labeled `env=demo` in this project.
 
-Run `phemera connect <asset-id>` with the ID from the asset list. The CLI requests a fresh ticket, connects directly to the proxy at `127.0.0.1:2022` and sends `phemera-session-v1`, a space, the canonical UUID and a newline. A successful session opens a shell as `phemera` on the test host. This exercises the proxy and authority. To test the gateway separately, [send a CONNECT request](../session-gateway/index.md#send-a-request).
+Run `phemera connect <asset-id>` with the ID from the asset list. The CLI requests a fresh ticket and connects to the advertised session-gateway over TLS. The gateway checks the ticket and sends the preamble to the proxy. A successful session opens a shell as `phemera` on the test host. This exercises the gateway, proxy and authority. To test the gateway separately, [send a CONNECT request](../session-gateway/index.md#send-a-request).
 
 ## What the ssh-proxy does with a session
 
-The proxy reads the ticket before the SSH handshake with the CLI. Keep this connection on a trusted network because the ticket travels before SSH encryption starts. The CLI proves possession of an SSH key, but the ticket is not yet bound to that key.
+The proxy reads the ticket sent by the gateway before the SSH handshake with the CLI. Keep the gateway-to-proxy connection on a trusted network because that hop is unencrypted. The CLI sends the ticket to the gateway over TLS. The CLI proves possession of an SSH key, but the ticket is not yet bound to that key.
 
 The proxy generates its own SSH host key each time it starts. The CLI currently accepts the proxy's key without verification. On the separate SSH connection to the target, the proxy [verifies the target's host key](#ask-the-authority-for-the-host).
 

@@ -76,9 +76,11 @@ type CreateTicketResponse struct {
 	// AssetID identifies the requested asset. It is a UUID.
 	AssetId string `protobuf:"bytes,2,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
 	// UserID identifies the signed-in user. It is a UUID.
-	UserId        string `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	UserId string `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// SessionGatewayAddress is the client-reachable TLS gateway address (host:port).
+	SessionGatewayAddress string `protobuf:"bytes,4,opt,name=session_gateway_address,json=sessionGatewayAddress,proto3" json:"session_gateway_address,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *CreateTicketResponse) Reset() {
@@ -132,17 +134,25 @@ func (x *CreateTicketResponse) GetUserId() string {
 	return ""
 }
 
+func (x *CreateTicketResponse) GetSessionGatewayAddress() string {
+	if x != nil {
+		return x.SessionGatewayAddress
+	}
+	return ""
+}
+
 var File_phemera_authority_v1_ticket_proto protoreflect.FileDescriptor
 
 const file_phemera_authority_v1_ticket_proto_rawDesc = "" +
 	"\n" +
 	"!phemera/authority/v1/ticket.proto\x12\x14phemera.authority.v1\x1a\x1bbuf/validate/validate.proto\":\n" +
 	"\x13CreateTicketRequest\x12#\n" +
-	"\basset_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\aassetId\"Z\n" +
+	"\basset_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\aassetId\"\x92\x01\n" +
 	"\x14CreateTicketResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\basset_id\x18\x02 \x01(\tR\aassetId\x12\x17\n" +
-	"\auser_id\x18\x03 \x01(\tR\x06userId2v\n" +
+	"\auser_id\x18\x03 \x01(\tR\x06userId\x126\n" +
+	"\x17session_gateway_address\x18\x04 \x01(\tR\x15sessionGatewayAddress2v\n" +
 	"\rTicketService\x12e\n" +
 	"\fCreateTicket\x12).phemera.authority.v1.CreateTicketRequest\x1a*.phemera.authority.v1.CreateTicketResponseBEZCgithub.com/phemera-dev/phemera/gen/phemera/authority/v1;authorityv1b\x06proto3"
 

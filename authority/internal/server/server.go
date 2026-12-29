@@ -149,7 +149,7 @@ func newAuthorityServers(
 	ticketValidation := service.NewTicketValidation(data.Tickets(), authorizer, clk)
 
 	return authorityServers{
-		externalAPI: externalAPIServer(cfg.ExternalAPI.ListenAddress, externalCertificate, clk, logins, projects, roles, assets, bindings, tickets, loginSessions),
+		externalAPI: externalAPIServer(cfg.ExternalAPI.ListenAddress, cfg.SessionGatewayAddress, externalCertificate, clk, logins, projects, roles, assets, bindings, tickets, loginSessions),
 		internalAPI: internalAPIServer(cfg.InternalAPI, internalCertificate, clk, ticketRedemptions, ticketValidation),
 		metrics:     metricsServer(cfg.Metrics.ListenAddress, metricsHandler, pool),
 	}, nil

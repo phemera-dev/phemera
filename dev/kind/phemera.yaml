@@ -24,6 +24,8 @@ spec:
           env:
             - name: PHEMERA_AUTHORITY__LOG__FORMAT
               value: text
+            - name: PHEMERA_AUTHORITY__SESSION_GATEWAY_ADDRESS
+              value: 127.0.0.1:8443
             - name: PHEMERA_AUTHORITY__INTERNAL_API__LISTEN_ADDRESS
               value: ":8081"
             - name: PHEMERA_AUTHORITY__INTERNAL_API__DEV_ALLOW_UNAUTHENTICATED
@@ -191,13 +193,12 @@ kind: Service
 metadata:
   name: ssh-proxy
 spec:
-  type: NodePort
+  type: ClusterIP
   selector:
     app: ssh-proxy
   ports:
     - port: 2022
       targetPort: ssh
-      nodePort: 30022
 ---
 apiVersion: apps/v1
 kind: Deployment

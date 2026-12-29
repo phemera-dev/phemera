@@ -38,6 +38,7 @@ The authority serves two APIs, each on its own address and with its own certific
 | `PHEMERA_AUTHORITY__INTERNAL_API__TLS__KEY_FILE` | `/etc/phemera/authority/internal-api-tls/tls.key` | Path to the certificate's private key in PEM format |
 | `PHEMERA_AUTHORITY__DATABASE__URL` | None, required | A Postgres connection URL, like `postgres://phemera:phemera@host:5432/phemera?sslmode=verify-full` |
 | `PHEMERA_AUTHORITY__DATABASE__MIGRATE_ON_START` | `false` | `true` or `false` |
+| `PHEMERA_AUTHORITY__SESSION_GATEWAY_ADDRESS` | `127.0.0.1:8443` | Client-reachable TLS session-gateway host and port, such as `gateway.example:443` |
 | `PHEMERA_AUTHORITY__LOGIN__TOKEN_LIFETIME` | `12h` | A duration of at least `1s`, like `12h` or `30m` |
 | `PHEMERA_AUTHORITY__METRICS__LISTEN_ADDRESS` | `127.0.0.1:9464` | A host and port for `/metrics` and the [health checks](health.md), like `:9464` |
 | `PHEMERA_AUTHORITY__LOG__LEVEL` | `info` | `debug`, `info`, `warn` or `error` |

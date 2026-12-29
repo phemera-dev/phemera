@@ -482,6 +482,7 @@ CreateTicketResponse is the result of TicketService.CreateTicket.
 | `id` | `string` | ID identifies the ticket. It is a UUID. |  |
 | `asset_id` | `string` | AssetID identifies the requested asset. It is a UUID. |  |
 | `user_id` | `string` | UserID identifies the signed-in user. It is a UUID. |  |
+| `session_gateway_address` | `string` | SessionGatewayAddress is the client-reachable TLS gateway address (host:port). |  |
 
 ## Internal API { #internal-api }
 

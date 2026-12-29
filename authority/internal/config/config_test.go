@@ -38,6 +38,7 @@ func TestVariablesOverrideDefaults(t *testing.T) {
 		"PHEMERA_AUTHORITY__LOG__FORMAT=text",
 		"PHEMERA_AUTHORITY__DATABASE__MIGRATE_ON_START=true",
 		"PHEMERA_AUTHORITY__LOGIN__TOKEN_LIFETIME=90m",
+		"PHEMERA_AUTHORITY__SESSION_GATEWAY_ADDRESS=gateway.example:443",
 	)
 
 	// act
@@ -46,12 +47,13 @@ func TestVariablesOverrideDefaults(t *testing.T) {
 	// assert
 	require.NoError(t, err)
 	assert.Equal(t, config.Config{
-		ExternalAPI: config.ExternalAPI{ListenAddress: ":9090", TLS: defaultConfig().ExternalAPI.TLS},
-		InternalAPI: config.InternalAPI{ListenAddress: ":9091", TLS: defaultConfig().InternalAPI.TLS, DevAllowUnauthenticated: true},
-		Metrics:     config.Metrics{ListenAddress: ":9100"},
-		Database:    config.Database{URL: databaseURL, MigrateOnStart: true},
-		Login:       config.Login{TokenLifetime: 90 * time.Minute},
-		Log:         config.Log{Level: slog.LevelDebug, Format: logging.FormatText},
+		SessionGatewayAddress: "gateway.example:443",
+		ExternalAPI:           config.ExternalAPI{ListenAddress: ":9090", TLS: defaultConfig().ExternalAPI.TLS},
+		InternalAPI:           config.InternalAPI{ListenAddress: ":9091", TLS: defaultConfig().InternalAPI.TLS, DevAllowUnauthenticated: true},
+		Metrics:               config.Metrics{ListenAddress: ":9100"},
+		Database:              config.Database{URL: databaseURL, MigrateOnStart: true},
+		Login:                 config.Login{TokenLifetime: 90 * time.Minute},
+		Log:                   config.Log{Level: slog.LevelDebug, Format: logging.FormatText},
 	}, cfg)
 }
 
@@ -427,6 +429,7 @@ func withDatabaseURL(variables ...string) []string {
 
 func defaultConfig() config.Config {
 	return config.Config{
+		SessionGatewayAddress: "127.0.0.1:8443",
 		ExternalAPI: config.ExternalAPI{
 			ListenAddress: "127.0.0.1:8080",
 			TLS:           config.ExternalTLS{CertFile: "/etc/phemera/authority/external-api-tls/tls.crt", KeyFile: "/etc/phemera/authority/external-api-tls/tls.key"},
@@ -442,5 +445,28 @@ func defaultConfig() config.Config {
 		Database: config.Database{URL: databaseURL},
 		Login:    config.Login{TokenLifetime: 12 * time.Hour},
 		Log:      config.Log{Level: slog.LevelInfo, Format: logging.FormatJSON},
+	}
+}
+
+func TestSessionGatewayAddress(t *testing.T) {
+	t.Parallel()
+
+	for _, address := range []string{"gateway.example:443", "[::1]:8443"} {
+		t.Run(address, func(t *testing.T) {
+			t.Parallel()
+
+			cfg, err := config.Load(withDatabaseURL("PHEMERA_AUTHORITY__SESSION_GATEWAY_ADDRESS=" + address))
+			require.NoError(t, err)
+			assert.Equal(t, address, cfg.SessionGatewayAddress)
+		})
+	}
+
+	for _, address := range []string{"gateway.example", ":8443", "0.0.0.0:8443", "[::]:8443", "https://gateway.example:443", "gateway.example:0", "gateway.example:65536", "gateway.example:https"} {
+		t.Run(address, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := config.Load(withDatabaseURL("PHEMERA_AUTHORITY__SESSION_GATEWAY_ADDRESS=" + address))
+			assert.ErrorContains(t, err, "PHEMERA_AUTHORITY__SESSION_GATEWAY_ADDRESS")
+		})
 	}
 }

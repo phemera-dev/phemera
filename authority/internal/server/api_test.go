@@ -97,7 +97,7 @@ func TestExternalAPIRefusesAJSONRequestWithAnUnknownField(t *testing.T) {
 	t.Parallel()
 
 	// arrange
-	handler := externalAPIServer("", nil, clock.NewSystemClock(), nil, nil, nil, nil, nil, nil, anyLoginSession{}).Handler
+	handler := externalAPIServer("", "gateway.example:443", nil, clock.NewSystemClock(), nil, nil, nil, nil, nil, nil, anyLoginSession{}).Handler
 
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)

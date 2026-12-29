@@ -1,10 +1,10 @@
 # session-gateway
 
-The session-gateway is the planned public entry point for sessions. Its role is to validate admission tickets and route sessions to workers. It must not connect to target assets, retrieve target credentials or call `WorkerSessionService`. The [ssh-proxy](../ssh-proxy/index.md) handles SSH, verifies the target host key and logs in to the target. Today, `phemera connect` still connects directly to the ssh-proxy.
+The session-gateway is the public entry point for sessions. Its role is to validate admission tickets and route sessions to workers. It must not connect to target assets, retrieve target credentials or call `WorkerSessionService`. The [ssh-proxy](../ssh-proxy/index.md) handles SSH, verifies the target host key and logs in to the target. `phemera connect` uses the address returned by the authority with the ticket.
 
 The session-gateway accepts HTTP/1.1 `CONNECT` requests over TLS. It sends the ticket from the `Authorization: Bearer <ticket>` header to the configured ssh-proxy in the preamble the worker expects. It then relays SSH in both directions. The address in the request never determines which worker the gateway connects to.
 
-Only run this prototype in isolated development. The gateway checks tickets with the authority before connecting to a worker; unauthenticated requests may therefore reach the authority without a gateway concurrency limit. Local signature verification is pending [#363](https://github.com/phemera-dev/phemera/issues/363). The ssh-proxy now redeems authority-issued tickets. The CLI still connects directly to the proxy until [#285](https://github.com/phemera-dev/phemera/issues/285) routes sessions through the gateway.
+Only run this prototype in isolated development. The gateway checks tickets with the authority before connecting to a worker; unauthenticated requests may therefore reach the authority without a gateway concurrency limit. Local signature verification is pending [#363](https://github.com/phemera-dev/phemera/issues/363). The ssh-proxy now redeems authority-issued tickets.
 
 Until workload authentication ([#190](https://github.com/phemera-dev/phemera/issues/190)) is available, validation requires `PHEMERA_AUTHORITY__INTERNAL_API__DEV_ALLOW_UNAUTHENTICATED=true` and a trusted authority TLS certificate. The connection from the gateway to the worker runs without TLS.
 

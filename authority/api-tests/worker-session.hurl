@@ -59,6 +59,8 @@ Content-Type: application/json
 HTTP 200
 [Captures]
 ticket: jsonpath "$.id"
+[Asserts]
+jsonpath "$.sessionGatewayAddress" == "127.0.0.1:18443"
 
 # Only the internal listener exposes ticket validation.
 POST {{authority}}/phemera.authority.internal.v1.TicketValidationService/CheckTicket

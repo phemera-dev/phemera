@@ -30,4 +30,6 @@ message CreateTicketResponse {
   string asset_id = 2;
   // UserID identifies the signed-in user. It is a UUID.
   string user_id = 3;
+  // SessionGatewayAddress is the client-reachable TLS gateway address (host:port).
+  string session_gateway_address = 4;
 }

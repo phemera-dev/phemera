@@ -34,6 +34,7 @@ func interceptors(clk clock.Service, loginSessions api.LoginSessionLookup) []con
 // externalAPIServer serves plain HTTP if certificate is nil.
 func externalAPIServer(
 	address string,
+	sessionGatewayAddress string,
 	certificate *certreload.Certificate,
 	clk clock.Service,
 	logins *service.Logins,
@@ -55,7 +56,7 @@ func externalAPIServer(
 	mux.Handle(authorityv1connect.NewRoleServiceHandler(api.NewRoleService(roles), options))
 	mux.Handle(authorityv1connect.NewAssetServiceHandler(api.NewAssetService(assets), options))
 	mux.Handle(authorityv1connect.NewBindingServiceHandler(api.NewBindingService(bindings), options))
-	mux.Handle(authorityv1connect.NewTicketServiceHandler(api.NewTicketService(tickets), options))
+	mux.Handle(authorityv1connect.NewTicketServiceHandler(api.NewTicketService(tickets, sessionGatewayAddress), options))
 
 	var tlsConfig *tls.Config
 	if certificate != nil {

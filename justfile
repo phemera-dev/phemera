@@ -38,6 +38,8 @@ test-e2e:
     go build -cover -coverpkg=github.com/phemera-dev/phemera/... -o "$work/bin/phemera" ./cli/cmd/phemera
     go build -o "$work/bin/ssh-proxy" ./ssh-proxy/cmd/ssh-proxy
     export PHEMERA_TEST_SSH_PROXY="$work/bin/ssh-proxy"
+    go build -o "$work/bin/session-gateway" ./session-gateway/cmd/session-gateway
+    export PHEMERA_TEST_SESSION_GATEWAY="$work/bin/session-gateway"
     PATH="$work/bin:$PATH" dev/with-test-authority.sh coverage/authority-e2e.out \
         env GOCOVERDIR="$work/coverage" bats --recursive e2e/
     go tool covdata textfmt -i="$work/coverage" -o coverage/cli-e2e.out

@@ -19,12 +19,13 @@ type Tickets interface {
 // TicketService issues admission tickets. A user needs one to open a session
 // to an asset.
 type TicketService struct {
-	tickets Tickets
+	tickets               Tickets
+	sessionGatewayAddress string
 }
 
 // NewTicketService returns a TicketService.
-func NewTicketService(tickets Tickets) *TicketService {
-	return &TicketService{tickets: tickets}
+func NewTicketService(tickets Tickets, sessionGatewayAddress string) *TicketService {
+	return &TicketService{tickets: tickets, sessionGatewayAddress: sessionGatewayAddress}
 }
 
 // CreateTicket issues a ticket to the authenticated user for the asset.
@@ -48,8 +49,9 @@ func (s *TicketService) CreateTicket(
 	}
 
 	return connect.NewResponse(&authorityv1.CreateTicketResponse{
-		Id:      ticket.ID.String(),
-		AssetId: ticket.AssetID.String(),
-		UserId:  ticket.UserID.String(),
+		Id:                    ticket.ID.String(),
+		AssetId:               ticket.AssetID.String(),
+		UserId:                ticket.UserID.String(),
+		SessionGatewayAddress: s.sessionGatewayAddress,
 	}), nil
 }

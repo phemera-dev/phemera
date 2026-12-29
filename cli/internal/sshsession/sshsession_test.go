@@ -1,38 +1,39 @@
-package sshsession_test
+package sshsession
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"crypto/ed25519"
+	"crypto/tls"
 	"encoding/binary"
 	"io"
 	"net"
+	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/The127/go-random"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/ssh"
 
-	"github.com/phemera-dev/phemera/cli/internal/sshsession"
 	"github.com/phemera-dev/phemera/internal/secret"
 	"github.com/phemera-dev/phemera/internal/ticket"
 )
 
-// proxy stands in for the ssh-proxy. It reads the line before the SSH
-// connection and serves a shell that writes back what it reads.
+// proxy stands in for the TLS gateway and SSH worker. It serves a shell that
+// writes back what it reads after accepting CONNECT.
 type proxy struct {
-	address string
+	address   string
+	tlsConfig *tls.Config
 	// exitStatus is the status that a shell ends with.
 	exitStatus uint32
 	// refuseSessions makes the proxy refuse every session.
 	refuseSessions bool
 
-	// preamble gets the line before the SSH connection, without its line
-	// break.
-	preamble chan string
+	// authorization gets the CONNECT Authorization header.
+	authorization chan string
 	// keyFingerprint gets the SHA256 fingerprint of the key that the client
 	// logged in with.
 	keyFingerprint chan string
@@ -47,51 +48,62 @@ func startProxy(t *testing.T) *proxy {
 	hostKey, err := ssh.NewSignerFromKey(private)
 	require.NoError(t, err)
 
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	require.NoError(t, err)
-
 	served := &proxy{
-		address:        listener.Addr().String(),
-		preamble:       make(chan string, 1),
+		authorization:  make(chan string, 1),
 		keyFingerprint: make(chan string, 1),
 	}
+	served.address, served.tlsConfig = testGateway(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodConnect || r.Header.Get("Authorization") != "Bearer "+ticketID {
+			w.WriteHeader(http.StatusUnauthorized)
 
-	done := make(chan struct{})
-
-	go func() {
-		defer close(done)
-
-		connection, err := listener.Accept()
-		if err != nil {
 			return
 		}
 
-		defer func() {
-			_ = connection.Close()
-		}()
+		served.authorization <- r.Header.Get("Authorization")
 
-		served.serve(connection, hostKey)
-	}()
+		connection, buffered, err := http.NewResponseController(w).Hijack()
+		if err != nil {
+			t.Error(err)
 
-	t.Cleanup(func() {
-		_ = listener.Close()
+			return
+		}
 
-		<-done
+		defer func() { _ = connection.Close() }()
+
+		if _, err := io.WriteString(connection, "HTTP/1.1 200 Connection Established\r\n\r\n"); err != nil {
+			t.Error(err)
+
+			return
+		}
+
+		// SSH permits pre-banner lines, so explicitly require the first line to
+		// be SSH rather than the old worker preamble.
+		if err := connection.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+			t.Error(err)
+
+			return
+		}
+
+		line, err := buffered.ReadString('\n')
+		if err != nil || !strings.HasPrefix(line, "SSH-2.0-") {
+			t.Error("expected SSH immediately after CONNECT, without a preamble")
+
+			return
+		}
+
+		if err := connection.SetReadDeadline(time.Time{}); err != nil {
+			t.Error(err)
+
+			return
+		}
+
+		served.serve(&bufferedConn{Conn: connection, reader: io.MultiReader(strings.NewReader(line), buffered.Reader)}, hostKey)
 	})
 
 	return served
 }
 
 func (p *proxy) serve(connection net.Conn, hostKey ssh.Signer) {
-	reader := bufio.NewReader(connection)
-
-	line, err := reader.ReadString('\n')
-	if err != nil {
-		return
-	}
-
-	p.preamble <- strings.TrimSuffix(line, "\n")
-
 	config := &ssh.ServerConfig{
 		PublicKeyCallback: func(_ ssh.ConnMetadata, key ssh.PublicKey) (*ssh.Permissions, error) {
 			return &ssh.Permissions{Extensions: map[string]string{"fingerprint": ssh.FingerprintSHA256(key)}}, nil
@@ -99,7 +111,7 @@ func (p *proxy) serve(connection net.Conn, hostKey ssh.Signer) {
 	}
 	config.AddHostKey(hostKey)
 
-	sshConnection, channels, requests, err := ssh.NewServerConn(&bufferedConn{Conn: connection, reader: reader}, config)
+	sshConnection, channels, requests, err := ssh.NewServerConn(connection, config)
 	if err != nil {
 		return
 	}
@@ -134,11 +146,11 @@ func (p *proxy) serve(connection net.Conn, hostKey ssh.Signer) {
 	}
 }
 
-// bufferedConn reads through the reader that read the preamble.
+// bufferedConn preserves bytes buffered by the HTTP server.
 type bufferedConn struct {
 	net.Conn
 
-	reader *bufio.Reader
+	reader io.Reader
 }
 
 func (c *bufferedConn) Read(buffer []byte) (int, error) {
@@ -147,23 +159,23 @@ func (c *bufferedConn) Read(buffer []byte) (int, error) {
 
 const ticketID = "9a735bfb-9035-4e07-977d-5f5a6939595b"
 
-func run(t *testing.T, address string, in string) (string, error) {
+func runSession(t *testing.T, address string, config *tls.Config, in string) (string, error) {
 	t.Helper()
 
 	var out bytes.Buffer
 
-	err := sshsession.Run(context.Background(), random.NewCryptoRandom(), address, secret.New(ticketID), sshsession.Streams{
+	err := runWithTLS(context.Background(), random.NewCryptoRandom(), address, secret.New(ticketID), Streams{
 		In:  strings.NewReader(in),
 		Out: &out,
 		Err: io.Discard,
-	})
+	}, config)
 
 	return out.String(), err
 }
 
 func TestRunRejectsInvalidTicketBeforeDialing(t *testing.T) {
 	invalid := secret.New(ticketID + "\nextra")
-	err := sshsession.Run(context.Background(), random.NewCryptoRandom(), "", invalid, sshsession.Streams{})
+	err := Run(context.Background(), random.NewCryptoRandom(), "", invalid, Streams{})
 
 	require.ErrorIs(t, err, ticket.ErrInvalid)
 	assert.NotContains(t, err.Error(), ticketID)
@@ -172,17 +184,17 @@ func TestRunRejectsInvalidTicketBeforeDialing(t *testing.T) {
 func TestRunSendsTheTicketAndAuthenticatesWithAnSSHKey(t *testing.T) {
 	served := startProxy(t)
 
-	_, err := run(t, served.address, "")
+	_, err := runSession(t, served.address, served.tlsConfig, "")
 
 	require.NoError(t, err)
-	assert.Equal(t, "phemera-session-v1 "+ticketID, <-served.preamble)
+	assert.Equal(t, "Bearer "+ticketID, <-served.authorization)
 	assert.NotEmpty(t, <-served.keyFingerprint)
 }
 
 func TestRunRelaysTheInputToTheShellAndTheShellsOutputBack(t *testing.T) {
 	served := startProxy(t)
 
-	out, err := run(t, served.address, "whoami\n")
+	out, err := runSession(t, served.address, served.tlsConfig, "whoami\n")
 
 	require.NoError(t, err)
 	assert.Equal(t, "whoami\n", out)
@@ -192,9 +204,9 @@ func TestRunReturnsTheExitStatusOfAShellThatEndsWithAFailure(t *testing.T) {
 	served := startProxy(t)
 	served.exitStatus = 3
 
-	_, err := run(t, served.address, "")
+	_, err := runSession(t, served.address, served.tlsConfig, "")
 
-	var exitErr *sshsession.ExitError
+	var exitErr *ExitError
 
 	require.ErrorAs(t, err, &exitErr)
 	assert.Equal(t, 3, exitErr.Status)
@@ -204,7 +216,7 @@ func TestRunFailsWhenTheProxyRefusesTheSession(t *testing.T) {
 	served := startProxy(t)
 	served.refuseSessions = true
 
-	_, err := run(t, served.address, "")
+	_, err := runSession(t, served.address, served.tlsConfig, "")
 
 	assert.ErrorContains(t, err, "opening the session")
 }
@@ -216,15 +228,17 @@ func TestRunFailsWhenNothingListensAtTheAddress(t *testing.T) {
 	address := listener.Addr().String()
 	require.NoError(t, listener.Close())
 
-	_, err = run(t, address, "")
+	_, err = runSession(t, address, &tls.Config{MinVersion: tls.VersionTLS12}, "")
 
-	assert.ErrorContains(t, err, "connecting to the ssh-proxy")
+	assert.ErrorContains(t, err, "connecting to the session-gateway at ")
 }
 
 func TestRunStopsWhenTheContextEnds(t *testing.T) {
 	served := startProxy(t)
 
 	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
 	in, closeInput := io.Pipe()
 
 	defer func() {
@@ -234,14 +248,19 @@ func TestRunStopsWhenTheContextEnds(t *testing.T) {
 	failed := make(chan error, 1)
 
 	go func() {
-		failed <- sshsession.Run(ctx, random.NewCryptoRandom(), served.address, secret.New(ticketID), sshsession.Streams{
+		failed <- runWithTLS(ctx, random.NewCryptoRandom(), served.address, secret.New(ticketID), Streams{
 			In:  in,
 			Out: io.Discard,
 			Err: io.Discard,
-		})
+		}, served.tlsConfig)
 	}()
 
-	<-served.keyFingerprint
+	select {
+	case <-served.keyFingerprint:
+	case <-time.After(5 * time.Second):
+		t.Fatal("SSH authentication did not complete")
+	}
+
 	cancel()
 
 	assert.ErrorIs(t, <-failed, context.Canceled)

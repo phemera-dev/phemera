@@ -60,14 +60,14 @@ create_prod_asset() {
 # separate database and cannot redeem tickets issued by the test authority.
 start_test_proxy() {
     local log="$BATS_TEST_TMPDIR/proxy.log"
-    PHEMERA_SSH_PROXY__LISTEN_ADDRESS=127.0.0.1:2022 \
+    PHEMERA_SSH_PROXY__LISTEN_ADDRESS=127.0.0.1:12022 \
     PHEMERA_SSH_PROXY__AUTHORITY__INTERNAL_API_ADDRESS="${PHEMERA_AUTHORITY__INTERNAL_API__LISTEN_ADDRESS:?}" \
     PHEMERA_SSH_PROXY__LOG__LEVEL=info \
     SSL_CERT_FILE="$PHEMERA_TEST_CA_FILE" \
         "${PHEMERA_TEST_SSH_PROXY:?run just test-e2e}" </dev/null >"$log" 2>&1 3>&- &
     test_proxy_pid=$!
 
-    # Only proceed once our own proxy has bound the CLI's fixed port.
+    # Only proceed once our own proxy has bound its port.
     for _ in {1..100}; do
         kill -0 "$test_proxy_pid" 2>/dev/null || break
         if grep -Fq 'ssh-proxy listening' "$log"; then
@@ -75,12 +75,42 @@ start_test_proxy() {
         fi
         sleep 0.1
     done
-    echo "Test proxy failed to start. Check that port 2022 is free." >&2
+    echo "Test proxy failed to start. Check that port 12022 is free." >&2
+    cat "$log" >&2
+    return 1
+}
+
+start_test_gateway() {
+    local log="$BATS_TEST_TMPDIR/gateway.log"
+    local tls_dir
+    tls_dir=$(dirname "$PHEMERA_TEST_CA_FILE")
+    PHEMERA_SESSION_GATEWAY__LISTEN_ADDRESS="${PHEMERA_AUTHORITY__SESSION_GATEWAY_ADDRESS:?}" \
+    PHEMERA_SESSION_GATEWAY__LOG__LEVEL=info \
+    PHEMERA_SESSION_GATEWAY__SSH_PROXY_ADDRESS=127.0.0.1:12022 \
+    PHEMERA_SESSION_GATEWAY__AUTHORITY__INTERNAL_API_ADDRESS="${PHEMERA_AUTHORITY__INTERNAL_API__LISTEN_ADDRESS:?}" \
+    PHEMERA_SESSION_GATEWAY__TLS__CERT_FILE="$tls_dir/session-gateway.pem" \
+    PHEMERA_SESSION_GATEWAY__TLS__KEY_FILE="$tls_dir/session-gateway-key.pem" \
+    SSL_CERT_FILE="$PHEMERA_TEST_CA_FILE" \
+        "${PHEMERA_TEST_SESSION_GATEWAY:?run just test-e2e}" </dev/null >"$log" 2>&1 3>&- &
+    test_gateway_pid=$!
+
+    for _ in {1..100}; do
+        kill -0 "$test_gateway_pid" 2>/dev/null || break
+        if grep -Fq 'session-gateway listening' "$log"; then
+            return 0
+        fi
+        sleep 0.1
+    done
+    echo "Test gateway failed to start. Check that port 18443 is free." >&2
     cat "$log" >&2
     return 1
 }
 
 teardown() {
+    if [[ -n ${test_gateway_pid:-} ]]; then
+        kill "$test_gateway_pid" 2>/dev/null || true
+        wait "$test_gateway_pid" || true
+    fi
     if [[ -n ${test_proxy_pid:-} ]]; then
         kill "$test_proxy_pid" 2>/dev/null || true
         wait "$test_proxy_pid" || true
@@ -100,10 +130,16 @@ teardown() {
     phemera role create --project-name "$project" --asset-labels env=dev operator
     phemera binding create --project-name "$project" --role-name operator --user-name "$PHEMERA_TEST_USER"
 
+    # A worker alone must not be enough: the CLI needs the advertised gateway.
+    run --separate-stderr timeout 15s phemera connect "$asset_id" <<< 'exit'
+    [ "$status" -eq 255 ]
+    [[ $stderr == *"connecting to the session-gateway at "*"127.0.0.1:18443"* ]]
+
+    start_test_gateway
     run --separate-stderr timeout 30s phemera connect "$asset_id" <<< 'echo "connected-as-$(id -un)"; exit'
     if [[ $status != 0 || $output != *"connected-as-phemera"* ]]; then
         printf 'phemera connect exited with %s\n%s\n%s\n' "$status" "$stderr" "$output" >&2
-        cat "$BATS_TEST_TMPDIR/proxy.log" >&2
+        cat "$BATS_TEST_TMPDIR/gateway.log" "$BATS_TEST_TMPDIR/proxy.log" >&2
         return 1
     fi
 }
