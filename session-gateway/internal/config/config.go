@@ -124,7 +124,8 @@ func Load(environ []string) (Config, error) {
 func checkAuthorityAddress(value string) error {
 	err := hostport.Validate(value)
 	switch {
-	case errors.Is(err, hostport.ErrHost):
+	case errors.Is(err, hostport.ErrHost), err == nil && strings.Contains(value, "%"):
+		// The authority address is used in an HTTP URL, not a raw TCP dial.
 		return fmt.Errorf("invalid authority address %q, want host:port", value)
 	case errors.Is(err, hostport.ErrPort):
 		return fmt.Errorf("invalid port in authority address %q", value)

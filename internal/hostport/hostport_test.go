@@ -6,6 +6,48 @@ import (
 	"github.com/phemera-dev/phemera/internal/hostport"
 )
 
+func TestValidateAcceptsLocalAddresses(t *testing.T) {
+	t.Parallel()
+
+	for _, address := range []string{"ssh_proxy:2022", "authority_internal:8081", "[fe80::1%eth0]:2022", "[fe80::1%eth0.42]:2022"} {
+		t.Run(address, func(t *testing.T) {
+			t.Parallel()
+
+			if err := hostport.Validate(address); err != nil {
+				t.Fatalf("valid address rejected: %v", err)
+			}
+		})
+	}
+}
+
+func TestValidateDialAddressRejectsUnderscores(t *testing.T) {
+	t.Parallel()
+
+	for _, address := range []string{"ssh_proxy:2022", "authority_internal:8081"} {
+		t.Run(address, func(t *testing.T) {
+			t.Parallel()
+
+			if err := hostport.ValidateDialAddress(address); err == nil {
+				t.Fatal("invalid dial address accepted")
+			}
+		})
+	}
+}
+
+func TestValidateRejectsInvalidZones(t *testing.T) {
+	t.Parallel()
+
+	for _, address := range []string{"[fe80::1%]:2022", "[fe80::1%eth 0]:2022", "[fe80::1%eth/0]:2022", "[fe80::1%eth\x1b]:2022", "[fe80::1%eth%0]:2022"} {
+		t.Run(address, func(t *testing.T) {
+			t.Parallel()
+
+			if err := hostport.Validate(address); err == nil {
+				t.Fatal("invalid zone accepted")
+			}
+		})
+	}
+}
+
 func TestValidateDialAddressAcceptsValidAddresses(t *testing.T) {
 	t.Parallel()
 

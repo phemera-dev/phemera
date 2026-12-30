@@ -19,16 +19,16 @@ var (
 )
 
 // Validate checks a non-empty host and a numeric port from 1 to 65535.
-// It accepts unspecified IP addresses.
+// It accepts unspecified IP addresses, IPv6 zones and underscores in local hostnames.
 func Validate(address string) error {
-	_, err := parse(address)
+	_, err := parse(address, true)
 
 	return err
 }
 
-// ValidateDialAddress also rejects unspecified IP addresses.
+// ValidateDialAddress rejects unspecified IP addresses, IPv6 zones and underscores.
 func ValidateDialAddress(address string) error {
-	ip, err := parse(address)
+	ip, err := parse(address, false)
 	if err != nil {
 		return err
 	}
@@ -40,7 +40,7 @@ func ValidateDialAddress(address string) error {
 	return nil
 }
 
-func parse(address string) (netip.Addr, error) {
+func parse(address string, allowLocal bool) (netip.Addr, error) {
 	host, port, err := net.SplitHostPort(address)
 	if err != nil || host == "" {
 		return netip.Addr{}, ErrHost
@@ -48,10 +48,14 @@ func parse(address string) (netip.Addr, error) {
 
 	ip, err := netip.ParseAddr(host)
 	if err == nil {
-		if ip.Zone() != "" || (strings.HasPrefix(address, "[") && !ip.Is6()) {
+		if strings.HasPrefix(address, "[") && !ip.Is6() {
 			return netip.Addr{}, ErrHost
 		}
-	} else if strings.HasPrefix(address, "[") || !validHostname(host) {
+
+		if ip.Zone() != "" && (!allowLocal || !validZone(ip.Zone())) {
+			return netip.Addr{}, ErrHost
+		}
+	} else if strings.HasPrefix(address, "[") || !validHostname(host, allowLocal) {
 		return netip.Addr{}, ErrHost
 	}
 
@@ -63,7 +67,7 @@ func parse(address string) (netip.Addr, error) {
 	return ip, nil
 }
 
-func validHostname(host string) bool {
+func validHostname(host string, allowLocal bool) bool {
 	host = strings.TrimSuffix(host, ".")
 	if len(host) == 0 || len(host) > 253 {
 		return false
@@ -75,11 +79,21 @@ func validHostname(host string) bool {
 		}
 
 		for _, c := range label {
-			if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '-' {
+			if !validNameChar(c, allowLocal) {
 				return false
 			}
 		}
 	}
 
 	return true
+}
+
+func validNameChar(c rune, allowUnderscore bool) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || (allowUnderscore && c == '_')
+}
+
+func validZone(zone string) bool {
+	return !strings.ContainsFunc(zone, func(c rune) bool {
+		return c != '.' && !validNameChar(c, true)
+	})
 }
