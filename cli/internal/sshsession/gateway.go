@@ -10,7 +10,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os"
 	"time"
 
 	"github.com/phemera-dev/phemera/internal/hostport"
@@ -18,7 +17,7 @@ import (
 )
 
 func dialGateway(ctx context.Context, address string, admissionTicket secret.String, config *tls.Config) (net.Conn, error) {
-	conn, err := establishGateway(ctx, address, admissionTicket, config)
+	conn, err := establishGateway(ctx, address, admissionTicket, config, dialTimeout)
 	if err != nil {
 		return nil, fmt.Errorf("connecting to the session-gateway at %q: %w", address, err)
 	}
@@ -26,19 +25,23 @@ func dialGateway(ctx context.Context, address string, admissionTicket secret.Str
 	return conn, nil
 }
 
-func establishGateway(ctx context.Context, address string, admissionTicket secret.String, config *tls.Config) (net.Conn, error) {
+func establishGateway(ctx context.Context, address string, admissionTicket secret.String, config *tls.Config, timeout time.Duration) (net.Conn, error) {
 	if err := hostport.ValidateDialAddress(address); err != nil {
 		return nil, err
 	}
 
 	// Bound TCP, TLS and CONNECT establishment, not the SSH session.
-	handshake, cancel := context.WithTimeout(ctx, dialTimeout)
+	handshake, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	dialer := tls.Dialer{Config: config}
 
 	conn, err := dialer.DialContext(handshake, "tcp", address)
 	if err != nil {
+		if handshake.Err() != nil {
+			return nil, context.Cause(handshake)
+		}
+
 		return nil, err
 	}
 
@@ -53,11 +56,6 @@ func establishGateway(ctx context.Context, address string, admissionTicket secre
 	stop := context.AfterFunc(handshake, func() { _ = conn.Close() })
 	defer stop()
 
-	deadline, _ := handshake.Deadline()
-	if err := conn.SetDeadline(deadline); err != nil {
-		return nil, err
-	}
-
 	// Run has already checked the canonical UUID syntax of the ticket.
 	request := &http.Request{
 		Method: http.MethodConnect,
@@ -67,7 +65,7 @@ func establishGateway(ctx context.Context, address string, admissionTicket secre
 	}
 
 	if err := request.Write(conn); err != nil {
-		return nil, connectIOError(handshake, err, "writing the CONNECT request failed")
+		return nil, connectIOError(handshake, "writing the CONNECT request failed")
 	}
 
 	// Bound response headers without imposing a limit on the SSH stream.
@@ -75,21 +73,19 @@ func establishGateway(ctx context.Context, address string, admissionTicket secre
 
 	response, err := http.ReadResponse(reader, request)
 	if err != nil {
-		return nil, connectIOError(handshake, err, "reading the CONNECT response failed")
+		return nil, connectIOError(handshake, "reading the CONNECT response failed")
 	}
 
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		return nil, fmt.Errorf("CONNECT returned HTTP status %d", response.StatusCode)
 	}
 
-	if err := conn.SetDeadline(time.Time{}); err != nil {
-		return nil, err
+	if !stop() {
+		return nil, context.Cause(handshake)
 	}
 
-	stop()
-
-	if err := handshake.Err(); err != nil {
-		return nil, err
+	if handshake.Err() != nil {
+		return nil, context.Cause(handshake)
 	}
 
 	keep = true
@@ -98,15 +94,10 @@ func establishGateway(ctx context.Context, address string, admissionTicket secre
 	return &gatewayConn{Conn: conn, reader: io.MultiReader(io.LimitReader(reader, int64(reader.Buffered())), conn)}, nil
 }
 
-// Do not return arbitrary request or response text, which could contain the
-// admission ticket. A socket deadline may fire just before the context timer.
-func connectIOError(ctx context.Context, err error, message string) error {
+// net/http puts a malformed response line into its error, and that line can hold the ticket.
+func connectIOError(ctx context.Context, message string) error {
 	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-
-	if errors.Is(err, os.ErrDeadlineExceeded) {
-		return context.DeadlineExceeded
+		return context.Cause(ctx)
 	}
 
 	return errors.New(message)

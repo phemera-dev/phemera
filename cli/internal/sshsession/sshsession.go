@@ -119,34 +119,22 @@ func run(ctx context.Context, rnd random.Service, address string, admissionTicke
 	return relay(ctx, session, streams)
 }
 
-// newSSHClient bounds SSH authentication separately from CONNECT. The caller
-// closes connection when ctx is canceled, including during the handshake.
 func newSSHClient(ctx context.Context, connection net.Conn, address string, config *ssh.ClientConfig, timeout time.Duration) (*ssh.Client, error) {
 	handshake, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	deadline, _ := handshake.Deadline()
-	if err := connection.SetDeadline(deadline); err != nil {
-		return nil, fmt.Errorf("setting the SSH handshake deadline through the session-gateway at %q: %w", address, err)
-	}
+	stop := context.AfterFunc(handshake, func() { _ = connection.Close() })
+	defer stop()
 
 	sshConnection, channels, requests, err := ssh.NewClientConn(connection, address, config)
-	if err != nil {
-		// A socket deadline may fire just before the context timer.
-		if handshake.Err() != nil {
-			err = handshake.Err()
-		} else if errors.Is(err, os.ErrDeadlineExceeded) {
-			err = context.DeadlineExceeded
-		}
 
-		return nil, fmt.Errorf("logging in to the ssh-proxy through the session-gateway at %q: %w", address, err)
+	if !stop() || handshake.Err() != nil {
+		_ = connection.Close()
+		err = context.Cause(handshake)
 	}
 
-	// Do not impose the authentication deadline on the interactive session.
-	if err := connection.SetDeadline(time.Time{}); err != nil {
-		_ = sshConnection.Close()
-
-		return nil, fmt.Errorf("clearing the SSH handshake deadline through the session-gateway at %q: %w", address, err)
+	if err != nil {
+		return nil, fmt.Errorf("logging in to the ssh-proxy through the session-gateway at %q: %w", address, err)
 	}
 
 	return ssh.NewClient(sshConnection, channels, requests), nil

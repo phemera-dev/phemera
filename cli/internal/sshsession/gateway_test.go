@@ -280,3 +280,28 @@ func TestGatewayRejectsInvalidAddresses(t *testing.T) {
 		})
 	}
 }
+
+func TestGatewayStopsWhenEstablishmentTimeoutExpires(t *testing.T) {
+	address, config := testGateway(t, func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	watchdog := time.AfterFunc(5*time.Second, cancel)
+	defer watchdog.Stop()
+
+	conn, err := establishGateway(ctx, address, secret.New(ticketID), config, time.Second)
+	if conn != nil {
+		_ = conn.Close()
+
+		t.Fatal("CONNECT unexpectedly succeeded")
+	}
+
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if ctx.Err() != nil {
+		t.Fatalf("caller context ended: %v", ctx.Err())
+	}
+}

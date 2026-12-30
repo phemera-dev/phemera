@@ -331,19 +331,7 @@ func TestSSHHandshakeDeadline(t *testing.T) {
 	}
 }
 
-// deadlineConn records the deadlines imposed on an already established tunnel.
-type deadlineConn struct {
-	net.Conn
-	deadlines []time.Time
-}
-
-func (c *deadlineConn) SetDeadline(deadline time.Time) error {
-	c.deadlines = append(c.deadlines, deadline)
-
-	return c.Conn.SetDeadline(deadline)
-}
-
-func TestSSHHandshakeClearsDeadline(t *testing.T) {
+func TestSSHConnectionRemainsUsableAfterHandshakeTimeout(t *testing.T) {
 	served := startProxy(t)
 
 	connection, err := dialGateway(context.Background(), served.address, secret.New(ticketID), served.tlsConfig)
@@ -351,22 +339,19 @@ func TestSSHHandshakeClearsDeadline(t *testing.T) {
 
 	defer func() { _ = connection.Close() }()
 
-	tracked := &deadlineConn{Conn: connection}
 	key, err := generateKey(random.NewCryptoRandom())
 	require.NoError(t, err)
 
-	client, err := newSSHClient(context.Background(), tracked, served.address, &ssh.ClientConfig{
+	client, err := newSSHClient(context.Background(), connection, served.address, &ssh.ClientConfig{
 		User:            userName,
 		Auth:            []ssh.AuthMethod{ssh.PublicKeys(key)},
 		HostKeyCallback: ssh.InsecureIgnoreHostKey(), //nolint:gosec // The test proxy generates a fresh host key.
-	}, sshHandshakeTimeout)
+	}, time.Second)
 	require.NoError(t, err)
 
 	defer func() { _ = client.Close() }()
 
-	require.Len(t, tracked.deadlines, 2)
-	assert.False(t, tracked.deadlines[0].IsZero())
-	assert.True(t, tracked.deadlines[1].IsZero())
+	time.Sleep(time.Second)
 
 	session, err := client.NewSession()
 	require.NoError(t, err)
