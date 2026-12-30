@@ -54,8 +54,10 @@ func TestVariablesOverrideDefaults(t *testing.T) {
 func TestSSHProxyAddressAcceptsUnderscores(t *testing.T) {
 	t.Parallel()
 
+	// act
 	cfg, err := config.Load([]string{"PHEMERA_SESSION_GATEWAY__SSH_PROXY_ADDRESS=ssh_proxy:2022"})
 
+	// assert
 	require.NoError(t, err)
 	assert.Equal(t, "ssh_proxy:2022", cfg.SSHProxyAddress)
 }
@@ -63,8 +65,10 @@ func TestSSHProxyAddressAcceptsUnderscores(t *testing.T) {
 func TestAuthorityAddressAcceptsUnderscores(t *testing.T) {
 	t.Parallel()
 
+	// act
 	cfg, err := config.Load([]string{"PHEMERA_SESSION_GATEWAY__AUTHORITY__INTERNAL_API_ADDRESS=authority_internal:8081"})
 
+	// assert
 	require.NoError(t, err)
 	assert.Equal(t, "authority_internal:8081", cfg.AuthorityInternalAPIAddress)
 }
@@ -72,8 +76,10 @@ func TestAuthorityAddressAcceptsUnderscores(t *testing.T) {
 func TestSSHProxyAddressAcceptsIPv6Zones(t *testing.T) {
 	t.Parallel()
 
+	// act
 	cfg, err := config.Load([]string{"PHEMERA_SESSION_GATEWAY__SSH_PROXY_ADDRESS=[fe80::1%eth0]:2022"})
 
+	// assert
 	require.NoError(t, err)
 	assert.Equal(t, "[fe80::1%eth0]:2022", cfg.SSHProxyAddress)
 }
