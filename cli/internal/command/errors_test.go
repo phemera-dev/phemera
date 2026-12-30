@@ -2,6 +2,7 @@ package command
 
 import (
 	"errors"
+	"strconv"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -98,4 +99,32 @@ func TestMessageIsEmptyWhenTheShellEndedWithAFailure(t *testing.T) {
 
 	// assert
 	assert.Empty(t, message)
+}
+
+func TestMessageQuotesUnprintableConnectErrors(t *testing.T) {
+	t.Parallel()
+
+	for _, text := range []string{"bad\x1b[2J", "bad\rtext", "bad\ntext", "bad\x00text", "bad\u202etext", "bad\xfftext"} {
+		t.Run(text, func(t *testing.T) {
+			t.Parallel()
+
+			err := errors.New(text)
+
+			assert.Equal(t, strconv.Quote(text), Message(err))
+			assert.Equal(t, strconv.Quote(text), Message(connectFailed(err)))
+		})
+	}
+}
+
+func TestMessagePreservesPrintableErrors(t *testing.T) {
+	t.Parallel()
+
+	for _, text := range []string{"the disk is full", `unknown command "xyz"`, `can't open C:\Users\alice`, "café"} {
+		t.Run(text, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, text, Message(errors.New(text)))
+			assert.Equal(t, text, Message(connectFailed(errors.New(text))))
+		})
+	}
 }

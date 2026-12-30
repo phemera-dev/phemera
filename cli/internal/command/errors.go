@@ -3,6 +3,9 @@ package command
 import (
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
+	"unicode/utf8"
 
 	"connectrpc.com/connect"
 
@@ -82,7 +85,12 @@ func Message(err error) string {
 
 	callErr, isCallError := errors.AsType[*callError](err)
 	if !isCallError {
-		return err.Error()
+		message := err.Error()
+		if !utf8.ValidString(message) || strings.ContainsFunc(message, func(r rune) bool { return !strconv.IsPrint(r) }) {
+			return strconv.Quote(message)
+		}
+
+		return message
 	}
 
 	message := callErr.message()

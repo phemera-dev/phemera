@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestUnknownCommandNamesASimilarCommand(t *testing.T) {
@@ -13,7 +14,8 @@ func TestUnknownCommandNamesASimilarCommand(t *testing.T) {
 	_, err := runPhemera(t, nil, "asse")
 
 	// assert
-	assert.EqualError(t, err, `unknown command "asse". Did you mean "asset"?`)
+	require.EqualError(t, err, `unknown command "asse". Did you mean "asset"?`)
+	assert.Equal(t, `unknown command "asse". Did you mean "asset"?`, Message(err))
 }
 
 func TestUnknownCommandSuggestsNothingWhenNoCommandIsSimilar(t *testing.T) {
@@ -33,7 +35,8 @@ func TestUnknownCommandSuggestsNothingWhenNoCommandIsSimilar(t *testing.T) {
 			_, err := runPhemera(t, nil, test.arguments...)
 
 			// assert
-			assert.EqualError(t, err, test.message)
+			require.EqualError(t, err, test.message)
+			assert.Equal(t, test.message, Message(err))
 		})
 	}
 }
