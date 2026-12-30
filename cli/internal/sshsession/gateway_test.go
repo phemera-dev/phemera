@@ -305,3 +305,87 @@ func TestGatewayStopsWhenEstablishmentTimeoutExpires(t *testing.T) {
 		t.Fatalf("caller context ended: %v", ctx.Err())
 	}
 }
+
+func TestGatewayAcceptsInformationalResponses(t *testing.T) {
+	const banner = "SSH-2.0-test\r\n"
+
+	address, config := testGateway(t, func(w http.ResponseWriter, _ *http.Request) {
+		conn, _, err := http.NewResponseController(w).Hijack()
+		if err != nil {
+			t.Error(err)
+
+			return
+		}
+
+		defer func() { _ = conn.Close() }()
+
+		if _, err := io.WriteString(conn, "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 103 Early Hints\r\n\r\nHTTP/1.1 200 Connection Established\r\n\r\n"+banner); err != nil {
+			t.Error(err)
+		}
+	})
+
+	conn, err := dialGateway(context.Background(), address, secret.New(ticketID), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() { _ = conn.Close() }()
+
+	if err := conn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+
+	var got [len(banner)]byte
+	if _, err := io.ReadFull(conn, got[:]); err != nil || string(got[:]) != banner {
+		t.Fatalf("banner = %q, %v", got[:], err)
+	}
+}
+
+func TestGatewayLimitsCumulativeResponseHeaderBytes(t *testing.T) {
+	response := strings.Repeat("HTTP/1.1 103 Early Hints\r\nX-Large: "+strings.Repeat("x", 24<<10)+"\r\n\r\n", 3) + "HTTP/1.1 200 Connection Established\r\n\r\n"
+	assertGatewayRejectsRawResponse(t, response, "reading the CONNECT response failed")
+}
+
+func TestGatewayRejectsSwitchingProtocols(t *testing.T) {
+	assertGatewayRejectsRawResponse(t, "HTTP/1.1 101 Switching Protocols\r\n\r\nHTTP/1.1 200 Connection Established\r\n\r\n", "101")
+}
+
+func assertGatewayRejectsRawResponse(t *testing.T, response, wantError string) {
+	t.Helper()
+
+	address, config := testGateway(t, func(w http.ResponseWriter, _ *http.Request) {
+		conn, _, err := http.NewResponseController(w).Hijack()
+		if err != nil {
+			t.Error(err)
+
+			return
+		}
+
+		defer func() { _ = conn.Close() }()
+
+		_, _ = io.WriteString(conn, response)
+	})
+
+	conn, err := dialGateway(context.Background(), address, secret.New(ticketID), config)
+	if conn != nil {
+		_ = conn.Close()
+
+		t.Fatal("invalid CONNECT response accepted")
+	}
+
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+
+	if !strings.Contains(err.Error(), wantError) {
+		t.Errorf("error = %q, want %q", err, wantError)
+	}
+
+	if !strings.Contains(err.Error(), address) {
+		t.Errorf("error omits gateway address: %v", err)
+	}
+
+	if strings.Contains(err.Error(), ticketID) {
+		t.Error("error contains admission ticket")
+	}
+}

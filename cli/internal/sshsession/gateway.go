@@ -71,13 +71,21 @@ func establishGateway(ctx context.Context, address string, admissionTicket secre
 	// Bound response headers without imposing a limit on the SSH stream.
 	reader := bufio.NewReader(io.LimitReader(conn, 64<<10))
 
-	response, err := http.ReadResponse(reader, request)
-	if err != nil {
-		return nil, connectIOError(handshake, "reading the CONNECT response failed")
-	}
+	for {
+		response, err := http.ReadResponse(reader, request)
+		if err != nil {
+			return nil, connectIOError(handshake, "reading the CONNECT response failed")
+		}
 
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return nil, fmt.Errorf("CONNECT returned HTTP status %d", response.StatusCode)
+		if response.StatusCode >= 100 && response.StatusCode < 200 && response.StatusCode != http.StatusSwitchingProtocols {
+			continue
+		}
+
+		if response.StatusCode < 200 || response.StatusCode >= 300 {
+			return nil, fmt.Errorf("CONNECT returned HTTP status %d", response.StatusCode)
+		}
+
+		break
 	}
 
 	if !stop() {
