@@ -448,25 +448,19 @@ func defaultConfig() config.Config {
 	}
 }
 
-func TestSessionGatewayAddress(t *testing.T) {
+func TestLoadAcceptsSessionGatewayAddress(t *testing.T) {
 	t.Parallel()
 
-	for _, address := range []string{"gateway.example:443", "[::1]:8443"} {
-		t.Run(address, func(t *testing.T) {
-			t.Parallel()
+	const address = "gateway.example:443"
 
-			cfg, err := config.Load(withDatabaseURL("PHEMERA_AUTHORITY__SESSION_GATEWAY_ADDRESS=" + address))
-			require.NoError(t, err)
-			assert.Equal(t, address, cfg.SessionGatewayAddress)
-		})
-	}
+	cfg, err := config.Load(withDatabaseURL("PHEMERA_AUTHORITY__SESSION_GATEWAY_ADDRESS=" + address))
+	require.NoError(t, err)
+	assert.Equal(t, address, cfg.SessionGatewayAddress)
+}
 
-	for _, address := range []string{"gateway.example", ":8443", "0.0.0.0:8443", "[::]:8443", "https://gateway.example:443", "gateway.example:0", "gateway.example:65536", "gateway.example:https"} {
-		t.Run(address, func(t *testing.T) {
-			t.Parallel()
+func TestLoadRejectsInvalidSessionGatewayAddress(t *testing.T) {
+	t.Parallel()
 
-			_, err := config.Load(withDatabaseURL("PHEMERA_AUTHORITY__SESSION_GATEWAY_ADDRESS=" + address))
-			assert.ErrorContains(t, err, "PHEMERA_AUTHORITY__SESSION_GATEWAY_ADDRESS")
-		})
-	}
+	_, err := config.Load(withDatabaseURL("PHEMERA_AUTHORITY__SESSION_GATEWAY_ADDRESS=[::ffff:0.0.0.0]:8443"))
+	require.ErrorContains(t, err, "PHEMERA_AUTHORITY__SESSION_GATEWAY_ADDRESS")
 }

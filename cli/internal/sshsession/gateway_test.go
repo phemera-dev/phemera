@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
-	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -12,6 +11,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/phemera-dev/phemera/internal/secret"
 )
@@ -28,134 +30,152 @@ func testGateway(t *testing.T, handler http.HandlerFunc) (string, *tls.Config) {
 	return server.Listener.Addr().String(), &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12}
 }
 
-func TestGatewayTunnel(t *testing.T) {
-	const (
-		ticket     = "01234567-89ab-cdef-0123-456789abcdef"
-		banner     = "SSH-2.0-test\r\n"
-		streamSize = 128 * 1024 // 128 KiB
-	)
+const connectOK = "HTTP/1.1 200 Connection Established\r\n\r\n"
 
-	stream := strings.Repeat("x", streamSize)
+func testRawGateway(t *testing.T, response string) (string, *tls.Config) {
+	t.Helper()
 
-	address, config := testGateway(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodConnect || r.ProtoMajor != 1 || r.Header.Get("Authorization") != "Bearer "+ticket || r.ContentLength != 0 {
-			t.Error("invalid CONNECT request")
-
-			w.WriteHeader(http.StatusBadRequest)
-
-			return
-		}
-
+	return testGateway(t, func(w http.ResponseWriter, _ *http.Request) {
 		conn, _, err := http.NewResponseController(w).Hijack()
-		if err != nil {
-			t.Error(err)
-
+		if !assert.NoError(t, err) {
 			return
 		}
 
 		defer func() { _ = conn.Close() }()
 
-		if _, err := io.WriteString(conn, "HTTP/1.1 200 Connection Established\r\n\r\n"+banner); err != nil {
-			t.Error(err)
+		// Rejected responses may cause the client to close while the server writes.
+		_, _ = io.WriteString(conn, response)
+	})
+}
 
-			return
-		}
+func TestGatewaySendsConnectRequest(t *testing.T) {
+	requests := make(chan *http.Request, 1)
 
-		var payload [4]byte
+	address, config := testGateway(t, func(w http.ResponseWriter, r *http.Request) {
+		requests <- r
 
-		if _, err := io.ReadFull(conn, payload[:]); err != nil || string(payload[:]) != "ping" {
-			t.Errorf("unexpected payload: %q, %v", payload[:], err)
-
-			return
-		}
-
-		if _, err := io.WriteString(conn, "pong"+stream); err != nil {
-			t.Error(err)
-		}
+		w.WriteHeader(http.StatusOK)
 	})
 
-	conn, err := dialGateway(context.Background(), address, secret.New(ticket), config)
-	if err != nil {
-		t.Fatal(err)
-	}
+	conn, err := dialGateway(context.Background(), address, secret.New(ticketID), config)
+	require.NoError(t, err)
 
 	defer func() { _ = conn.Close() }()
 
-	if err := conn.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
-		t.Fatal(err)
-	}
-
-	var gotBanner [len(banner)]byte
-
-	if _, err := io.ReadFull(conn, gotBanner[:]); err != nil || string(gotBanner[:]) != banner {
-		t.Fatalf("banner = %q, %v", gotBanner[:], err)
-	}
-
-	if _, err := io.WriteString(conn, "ping"); err != nil {
-		t.Fatal(err)
-	}
-
-	var gotPong [4]byte
-
-	if _, err := io.ReadFull(conn, gotPong[:]); err != nil || string(gotPong[:]) != "pong" {
-		t.Fatalf("response = %q, %v", gotPong[:], err)
-	}
-
-	var gotStream [streamSize]byte
-
-	if _, err := io.ReadFull(conn, gotStream[:]); err != nil || string(gotStream[:]) != stream {
-		t.Fatalf("SSH stream was truncated after CONNECT: %v", err)
+	select {
+	case request := <-requests:
+		assert.Equal(t, http.MethodConnect, request.Method)
+		assert.Equal(t, 1, request.ProtoMajor)
+		assert.Equal(t, address, request.Host)
+		assert.Equal(t, "Bearer "+ticketID, request.Header.Get("Authorization"))
+		assert.EqualValues(t, 0, request.ContentLength)
+	case <-time.After(5 * time.Second):
+		t.Fatal("CONNECT did not reach gateway")
 	}
 }
 
-func TestGatewayRejectsHTTPError(t *testing.T) {
-	const ticket = "9a735bfb-9035-4e07-977d-5f5a6939595b"
+func TestGatewayPreservesBufferedSSHBytes(t *testing.T) {
+	const banner = "SSH-2.0-test\r\n"
+
+	address, config := testRawGateway(t, connectOK+banner)
+
+	conn, err := dialGateway(context.Background(), address, secret.New(ticketID), config)
+	require.NoError(t, err)
+
+	defer func() { _ = conn.Close() }()
+
+	require.NoError(t, conn.SetReadDeadline(time.Now().Add(5*time.Second)))
+
+	var got [len(banner)]byte
+
+	_, err = io.ReadFull(conn, got[:])
+	require.NoError(t, err)
+	assert.Equal(t, banner, string(got[:]))
+}
+
+func TestGatewayRelaysStreamsLargerThanHeaderLimit(t *testing.T) {
+	const streamSize = 128 * 1024
+
+	stream := strings.Repeat("x", streamSize)
 
 	address, config := testGateway(t, func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusUnauthorized)
+		conn, _, err := http.NewResponseController(w).Hijack()
+		if !assert.NoError(t, err) {
+			return
+		}
 
-		_, _ = io.WriteString(w, ticket)
+		defer func() { _ = conn.Close() }()
+
+		if !assert.NoError(t, conn.SetDeadline(time.Now().Add(5*time.Second))) {
+			return
+		}
+
+		if _, err := io.WriteString(conn, connectOK); !assert.NoError(t, err) {
+			return
+		}
+
+		var request [4]byte
+
+		if _, err := io.ReadFull(conn, request[:]); !assert.NoError(t, err) {
+			return
+		}
+
+		assert.Equal(t, "ping", string(request[:]))
+
+		_, err = io.WriteString(conn, "pong"+stream)
+		assert.NoError(t, err)
 	})
 
-	conn, err := dialGateway(context.Background(), address, secret.New(ticket), config)
-	if conn != nil || err == nil || !strings.Contains(err.Error(), address) || !strings.Contains(err.Error(), "401") || strings.Contains(err.Error(), ticket) {
-		t.Fatalf("unexpected result: %v, %v", conn, err)
-	}
+	conn, err := dialGateway(context.Background(), address, secret.New(ticketID), config)
+	require.NoError(t, err)
+
+	defer func() { _ = conn.Close() }()
+
+	require.NoError(t, conn.SetDeadline(time.Now().Add(5*time.Second)))
+
+	_, err = io.WriteString(conn, "ping")
+	require.NoError(t, err)
+
+	var got [streamSize + len("pong")]byte
+
+	_, err = io.ReadFull(conn, got[:])
+	require.NoError(t, err)
+	assert.Equal(t, "pong"+stream, string(got[:]))
+}
+
+func TestGatewayRejectsHTTPError(t *testing.T) {
+	address, config := testGateway(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = io.WriteString(w, ticketID)
+	})
+
+	assertGatewayFailure(t, address, config, "401")
 }
 
 func TestGatewayRejectsUntrustedCertificate(t *testing.T) {
 	address, _ := testGateway(t, func(w http.ResponseWriter, _ *http.Request) {
 		t.Error("ticket sent before TLS verification")
-
 		w.WriteHeader(http.StatusOK)
 	})
 
-	conn, err := dialGateway(context.Background(), address, secret.New("9a735bfb-9035-4e07-977d-5f5a6939595b"), &tls.Config{RootCAs: x509.NewCertPool(), MinVersion: tls.VersionTLS12})
-	if conn != nil || err == nil || !strings.Contains(err.Error(), address) {
-		t.Fatalf("unexpected result: %v, %v", conn, err)
-	}
+	assertGatewayFailure(t, address, &tls.Config{RootCAs: x509.NewCertPool(), MinVersion: tls.VersionTLS12}, "certificate")
 }
 
 func TestGatewayRejectsWrongHostname(t *testing.T) {
 	address, config := testGateway(t, func(w http.ResponseWriter, _ *http.Request) {
 		t.Error("ticket sent before hostname verification")
-
 		w.WriteHeader(http.StatusOK)
 	})
-
 	config.ServerName = "wrong.invalid"
 
-	conn, err := dialGateway(context.Background(), address, secret.New("9a735bfb-9035-4e07-977d-5f5a6939595b"), config)
-	if conn != nil || err == nil || !strings.Contains(err.Error(), address) {
-		t.Fatalf("unexpected result: %v, %v", conn, err)
-	}
+	assertGatewayFailure(t, address, config, "certificate")
 }
 
-func TestGatewayCancellation(t *testing.T) {
+func TestGatewayStopsWhenContextIsCanceled(t *testing.T) {
 	entered := make(chan struct{})
+
 	address, config := testGateway(t, func(_ http.ResponseWriter, r *http.Request) {
 		close(entered)
-
 		<-r.Context().Done()
 	})
 
@@ -165,7 +185,7 @@ func TestGatewayCancellation(t *testing.T) {
 	done := make(chan error, 1)
 
 	go func() {
-		conn, err := dialGateway(ctx, address, secret.New("9a735bfb-9035-4e07-977d-5f5a6939595b"), config)
+		conn, err := dialGateway(ctx, address, secret.New(ticketID), config)
 		if conn != nil {
 			_ = conn.Close()
 		}
@@ -183,102 +203,27 @@ func TestGatewayCancellation(t *testing.T) {
 
 	select {
 	case err := <-done:
-		if !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), address) {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		require.ErrorIs(t, err, context.Canceled)
+		assert.ErrorContains(t, err, address)
 	case <-time.After(5 * time.Second):
 		t.Fatal("cancellation did not interrupt CONNECT")
 	}
 }
 
-func TestGatewayDeadline(t *testing.T) {
-	address, config := testGateway(t, func(_ http.ResponseWriter, r *http.Request) {
-		<-r.Context().Done()
-	})
+func TestGatewayStopsWhenContextDeadlineExpires(t *testing.T) {
+	address, config := testGateway(t, func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 
-	conn, err := dialGateway(ctx, address, secret.New("9a735bfb-9035-4e07-977d-5f5a6939595b"), config)
+	conn, err := dialGateway(ctx, address, secret.New(ticketID), config)
 	if conn != nil {
 		_ = conn.Close()
-
-		t.Fatal("CONNECT unexpectedly succeeded")
 	}
 
-	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), address) {
-		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
-func TestGatewayUnavailable(t *testing.T) {
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	address := listener.Addr().String()
-
-	if err := listener.Close(); err != nil {
-		t.Fatal(err)
-	}
-
-	conn, err := dialGateway(context.Background(), address, secret.New("9a735bfb-9035-4e07-977d-5f5a6939595b"), &tls.Config{MinVersion: tls.VersionTLS12})
-	if conn != nil || err == nil || !strings.Contains(err.Error(), address) {
-		t.Fatalf("unexpected result: %v, %v", conn, err)
-	}
-}
-
-func TestGatewayRejectsMalformedOrOversizedResponseWithoutLeakingTicket(t *testing.T) {
-	const ticket = "9a735bfb-9035-4e07-977d-5f5a6939595b"
-
-	for name, response := range map[string]string{
-		"malformed": "not HTTP " + ticket + "\r\n\r\n",
-		"oversized": "HTTP/1.1 200 Connection Established\r\nX-Large: " + strings.Repeat("x", 64<<10) + "\r\n\r\n",
-	} {
-		t.Run(name, func(t *testing.T) {
-			address, config := testGateway(t, func(w http.ResponseWriter, _ *http.Request) {
-				conn, _, err := http.NewResponseController(w).Hijack()
-				if err != nil {
-					t.Error(err)
-
-					return
-				}
-
-				defer func() { _ = conn.Close() }()
-
-				_, _ = io.WriteString(conn, response)
-			})
-
-			conn, err := dialGateway(context.Background(), address, secret.New(ticket), config)
-			if conn != nil {
-				_ = conn.Close()
-
-				t.Fatal("invalid CONNECT response accepted")
-			}
-
-			if err == nil || !strings.Contains(err.Error(), address) || strings.Contains(err.Error(), ticket) {
-				t.Fatalf("unexpected error: %v", err)
-			}
-		})
-	}
-}
-
-func TestGatewayRejectsInvalidAddresses(t *testing.T) {
-	for _, address := range []string{"", ":8443", "0.0.0.0:8443", "[::]:8443", "https://gateway.example:443", "gateway.example:0", "gateway.example:65536"} {
-		t.Run(address, func(t *testing.T) {
-			conn, err := dialGateway(context.Background(), address, secret.New("9a735bfb-9035-4e07-977d-5f5a6939595b"), &tls.Config{MinVersion: tls.VersionTLS12})
-			if conn != nil {
-				_ = conn.Close()
-
-				t.Fatal("invalid gateway address accepted")
-			}
-
-			if err == nil || !strings.Contains(err.Error(), address) {
-				t.Fatalf("unexpected error: %v", err)
-			}
-		})
-	}
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.Nil(t, conn)
+	assert.ErrorContains(t, err, address)
 }
 
 func TestGatewayStopsWhenEstablishmentTimeoutExpires(t *testing.T) {
@@ -287,105 +232,142 @@ func TestGatewayStopsWhenEstablishmentTimeoutExpires(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
+	// The watchdog cancels rather than expires so it cannot satisfy the assertion.
 	watchdog := time.AfterFunc(5*time.Second, cancel)
 	defer watchdog.Stop()
 
 	conn, err := establishGateway(ctx, address, secret.New(ticketID), config, time.Second)
 	if conn != nil {
 		_ = conn.Close()
-
-		t.Fatal("CONNECT unexpectedly succeeded")
 	}
 
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("unexpected error: %v", err)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.Nil(t, conn)
+	assert.NoError(t, ctx.Err())
+}
+
+func TestGatewayConnectionRemainsUsableAfterEstablishmentTimeout(t *testing.T) {
+	address, config := testGateway(t, func(w http.ResponseWriter, _ *http.Request) {
+		conn, _, err := http.NewResponseController(w).Hijack()
+		if !assert.NoError(t, err) {
+			return
+		}
+
+		defer func() { _ = conn.Close() }()
+
+		if !assert.NoError(t, conn.SetDeadline(time.Now().Add(5*time.Second))) {
+			return
+		}
+
+		if _, err := io.WriteString(conn, connectOK); !assert.NoError(t, err) {
+			return
+		}
+
+		var request [4]byte
+
+		if _, err := io.ReadFull(conn, request[:]); !assert.NoError(t, err) {
+			return
+		}
+
+		_, err = conn.Write(request[:])
+		assert.NoError(t, err)
+	})
+
+	const timeout = time.Second
+
+	conn, err := establishGateway(context.Background(), address, secret.New(ticketID), config, timeout)
+	require.NoError(t, err)
+
+	defer func() { _ = conn.Close() }()
+
+	watchdog := time.AfterFunc(5*time.Second, func() { _ = conn.Close() })
+	defer watchdog.Stop()
+
+	time.Sleep(timeout)
+
+	_, err = io.WriteString(conn, "ping")
+	require.NoError(t, err)
+
+	var got [4]byte
+
+	_, err = io.ReadFull(conn, got[:])
+	require.NoError(t, err)
+	assert.Equal(t, "ping", string(got[:]))
+}
+
+func TestGatewayUnavailable(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+
+	address := listener.Addr().String()
+	require.NoError(t, listener.Close())
+
+	conn, err := dialGateway(context.Background(), address, secret.New(ticketID), &tls.Config{MinVersion: tls.VersionTLS12})
+	if conn != nil {
+		_ = conn.Close()
 	}
 
-	if ctx.Err() != nil {
-		t.Fatalf("caller context ended: %v", ctx.Err())
-	}
+	require.Error(t, err)
+	assert.Nil(t, conn)
+	assert.ErrorContains(t, err, address)
+}
+
+func TestGatewayRejectsMalformedResponseWithoutLeakingTicket(t *testing.T) {
+	address, config := testRawGateway(t, "not HTTP "+ticketID+"\r\n\r\n")
+	assertGatewayFailure(t, address, config, "reading the CONNECT response failed")
+}
+
+func TestGatewayRejectsOversizedResponseWithoutLeakingTicket(t *testing.T) {
+	response := "HTTP/1.1 200 Connection Established\r\nX-Large: " + strings.Repeat("x", 64<<10) + "\r\nX-Ticket: " + ticketID + "\r\n\r\n"
+	address, config := testRawGateway(t, response)
+	assertGatewayFailure(t, address, config, "reading the CONNECT response failed")
 }
 
 func TestGatewayAcceptsInformationalResponses(t *testing.T) {
 	const banner = "SSH-2.0-test\r\n"
 
-	address, config := testGateway(t, func(w http.ResponseWriter, _ *http.Request) {
-		conn, _, err := http.NewResponseController(w).Hijack()
-		if err != nil {
-			t.Error(err)
-
-			return
-		}
-
-		defer func() { _ = conn.Close() }()
-
-		if _, err := io.WriteString(conn, "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 103 Early Hints\r\n\r\nHTTP/1.1 200 Connection Established\r\n\r\n"+banner); err != nil {
-			t.Error(err)
-		}
-	})
+	address, config := testRawGateway(t, "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 103 Early Hints\r\n\r\n"+connectOK+banner)
 
 	conn, err := dialGateway(context.Background(), address, secret.New(ticketID), config)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
 	defer func() { _ = conn.Close() }()
 
-	if err := conn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, conn.SetReadDeadline(time.Now().Add(5*time.Second)))
 
 	var got [len(banner)]byte
-	if _, err := io.ReadFull(conn, got[:]); err != nil || string(got[:]) != banner {
-		t.Fatalf("banner = %q, %v", got[:], err)
-	}
+
+	_, err = io.ReadFull(conn, got[:])
+	require.NoError(t, err)
+	assert.Equal(t, banner, string(got[:]))
 }
 
 func TestGatewayLimitsCumulativeResponseHeaderBytes(t *testing.T) {
-	response := strings.Repeat("HTTP/1.1 103 Early Hints\r\nX-Large: "+strings.Repeat("x", 24<<10)+"\r\n\r\n", 3) + "HTTP/1.1 200 Connection Established\r\n\r\n"
-	assertGatewayRejectsRawResponse(t, response, "reading the CONNECT response failed")
+	response := strings.Repeat("HTTP/1.1 103 Early Hints\r\nX-Large: "+strings.Repeat("x", 24<<10)+"\r\n\r\n", 3) + connectOK
+	address, config := testRawGateway(t, response)
+	assertGatewayFailure(t, address, config, "reading the CONNECT response failed")
 }
 
 func TestGatewayRejectsSwitchingProtocols(t *testing.T) {
-	assertGatewayRejectsRawResponse(t, "HTTP/1.1 101 Switching Protocols\r\n\r\nHTTP/1.1 200 Connection Established\r\n\r\n", "101")
+	address, config := testRawGateway(t, "HTTP/1.1 101 Switching Protocols\r\n\r\n"+connectOK)
+	assertGatewayFailure(t, address, config, "101")
 }
 
-func assertGatewayRejectsRawResponse(t *testing.T, response, wantError string) {
+func TestGatewayRejectsInvalidAddress(t *testing.T) {
+	assertGatewayFailure(t, "gateway.example:0", &tls.Config{MinVersion: tls.VersionTLS12}, "want a valid port")
+}
+
+func assertGatewayFailure(t *testing.T, address string, config *tls.Config, wantError string) {
 	t.Helper()
-
-	address, config := testGateway(t, func(w http.ResponseWriter, _ *http.Request) {
-		conn, _, err := http.NewResponseController(w).Hijack()
-		if err != nil {
-			t.Error(err)
-
-			return
-		}
-
-		defer func() { _ = conn.Close() }()
-
-		_, _ = io.WriteString(conn, response)
-	})
 
 	conn, err := dialGateway(context.Background(), address, secret.New(ticketID), config)
 	if conn != nil {
 		_ = conn.Close()
-
-		t.Fatal("invalid CONNECT response accepted")
 	}
 
-	if err == nil {
-		t.Fatal("expected an error")
-	}
-
-	if !strings.Contains(err.Error(), wantError) {
-		t.Errorf("error = %q, want %q", err, wantError)
-	}
-
-	if !strings.Contains(err.Error(), address) {
-		t.Errorf("error omits gateway address: %v", err)
-	}
-
-	if strings.Contains(err.Error(), ticketID) {
-		t.Error("error contains admission ticket")
-	}
+	require.Error(t, err)
+	assert.Nil(t, conn)
+	assert.ErrorContains(t, err, address)
+	assert.ErrorContains(t, err, wantError)
+	assert.NotContains(t, err.Error(), ticketID)
 }

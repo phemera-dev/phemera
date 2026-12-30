@@ -97,7 +97,7 @@ func startProxy(t *testing.T) *proxy {
 			return
 		}
 
-		served.serve(&bufferedConn{Conn: connection, reader: io.MultiReader(strings.NewReader(line), buffered.Reader)}, hostKey)
+		served.serve(&gatewayConn{Conn: connection, reader: io.MultiReader(strings.NewReader(line), buffered.Reader)}, hostKey)
 	})
 
 	return served
@@ -144,17 +144,6 @@ func (p *proxy) serve(connection net.Conn, hostKey ssh.Signer) {
 		_, _ = channel.SendRequest("exit-status", false, binary.BigEndian.AppendUint32(nil, p.exitStatus))
 		_ = channel.Close()
 	}
-}
-
-// bufferedConn preserves bytes buffered by the HTTP server.
-type bufferedConn struct {
-	net.Conn
-
-	reader io.Reader
-}
-
-func (c *bufferedConn) Read(buffer []byte) (int, error) {
-	return c.reader.Read(buffer)
 }
 
 const ticketID = "9a735bfb-9035-4e07-977d-5f5a6939595b"
@@ -268,67 +257,66 @@ func TestRunStopsWhenTheContextEnds(t *testing.T) {
 	assert.ErrorContains(t, err, served.address)
 }
 
-func TestSSHHandshakeDeadline(t *testing.T) {
-	for _, tc := range []struct {
-		name          string
-		parentTimeout time.Duration
-		sshTimeout    time.Duration
-	}{
-		{name: "handshake timeout", parentTimeout: 5 * time.Second, sshTimeout: 100 * time.Millisecond},
-		{name: "earlier caller deadline", parentTimeout: 100 * time.Millisecond, sshTimeout: 5 * time.Second},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			address, config := testGateway(t, func(w http.ResponseWriter, _ *http.Request) {
-				conn, _, err := http.NewResponseController(w).Hijack()
-				if err != nil {
-					t.Error(err)
+func TestSSHHandshakeStopsWhenTimeoutExpires(t *testing.T) {
+	assertSSHHandshakeTimesOut(t, 5*time.Second, 100*time.Millisecond)
+}
 
-					return
-				}
+func TestSSHHandshakeStopsWhenCallerDeadlineExpires(t *testing.T) {
+	assertSSHHandshakeTimesOut(t, 100*time.Millisecond, 5*time.Second)
+}
 
-				defer func() { _ = conn.Close() }()
+func assertSSHHandshakeTimesOut(t *testing.T, parentTimeout, sshTimeout time.Duration) {
+	t.Helper()
 
-				// Bound the test server even if the client's deadline is broken.
-				if err := conn.SetDeadline(time.Now().Add(3 * time.Second)); err != nil {
-					t.Error(err)
+	address, config := testGateway(t, func(w http.ResponseWriter, _ *http.Request) {
+		conn, _, err := http.NewResponseController(w).Hijack()
+		if err != nil {
+			t.Error(err)
 
-					return
-				}
+			return
+		}
 
-				if _, err := io.WriteString(conn, "HTTP/1.1 200 Connection Established\r\n\r\n"); err != nil {
-					t.Error(err)
+		defer func() { _ = conn.Close() }()
 
-					return
-				}
+		// Bound the test server even if the client's deadline is broken.
+		if err := conn.SetDeadline(time.Now().Add(3 * time.Second)); err != nil {
+			t.Error(err)
 
-				// Accept the CONNECT tunnel but never send an SSH banner.
-				_, _ = io.Copy(io.Discard, conn)
-			})
+			return
+		}
 
-			connection, err := dialGateway(context.Background(), address, secret.New(ticketID), config)
-			require.NoError(t, err)
+		if _, err := io.WriteString(conn, "HTTP/1.1 200 Connection Established\r\n\r\n"); err != nil {
+			t.Error(err)
 
-			defer func() { _ = connection.Close() }()
+			return
+		}
 
-			ctx, cancel := context.WithTimeout(context.Background(), tc.parentTimeout)
-			defer cancel()
+		// Accept the CONNECT tunnel but never send an SSH banner.
+		_, _ = io.Copy(io.Discard, conn)
+	})
 
-			started := time.Now()
+	connection, err := dialGateway(context.Background(), address, secret.New(ticketID), config)
+	require.NoError(t, err)
 
-			client, err := newSSHClient(ctx, connection, address, &ssh.ClientConfig{
-				User:            userName,
-				HostKeyCallback: ssh.InsecureIgnoreHostKey(), //nolint:gosec // The test server never presents a host key.
-			}, tc.sshTimeout)
-			if client != nil {
-				_ = client.Close()
-			}
+	defer func() { _ = connection.Close() }()
 
-			require.ErrorIs(t, err, context.DeadlineExceeded)
-			assert.Less(t, time.Since(started), 2*time.Second, "handshake must time out before the test server closes")
-			assert.ErrorContains(t, err, address)
-			assert.ErrorContains(t, err, "logging in to the ssh-proxy")
-		})
+	ctx, cancel := context.WithTimeout(context.Background(), parentTimeout)
+	defer cancel()
+
+	started := time.Now()
+
+	client, err := newSSHClient(ctx, connection, address, &ssh.ClientConfig{
+		User:            userName,
+		HostKeyCallback: ssh.InsecureIgnoreHostKey(), //nolint:gosec // The test server never presents a host key.
+	}, sshTimeout)
+	if client != nil {
+		_ = client.Close()
 	}
+
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.Less(t, time.Since(started), 2*time.Second, "handshake must time out before the test server closes")
+	assert.ErrorContains(t, err, address)
+	assert.ErrorContains(t, err, "logging in to the ssh-proxy")
 }
 
 func TestSSHConnectionRemainsUsableAfterHandshakeTimeout(t *testing.T) {
@@ -350,6 +338,9 @@ func TestSSHConnectionRemainsUsableAfterHandshakeTimeout(t *testing.T) {
 	require.NoError(t, err)
 
 	defer func() { _ = client.Close() }()
+
+	watchdog := time.AfterFunc(5*time.Second, func() { _ = connection.Close() })
+	defer watchdog.Stop()
 
 	time.Sleep(time.Second)
 
