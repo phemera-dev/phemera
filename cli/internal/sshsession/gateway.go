@@ -16,6 +16,8 @@ import (
 	"github.com/phemera-dev/phemera/internal/secret"
 )
 
+const maxResponseHeaderBytes = 64 << 10
+
 func dialGateway(ctx context.Context, address string, admissionTicket secret.String, config *tls.Config) (net.Conn, error) {
 	conn, err := establishGateway(ctx, address, admissionTicket, config, dialTimeout)
 	if err != nil {
@@ -30,7 +32,6 @@ func establishGateway(ctx context.Context, address string, admissionTicket secre
 		return nil, err
 	}
 
-	// Bound TCP, TLS and CONNECT establishment, not the SSH session.
 	handshake, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
@@ -68,8 +69,7 @@ func establishGateway(ctx context.Context, address string, admissionTicket secre
 		return nil, connectIOError(handshake, "writing the CONNECT request failed")
 	}
 
-	// Bound response headers without imposing a limit on the SSH stream.
-	reader := bufio.NewReader(io.LimitReader(conn, 64<<10))
+	reader := bufio.NewReader(io.LimitReader(conn, maxResponseHeaderBytes))
 
 	for {
 		response, err := http.ReadResponse(reader, request)
@@ -98,7 +98,7 @@ func establishGateway(ctx context.Context, address string, admissionTicket secre
 
 	keep = true
 
-	// Read from the same buffer so a coalesced SSH banner is not lost.
+	// The SSH banner can arrive in the same read as the CONNECT response.
 	return &gatewayConn{Conn: conn, reader: io.MultiReader(io.LimitReader(reader, int64(reader.Buffered())), conn)}, nil
 }
 

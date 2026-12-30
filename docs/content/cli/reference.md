@@ -83,6 +83,8 @@ Without the permissions, the command fails as above, whether or not the role and
 
 `phemera login` ignores `PHEMERA_SERVER` and `PHEMERA_TOKEN`.
 
+Requests to the authority use the HTTP client's proxy settings, including `HTTPS_PROXY` and `NO_PROXY`. The CLI connects directly to the session-gateway without using an HTTP proxy.
+
 ## Which connection a command uses
 
 A command takes the first of these that applies:

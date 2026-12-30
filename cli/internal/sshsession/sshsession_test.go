@@ -76,8 +76,7 @@ func startProxy(t *testing.T) *proxy {
 			return
 		}
 
-		// SSH permits pre-banner lines, so explicitly require the first line to
-		// be SSH rather than the old worker preamble.
+		// RFC 4253 allows other lines before the SSH banner.
 		if err := connection.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
 			t.Error(err)
 
@@ -278,7 +277,6 @@ func assertSSHHandshakeTimesOut(t *testing.T, parentTimeout, sshTimeout time.Dur
 
 		defer func() { _ = conn.Close() }()
 
-		// Bound the test server even if the client's deadline is broken.
 		if err := conn.SetDeadline(time.Now().Add(3 * time.Second)); err != nil {
 			t.Error(err)
 
@@ -291,7 +289,6 @@ func assertSSHHandshakeTimesOut(t *testing.T, parentTimeout, sshTimeout time.Dur
 			return
 		}
 
-		// Accept the CONNECT tunnel but never send an SSH banner.
 		_, _ = io.Copy(io.Discard, conn)
 	})
 
