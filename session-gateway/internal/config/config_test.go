@@ -144,6 +144,10 @@ func TestInvalidVariableFailsWithItsNameAndTheReason(t *testing.T) {
 			variable: "PHEMERA_SESSION_GATEWAY__AUTHORITY__INTERNAL_API_ADDRESS=:8081",
 			message:  `PHEMERA_SESSION_GATEWAY__AUTHORITY__INTERNAL_API_ADDRESS: invalid authority address ":8081", want host:port`,
 		},
+		"authority address with malformed IPv6": {
+			variable: "PHEMERA_SESSION_GATEWAY__AUTHORITY__INTERNAL_API_ADDRESS=[invalid:host]:8081",
+			message:  `PHEMERA_SESSION_GATEWAY__AUTHORITY__INTERNAL_API_ADDRESS: invalid authority address "[invalid:host]:8081", want host:port`,
+		},
 		"authority address with port zero": {
 			variable: "PHEMERA_SESSION_GATEWAY__AUTHORITY__INTERNAL_API_ADDRESS=authority:0",
 			message:  `PHEMERA_SESSION_GATEWAY__AUTHORITY__INTERNAL_API_ADDRESS: invalid port in authority address "authority:0"`,
@@ -151,6 +155,10 @@ func TestInvalidVariableFailsWithItsNameAndTheReason(t *testing.T) {
 		"worker address without a host": {
 			variable: "PHEMERA_SESSION_GATEWAY__SSH_PROXY_ADDRESS=:2022",
 			message:  `PHEMERA_SESSION_GATEWAY__SSH_PROXY_ADDRESS: invalid ssh-proxy address ":2022", want host:port`,
+		},
+		"worker address with malformed IPv6": {
+			variable: "PHEMERA_SESSION_GATEWAY__SSH_PROXY_ADDRESS=[invalid:host]:2022",
+			message:  `PHEMERA_SESSION_GATEWAY__SSH_PROXY_ADDRESS: invalid ssh-proxy address "[invalid:host]:2022", want host:port`,
 		},
 		"worker address with port zero": {
 			variable: "PHEMERA_SESSION_GATEWAY__SSH_PROXY_ADDRESS=worker:0",

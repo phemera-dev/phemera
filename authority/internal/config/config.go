@@ -18,7 +18,7 @@ import (
 	"github.com/knadh/koanf/v2"
 
 	"github.com/phemera-dev/phemera/authority/internal/db/dburl"
-	"github.com/phemera-dev/phemera/internal/gatewayaddr"
+	"github.com/phemera-dev/phemera/internal/hostport"
 	"github.com/phemera-dev/phemera/internal/logging"
 )
 
@@ -400,7 +400,7 @@ func checkDatabaseURL(url string) error {
 }
 
 func checkSessionGatewayAddress(value string) error {
-	if err := gatewayaddr.Validate(value); err != nil {
+	if err := hostport.ValidateDialAddress(value); err != nil {
 		return fmt.Errorf("invalid session-gateway address %q: %w", value, err)
 	}
 

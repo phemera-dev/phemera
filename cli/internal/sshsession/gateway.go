@@ -13,7 +13,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/phemera-dev/phemera/internal/gatewayaddr"
+	"github.com/phemera-dev/phemera/internal/hostport"
 	"github.com/phemera-dev/phemera/internal/secret"
 )
 
@@ -27,7 +27,7 @@ func dialGateway(ctx context.Context, address string, admissionTicket secret.Str
 }
 
 func establishGateway(ctx context.Context, address string, admissionTicket secret.String, config *tls.Config) (net.Conn, error) {
-	if err := gatewayaddr.Validate(address); err != nil {
+	if err := hostport.ValidateDialAddress(address); err != nil {
 		return nil, err
 	}
 

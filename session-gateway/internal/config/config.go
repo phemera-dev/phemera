@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/phemera-dev/phemera/internal/hostport"
 	"github.com/phemera-dev/phemera/internal/logging"
 )
 
@@ -121,31 +122,27 @@ func Load(environ []string) (Config, error) {
 }
 
 func checkAuthorityAddress(value string) error {
-	host, port, err := net.SplitHostPort(value)
-	if err != nil || host == "" || strings.ContainsAny(host, " /?#@\t\r\n%\\") {
+	err := hostport.Validate(value)
+	switch {
+	case errors.Is(err, hostport.ErrHost):
 		return fmt.Errorf("invalid authority address %q, want host:port", value)
-	}
-
-	number, err := strconv.ParseUint(port, 10, 16)
-	if err != nil || number == 0 {
+	case errors.Is(err, hostport.ErrPort):
 		return fmt.Errorf("invalid port in authority address %q", value)
+	default:
+		return err
 	}
-
-	return nil
 }
 
 func checkProxyAddress(value string) error {
-	host, port, err := net.SplitHostPort(value)
-	if err != nil || host == "" || strings.ContainsAny(host, " /?#@\t\r\n") {
+	err := hostport.Validate(value)
+	switch {
+	case errors.Is(err, hostport.ErrHost):
 		return fmt.Errorf("invalid ssh-proxy address %q, want host:port", value)
-	}
-
-	number, err := strconv.ParseUint(port, 10, 16)
-	if err != nil || number == 0 {
+	case errors.Is(err, hostport.ErrPort):
 		return fmt.Errorf("invalid port in ssh-proxy address %q", value)
+	default:
+		return err
 	}
-
-	return nil
 }
 
 func checkListenAddress(value string) error {
