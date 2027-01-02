@@ -46,7 +46,7 @@ jobs:
         run: >-
           nix develop --command process-compose up --no-server --tui=false
           --config dev/deps.yaml --config dev/ci.yaml ci
-      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           # The test recipes in just ci write these.
           files: coverage/authority.out,coverage/authority-integration.out,coverage/authority-api.out,coverage/authority-e2e.out,coverage/cli.out,coverage/cli-e2e.out,coverage/ssh-proxy.out,coverage/session-gateway.out,coverage/internal.out
